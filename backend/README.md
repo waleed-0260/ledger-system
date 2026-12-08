@@ -1,4 +1,4 @@
-﻿# Backend
+# Backend
 
 Simple Node.js + Express API using Prisma ORM with a Neon Postgres database.
 

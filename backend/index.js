@@ -1,11 +1,11 @@
-﻿require("dotenv").config();
+require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const { PrismaClient } = require("@prisma/client");
 
 const app = express();
 const prisma = new PrismaClient();
-const PORT = process.env.PORT || 3001;
+const PORT = Number(process.env.PORT) || 3001;
 
 app.use(cors());
 app.use(express.json());
@@ -14,7 +14,7 @@ app.get("/api/health", async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: "ok", db: "connected" });
-  } catch (err) {
+  } catch (_err) {
     res.status(500).json({ status: "error", db: "disconnected" });
   }
 });
@@ -32,6 +32,7 @@ app.post("/api/items", async (req, res, next) => {
   try {
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     if (!name) return res.status(400).json({ error: "name is required" });
+
     const item = await prisma.item.create({ data: { name } });
     res.status(201).json(item);
   } catch (err) {
@@ -42,10 +43,16 @@ app.post("/api/items", async (req, res, next) => {
 app.patch("/api/items/:id", async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    if (!Number.isFinite(id)) return res.status(400).json({ error: "invalid id" });
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: "invalid id" });
+    }
 
     const data = {};
-    if (typeof req.body?.name === "string") data.name = req.body.name.trim();
+    if (typeof req.body?.name === "string") {
+      const name = req.body.name.trim();
+      if (!name) return res.status(400).json({ error: "name cannot be empty" });
+      data.name = name;
+    }
     if (typeof req.body?.done === "boolean") data.done = req.body.done;
     if (Object.keys(data).length === 0) {
       return res.status(400).json({ error: "no valid fields to update" });
@@ -62,7 +69,9 @@ app.patch("/api/items/:id", async (req, res, next) => {
 app.delete("/api/items/:id", async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    if (!Number.isFinite(id)) return res.status(400).json({ error: "invalid id" });
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: "invalid id" });
+    }
     await prisma.item.delete({ where: { id } });
     res.status(204).send();
   } catch (err) {
@@ -94,7 +103,10 @@ async function start() {
 
 start();
 
-process.on("SIGINT", async () => {
+async function shutdown() {
   await prisma.$disconnect();
   process.exit(0);
-});
+}
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
