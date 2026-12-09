@@ -12,35 +12,68 @@ function balanceMessage(balance) {
   return "Trader owes business";
 }
 
-async function traderLedger(traderId, { from, to }) {
+function debitCreditMessage(balance) {
+  const value = new Decimal(String(balance ?? 0));
+  if (value.isZero()) return "Zero balance";
+  return value.isPositive() ? "Debit balance" : "Credit balance";
+}
+
+async function traderLedger(traderId, { from, to, search, page, limit }) {
   const trader = await tradersRepo.findById(prisma, traderId);
   if (!trader) throw notFound("trader not found");
 
-  const rows = await repo.traderLedgerRows(prisma, traderId, { from, to });
-  const closing = await repo.traderClosingBalance(prisma, traderId, to);
+  const [pageData, opening, closing] = await Promise.all([
+    repo.traderLedgerPage(prisma, traderId, { from, to, search, page, limit }),
+    repo.traderOpeningBalance(prisma, traderId, from),
+    repo.traderClosingBalance(prisma, traderId, to),
+  ]);
 
   return {
     trader,
     from: from ?? null,
     to: to ?? null,
-    rows,
+    search: search || null,
+    page,
+    limit,
+    rows: pageData.rows,
+    total: pageData.total,
+    totals: pageData.totals,
+    opening_balance: opening,
     closing_balance: closing,
     message: balanceMessage(closing),
   };
 }
 
-async function accountLedger(accountId, { from, to }) {
+async function accountLedger(accountId, { from, to, search, page, limit }) {
   const account = await deductionsRepo.findAccount(prisma, accountId);
   if (!account) throw notFound("account not found");
 
-  const rows = await repo.generalLedgerRows(prisma, accountId, { from, to });
+  const [pageData, opening, closing] = await Promise.all([
+    repo.generalLedgerPage(prisma, accountId, { from, to, search, page, limit }),
+    repo.accountOpeningBalance(prisma, accountId, from),
+    repo.accountClosingBalance(prisma, accountId, to),
+  ]);
 
   return {
     account,
     from: from ?? null,
     to: to ?? null,
-    rows,
+    search: search || null,
+    page,
+    limit,
+    rows: pageData.rows,
+    total: pageData.total,
+    totals: pageData.totals,
+    opening_balance: opening,
+    closing_balance: closing,
+    message: debitCreditMessage(closing),
   };
+}
+
+async function journalEntry(entryId) {
+  const entry = await repo.findJournalEntry(prisma, entryId);
+  if (!entry) throw notFound("journal entry not found");
+  return entry;
 }
 
 async function trialBalance(asOf) {
@@ -64,4 +97,4 @@ async function trialBalance(asOf) {
   };
 }
 
-module.exports = { traderLedger, accountLedger, trialBalance };
+module.exports = { traderLedger, accountLedger, journalEntry, trialBalance };

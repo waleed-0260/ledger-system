@@ -191,6 +191,10 @@ export type BillHistoryEntry = {
   created_at: string;
 };
 
+export type JournalEntryDetail = JournalEntry & {
+  bill: { id: string; bill_no: string; trader_id: string } | null;
+};
+
 export type TraderLedgerRow = {
   trader_id: string;
   entry_date: string;
@@ -203,13 +207,27 @@ export type TraderLedgerRow = {
   debit: string;
   credit: string;
   running_balance: string;
+  source_type: string;
+  bill_id: string | null;
+  bill_no: string | null;
+};
+
+export type LedgerTotals = {
+  debit: string;
+  credit: string;
 };
 
 export type TraderLedgerResponse = {
   trader: Trader;
   from: string | null;
   to: string | null;
+  search: string | null;
+  page: number;
+  limit: number;
   rows: TraderLedgerRow[];
+  total: number;
+  totals: LedgerTotals;
+  opening_balance: string;
   closing_balance: string;
   message: string;
 };
@@ -227,6 +245,9 @@ export type GeneralLedgerRow = {
   debit: string;
   credit: string;
   running_debit_minus_credit: string;
+  source_type: string;
+  bill_id: string | null;
+  bill_no: string | null;
 };
 
 export type GeneralLedgerResponse = {
@@ -239,7 +260,86 @@ export type GeneralLedgerResponse = {
   };
   from: string | null;
   to: string | null;
+  search: string | null;
+  page: number;
+  limit: number;
   rows: GeneralLedgerRow[];
+  total: number;
+  totals: LedgerTotals;
+  opening_balance: string;
+  closing_balance: string;
+  message: string;
+};
+
+export type DueStatus = "open" | "partial" | "settled" | "void" | "overdue";
+
+export type BillDueRow = {
+  id: string;
+  bill_id: string;
+  bill_no: string;
+  bill_date: string;
+  bill_status: BillStatus;
+  trader_id: string;
+  trader_code: string;
+  trader_name: string;
+  direction: BillDirection;
+  gross_amount: string;
+  total_deductions: string;
+  net_amount: string;
+  original_amount: string;
+  paid_amount: string;
+  outstanding_amount: string;
+  status: "open" | "partial" | "settled" | "void";
+  status_label: DueStatus;
+  due_date: string | null;
+  is_overdue: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DuesSummary = {
+  payable: string;
+  receivable: string;
+  payable_count: number;
+  receivable_count: number;
+};
+
+export type DuesListResponse = {
+  data: BillDueRow[];
+  page: number;
+  limit: number;
+  total: number;
+  summary: DuesSummary;
+};
+
+export type HistoryRow = {
+  id: string;
+  created_at: string;
+  entity_type: string;
+  action: string;
+  entity_id: string;
+  bill_id: string | null;
+  bill_no: string | null;
+  bill_date: string | null;
+  journal_entry_id: string | null;
+  entry_no: string | null;
+  trader_id: string | null;
+  trader_code: string | null;
+  trader_name: string | null;
+  gross_amount: string | null;
+  net_amount: string | null;
+  bill_status: BillStatus | null;
+  actor_id: string | null;
+  transaction_type: string;
+  reference: string;
+  description: string | null;
+};
+
+export type HistoryListResponse = {
+  data: HistoryRow[];
+  page: number;
+  limit: number;
+  total: number;
 };
 
 export type TrialBalanceRow = {

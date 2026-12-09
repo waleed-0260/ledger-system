@@ -107,12 +107,18 @@ async function start() {
   }
 }
 
-start();
+// Vercel's zero-config Express runtime imports this module and uses the
+// exported app. Only listen when run directly (local dev / node index.js).
+module.exports = app;
 
-async function shutdown() {
-  await prisma.$disconnect();
-  process.exit(0);
+if (require.main === module) {
+  start();
+
+  const shutdown = async () => {
+    await prisma.$disconnect();
+    process.exit(0);
+  };
+
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }
-
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);

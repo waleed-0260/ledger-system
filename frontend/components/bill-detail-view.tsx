@@ -38,7 +38,6 @@ import type {
 } from "@/lib/api/types";
 import { formatDate, formatPKR } from "@/lib/format";
 import { StatusBadge } from "./status-badge";
-import { Modal } from "./modal";
 import {
   btnDanger,
   btnPrimary,

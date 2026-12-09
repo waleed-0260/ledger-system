@@ -4,10 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "./ui";
 
-const LINKS = [
+type NavLink = {
+  href: string;
+  label: string;
+  activePrefix?: string;
+};
+
+const LINKS: NavLink[] = [
   { href: "/", label: "Dashboard" },
   { href: "/traders", label: "Traders" },
-  { href: "/accounting/trial-balance", label: "Trial Balance" },
+  {
+    href: "/accounting/trader-ledger",
+    label: "Accounting",
+    activePrefix: "/accounting",
+  },
   { href: "/settings/deduction-types", label: "Settings" },
 ];
 
@@ -16,9 +26,11 @@ export function NavLinks() {
 
   return (
     <>
-      {LINKS.map(({ href, label }) => {
+      {LINKS.map(({ href, label, activePrefix }) => {
         const active =
-          href === "/" ? pathname === "/" : pathname.startsWith(href);
+          href === "/"
+            ? pathname === "/"
+            : pathname.startsWith(activePrefix ?? href);
         return (
           <Link
             key={href}

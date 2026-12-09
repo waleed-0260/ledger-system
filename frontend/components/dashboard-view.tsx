@@ -39,6 +39,26 @@ export function DashboardView() {
             description="Configure the expenses and deductions applied to bills."
           />
           <LinkCard
+            href="/accounting/trader-ledger"
+            title="Trader ledger"
+            description="Open any trader's running statement with an opening balance."
+          />
+          <LinkCard
+            href="/accounting/general-ledger"
+            title="General account book"
+            description="Follow every posted journal line for a single account."
+          />
+          <LinkCard
+            href="/accounting/dues"
+            title="Credit / payable"
+            description="Track outstanding payables and receivables per bill."
+          />
+          <LinkCard
+            href="/accounting/history"
+            title="Transaction history"
+            description="Review the read-only audit trail of all activity."
+          />
+          <LinkCard
             href="/accounting/trial-balance"
             title="Trial balance"
             description="Check that the books balance after posting."

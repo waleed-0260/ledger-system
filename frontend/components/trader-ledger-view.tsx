@@ -1,56 +1,127 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { getTraderLedger } from "@/lib/api/accounting";
 import { formatDate, formatPKR } from "@/lib/format";
-import { FormField, PageHeader, TableMessage } from "./primitives";
-import { card, input } from "./ui";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { JournalEntryModal } from "./journal-entry-modal";
+import { Pagination } from "./pagination";
+import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
+import { btnSecondary, card, cn, input } from "./ui";
 
-export function TraderLedgerView({ traderId }: { traderId: string }) {
+const PAGE_SIZE = 25;
+
+export function TraderLedgerView({
+  traderId,
+  showHeader = true,
+}: {
+  traderId: string;
+  showHeader?: boolean;
+}) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [entryId, setEntryId] = useState<string | null>(null);
+
+  const debounced = useDebouncedValue(search, 300);
+  const term = debounced.trim();
 
   const { data, isPending, isError } = useQuery({
-    queryKey: ["trader-ledger", traderId, { from, to }],
+    queryKey: ["trader-ledger", traderId, { from, to, term, page }],
     queryFn: () =>
       getTraderLedger(traderId, {
         from: from || undefined,
         to: to || undefined,
+        search: term || undefined,
+        page,
+        limit: PAGE_SIZE,
       }),
   });
 
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Trader ledger"
-        description={
-          data ? `${data.trader.name} · ${data.trader.trader_code}` : undefined
-        }
-      />
+      {showHeader && (
+        <PageHeader
+          title="Trader ledger"
+          description={
+            data
+              ? `${data.trader.name} · ${data.trader.trader_code}`
+              : undefined
+          }
+        />
+      )}
 
-      <section className={`${card} p-4`}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <FormField label="From" htmlFor="ledger-from" className="sm:w-48">
+      <section className={`${card} p-4 print:hidden`}>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+          <FormField label="From" htmlFor="ledger-from" className="sm:w-44">
             <input
               id="ledger-from"
               type="date"
               className={input}
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                setPage(1);
+              }}
             />
           </FormField>
-          <FormField label="To" htmlFor="ledger-to" className="sm:w-48">
+          <FormField label="To" htmlFor="ledger-to" className="sm:w-44">
             <input
               id="ledger-to"
               type="date"
               className={input}
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setPage(1);
+              }}
             />
           </FormField>
+          <FormField
+            label="Search"
+            htmlFor="ledger-search"
+            className="flex-1"
+          >
+            <input
+              id="ledger-search"
+              className={input}
+              placeholder="Search entry, account, description or bill..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+            />
+          </FormField>
+          <button
+            type="button"
+            className={btnSecondary}
+            onClick={() => window.print()}
+          >
+            Print
+          </button>
         </div>
       </section>
+
+      {data && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <LedgerStat label="Opening balance" value={data.opening_balance} />
+          <LedgerStat label="Total debit" value={data.totals.debit} />
+          <LedgerStat label="Total credit" value={data.totals.credit} />
+          <LedgerStat
+            label="Closing balance"
+            value={data.closing_balance}
+            hint={data.message}
+            negative={data.closing_balance.startsWith("-")}
+          />
+        </div>
+      )}
 
       <section className={card}>
         <div className="overflow-x-auto">
@@ -64,19 +135,20 @@ export function TraderLedgerView({ traderId }: { traderId: string }) {
                 <th className="px-3 py-2 text-right font-medium">Debit</th>
                 <th className="px-3 py-2 text-right font-medium">Credit</th>
                 <th className="px-3 py-2 text-right font-medium">Balance</th>
+                <th className="px-3 py-2 font-medium">Bill</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {isPending && (
-                <TableMessage colSpan={7}>Loading ledger...</TableMessage>
+                <TableMessage colSpan={8}>Loading ledger...</TableMessage>
               )}
               {isError && (
-                <TableMessage colSpan={7} tone="danger">
+                <TableMessage colSpan={8} tone="danger">
                   Could not load ledger.
                 </TableMessage>
               )}
               {data && data.rows.length === 0 && (
-                <TableMessage colSpan={7}>
+                <TableMessage colSpan={8}>
                   No ledger entries in this range.
                 </TableMessage>
               )}
@@ -85,8 +157,14 @@ export function TraderLedgerView({ traderId }: { traderId: string }) {
                   <td className="whitespace-nowrap px-3 py-2">
                     {formatDate(row.entry_date)}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-zinc-500">
-                    {row.entry_no}
+                  <td className="whitespace-nowrap px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={() => setEntryId(row.entry_id)}
+                      className="font-mono text-xs text-emerald-700 hover:underline dark:text-emerald-400"
+                    >
+                      {row.entry_no}
+                    </button>
                   </td>
                   <td className="px-3 py-2">
                     <span className="font-mono text-xs text-zinc-500">
@@ -106,35 +184,74 @@ export function TraderLedgerView({ traderId }: { traderId: string }) {
                   <td className="px-3 py-2 text-right font-medium tabular-nums">
                     {formatPKR(row.running_balance)}
                   </td>
+                  <td className="whitespace-nowrap px-3 py-2">
+                    {row.bill_id ? (
+                      <Link
+                        href={`/bills/${row.bill_id}`}
+                        className="font-mono text-xs text-emerald-700 hover:underline dark:text-emerald-400"
+                      >
+                        {row.bill_no ?? "Bill"}
+                      </Link>
+                    ) : (
+                      <span className="text-zinc-400">-</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+
+        {data && (
+          <div className="px-4 pb-4">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              total={total}
+              onPageChange={setPage}
+            />
+          </div>
+        )}
       </section>
 
-      {data && (
-        <section className={`${card} p-5`}>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="text-xs uppercase tracking-wide text-zinc-500">
-                Closing balance
-              </div>
-              <div
-                className={
-                  "text-2xl font-semibold tabular-nums " +
-                  (data.closing_balance.startsWith("-") ? "text-red-600" : "")
-                }
-              >
-                {formatPKR(data.closing_balance)}
-              </div>
-            </div>
-            <div className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
-              {data.message}
-            </div>
-          </div>
-        </section>
+      {showHeader && data && data.rows.length === 0 && (
+        <div className="print:hidden">
+          <Pill tone="muted">
+            No posted entries yet. Confirm a bill to create journal entries.
+          </Pill>
+        </div>
       )}
+
+      <JournalEntryModal entryId={entryId} onClose={() => setEntryId(null)} />
+    </div>
+  );
+}
+
+function LedgerStat({
+  label,
+  value,
+  hint,
+  negative,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  negative?: boolean;
+}) {
+  return (
+    <div className={`${card} p-4`}>
+      <div className="text-xs uppercase tracking-wide text-zinc-500">
+        {label}
+      </div>
+      <div
+        className={cn(
+          "mt-1 text-xl font-semibold tabular-nums",
+          negative && "text-red-600 dark:text-red-400"
+        )}
+      >
+        {formatPKR(value)}
+      </div>
+      {hint && <div className="mt-1 text-xs text-zinc-500">{hint}</div>}
     </div>
   );
 }
