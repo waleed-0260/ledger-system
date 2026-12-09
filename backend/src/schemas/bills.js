@@ -23,10 +23,18 @@ const quantitySchema = decimal(11, 3, "quantity").refine(
   "quantity must be greater than 0"
 );
 const rateSchema = decimal(12, 2, "rate");
+const deductionValueSchema = decimal(10, 4, "value");
 const optionalText = z.string().nullable().optional();
+
+const directionSchema = z.enum([
+  "payable_to_trader",
+  "receivable_from_trader",
+]);
+const calcMethodSchema = z.enum(["fixed", "percent"]);
 
 const createBillSchema = z.object({
   trader_id: idSchema,
+  direction: directionSchema.default("payable_to_trader"),
   bill_date: dateSchema.optional(),
   notes: optionalText,
 });
@@ -34,6 +42,27 @@ const createBillSchema = z.object({
 const updateBillSchema = z.object({
   bill_date: dateSchema.optional(),
   notes: optionalText,
+  direction: directionSchema.optional(),
+});
+
+const createBillDeductionSchema = z.object({
+  deduction_type_id: idSchema,
+  calc_method: calcMethodSchema,
+  value: deductionValueSchema,
+  note: optionalText,
+});
+
+const updateBillDeductionSchema = z.object({
+  calc_method: calcMethodSchema.optional(),
+  value: deductionValueSchema.optional(),
+  note: optionalText,
+});
+
+const voidBillSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(5, "reason must be at least 5 characters"),
 });
 
 const listBillsQuerySchema = z.object({
@@ -59,9 +88,13 @@ const updateItemSchema = z.object({
 
 module.exports = {
   idSchema,
+  directionSchema,
   createBillSchema,
   updateBillSchema,
   listBillsQuerySchema,
   createItemSchema,
   updateItemSchema,
+  createBillDeductionSchema,
+  updateBillDeductionSchema,
+  voidBillSchema,
 };

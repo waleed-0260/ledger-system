@@ -1,12 +1,8 @@
-import { Suspense } from "react";
+import type { Metadata } from "next";
 import { TradersView } from "@/components/traders-view";
 
+export const metadata: Metadata = { title: "Traders" };
+
 export default function TradersPage() {
-  return (
-    <Suspense
-      fallback={<div className="text-sm text-zinc-500">Loading traders...</div>}
-    >
-      <TradersView />
-    </Suspense>
-  );
+  return <TradersView />;
 }

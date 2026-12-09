@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTraders, updateTrader } from "@/lib/api/traders";
 import type { Trader } from "@/lib/api/types";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { TraderFormModal } from "./trader-form-modal";
-import { btnGhost, btnPrimary, btnSecondary, card, input, cn } from "./ui";
+import { PageHeader, Pill, TableMessage } from "./primitives";
+import { btnGhost, btnPrimary, btnSecondary, card, input } from "./ui";
 
 const PAGE_SIZE = 20;
 
@@ -55,17 +57,15 @@ export function TradersView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Traders</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            {total} trader{total === 1 ? "" : "s"} in the register.
-          </p>
-        </div>
-        <button type="button" className={btnPrimary} onClick={openCreate}>
-          Register trader
-        </button>
-      </div>
+      <PageHeader
+        title="Traders"
+        description={`${total} trader${total === 1 ? "" : "s"} in the register.`}
+        actions={
+          <button type="button" className={btnPrimary} onClick={openCreate}>
+            Register trader
+          </button>
+        }
+      />
 
       <div className={`${card} p-4`}>
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -106,25 +106,19 @@ export function TradersView() {
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {isPending && (
-                <tr>
-                  <td colSpan={6} className="px-2 py-6 text-zinc-500">
-                    Loading traders...
-                  </td>
-                </tr>
+                <TableMessage colSpan={6} className="px-2 py-6 text-zinc-500">
+                  Loading traders...
+                </TableMessage>
               )}
               {isError && (
-                <tr>
-                  <td colSpan={6} className="px-2 py-6 text-red-600">
-                    Could not load traders.
-                  </td>
-                </tr>
+                <TableMessage colSpan={6} tone="danger" className="px-2 py-6">
+                  Could not load traders.
+                </TableMessage>
               )}
               {!isPending && !isError && data?.data.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-2 py-6 text-zinc-500">
-                    No traders found.
-                  </td>
-                </tr>
+                <TableMessage colSpan={6} className="px-2 py-6 text-zinc-500">
+                  No traders found.
+                </TableMessage>
               )}
               {data?.data.map((trader) => (
                 <tr
@@ -142,18 +136,17 @@ export function TradersView() {
                     {trader.city ?? "-"}
                   </td>
                   <td className="px-2 py-2">
-                    <span
-                      className={cn(
-                        "inline-flex rounded-full px-2 py-0.5 text-xs font-medium",
-                        trader.is_active
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
-                          : "bg-zinc-200 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300"
-                      )}
-                    >
+                    <Pill tone={trader.is_active ? "success" : "muted"}>
                       {trader.is_active ? "Active" : "Inactive"}
-                    </span>
+                    </Pill>
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-right">
+                    <Link
+                      href={`/traders/${trader.id}/ledger`}
+                      className={btnGhost}
+                    >
+                      Ledger
+                    </Link>
                     <button
                       type="button"
                       className={btnGhost}

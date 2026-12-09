@@ -10,6 +10,9 @@ const {
   listBillsQuerySchema,
   createItemSchema,
   updateItemSchema,
+  createBillDeductionSchema,
+  updateBillDeductionSchema,
+  voidBillSchema,
 } = require("../schemas/bills");
 
 const list = asyncHandler(async (req, res) => {
@@ -32,10 +35,12 @@ const create = asyncHandler(async (req, res) => {
 const update = asyncHandler(async (req, res) => {
   const id = parse(idSchema, req.params.id);
 
-  const allowed = new Set(["bill_date", "notes"]);
+  const allowed = new Set(["bill_date", "notes", "direction"]);
   const extra = Object.keys(req.body ?? {}).filter((key) => !allowed.has(key));
   if (extra.length > 0) {
-    throw conflict("Only bill_date and notes can be updated", { fields: extra });
+    throw conflict("Only bill_date, notes and direction can be updated", {
+      fields: extra,
+    });
   }
 
   const body = parse(updateBillSchema, req.body);
@@ -66,9 +71,53 @@ const deleteItem = asyncHandler(async (req, res) => {
   res.json(await service.deleteItem(billId, itemId, getActor(req)));
 });
 
+const addDeduction = asyncHandler(async (req, res) => {
+  const billId = parse(idSchema, req.params.id);
+  const body = parse(createBillDeductionSchema, req.body);
+  res
+    .status(201)
+    .json(await service.addDeduction(billId, body, getActor(req)));
+});
+
+const updateDeduction = asyncHandler(async (req, res) => {
+  const billId = parse(idSchema, req.params.id);
+  const deductionId = parse(idSchema, req.params.deductionId);
+  const body = parse(updateBillDeductionSchema, req.body);
+  res.json(
+    await service.updateDeduction(billId, deductionId, body, getActor(req))
+  );
+});
+
+const deleteDeduction = asyncHandler(async (req, res) => {
+  const billId = parse(idSchema, req.params.id);
+  const deductionId = parse(idSchema, req.params.deductionId);
+  res.json(await service.deleteDeduction(billId, deductionId, getActor(req)));
+});
+
 const recalculate = asyncHandler(async (req, res) => {
   const id = parse(idSchema, req.params.id);
   res.json(await service.recalculate(id, getActor(req)));
+});
+
+const postingPreview = asyncHandler(async (req, res) => {
+  const id = parse(idSchema, req.params.id);
+  res.json(await service.postingPreview(id));
+});
+
+const confirm = asyncHandler(async (req, res) => {
+  const id = parse(idSchema, req.params.id);
+  res.json(await service.confirm(id, getActor(req)));
+});
+
+const voidBill = asyncHandler(async (req, res) => {
+  const id = parse(idSchema, req.params.id);
+  const body = parse(voidBillSchema, req.body);
+  res.json(await service.voidBill(id, body.reason, getActor(req)));
+});
+
+const history = asyncHandler(async (req, res) => {
+  const id = parse(idSchema, req.params.id);
+  res.json(await service.history(id));
 });
 
 module.exports = {
@@ -80,5 +129,12 @@ module.exports = {
   addItem,
   updateItem,
   deleteItem,
+  addDeduction,
+  updateDeduction,
+  deleteDeduction,
   recalculate,
+  postingPreview,
+  confirm,
+  voidBill,
+  history,
 };

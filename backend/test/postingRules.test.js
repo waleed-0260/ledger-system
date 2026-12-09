@@ -1,0 +1,146 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Decimal = require("decimal.js");
+const { buildBillPostingLines } = require("../src/accounting/postingRules");
+const { ACCOUNT_CODES } = require("../src/accounting/accountCodes");
+
+function accountsByCode() {
+  const defs = [
+    ["1000", "Cash in Hand"],
+    ["1100", "Trader Receivable"],
+    ["2000", "Trader Payable"],
+    ["2100", "Labor Charges Payable"],
+    ["2200", "Freight Payable"],
+    ["2300", "Market Fee Payable"],
+    ["4000", "Goods Sold"],
+    ["4100", "Commission Income"],
+    ["5000", "Goods Purchased"],
+    ["6100", "Discount Allowed"],
+  ];
+  const map = {};
+  defs.forEach(([code, name], index) => {
+    map[code] = { id: String(index + 1), code, name };
+  });
+  return map;
+}
+
+function sum(lines, key) {
+  return lines.reduce((total, line) => total.plus(line[key]), new Decimal(0));
+}
+
+function assertBalanced(lines) {
+  assert.ok(lines.length >= 2);
+  assert.equal(sum(lines, "debit").toFixed(2), sum(lines, "credit").toFixed(2));
+}
+
+function find(lines, code) {
+  return lines.filter((line) => line.account_code === code);
+}
+
+test("payable bill posts gross, deductions and trader payable", () => {
+  const accounts = accountsByCode();
+  const bill = {
+    direction: "payable_to_trader",
+    trader_id: "7",
+    gross_amount: "100000.00",
+    net_amount: "97500.00",
+  };
+  const deductions = [
+    { account_code: "4100", amount: "2000.00", type_name: "Commission" },
+    { account_code: "2100", amount: "500.00", type_name: "Labor" },
+  ];
+
+  const lines = buildBillPostingLines(bill, deductions, accounts);
+  assertBalanced(lines);
+
+  const purchased = find(lines, ACCOUNT_CODES.GOODS_PURCHASED);
+  assert.equal(purchased.length, 1);
+  assert.equal(purchased[0].debit, "100000.00");
+  assert.equal(purchased[0].credit, "0.00");
+
+  assert.equal(find(lines, "4100")[0].credit, "2000.00");
+  assert.equal(find(lines, "2100")[0].credit, "500.00");
+
+  const payable = find(lines, ACCOUNT_CODES.TRADER_PAYABLE);
+  assert.equal(payable.length, 1);
+  assert.equal(payable[0].credit, "97500.00");
+  assert.equal(payable[0].trader_id, "7");
+
+  // trader id only appears on the control-account line
+  assert.equal(lines.filter((line) => line.trader_id).length, 1);
+});
+
+test("receivable bill posts trader receivable, discount and goods sold", () => {
+  const accounts = accountsByCode();
+  const bill = {
+    direction: "receivable_from_trader",
+    trader_id: "9",
+    gross_amount: "100000.00",
+    net_amount: "99000.00",
+  };
+  const deductions = [
+    { account_code: "6100", amount: "1000.00", type_name: "Discount" },
+  ];
+
+  const lines = buildBillPostingLines(bill, deductions, accounts);
+  assertBalanced(lines);
+
+  const receivable = find(lines, ACCOUNT_CODES.TRADER_RECEIVABLE);
+  assert.equal(receivable[0].debit, "99000.00");
+  assert.equal(receivable[0].trader_id, "9");
+
+  assert.equal(find(lines, "6100")[0].debit, "1000.00");
+
+  const sold = find(lines, ACCOUNT_CODES.GOODS_SOLD);
+  assert.equal(sold[0].credit, "100000.00");
+});
+
+test("multiple deductions with zero net omit the trader line", () => {
+  const accounts = accountsByCode();
+  const bill = {
+    direction: "payable_to_trader",
+    trader_id: "3",
+    gross_amount: "1000.00",
+    net_amount: "0.00",
+  };
+  const deductions = [
+    { account_code: "4100", amount: "400.00" },
+    { account_code: "2100", amount: "600.00" },
+  ];
+
+  const lines = buildBillPostingLines(bill, deductions, accounts);
+  assertBalanced(lines);
+  assert.equal(find(lines, ACCOUNT_CODES.TRADER_PAYABLE).length, 0);
+  assert.equal(lines.length, 3);
+});
+
+test("rounds money to 2dp with half-up and stays balanced", () => {
+  const accounts = accountsByCode();
+  const bill = {
+    direction: "payable_to_trader",
+    trader_id: "1",
+    gross_amount: "100.00",
+    net_amount: "66.66",
+  };
+  const deductions = [{ account_code: "4100", amount: "33.335" }];
+
+  const lines = buildBillPostingLines(bill, deductions, accounts);
+  assertBalanced(lines);
+  assert.equal(find(lines, "4100")[0].credit, "33.34");
+});
+
+test("throws when the posting does not balance", () => {
+  const accounts = accountsByCode();
+  const bill = {
+    direction: "payable_to_trader",
+    trader_id: "1",
+    gross_amount: "100.00",
+    net_amount: "90.00",
+  };
+  const deductions = [{ account_code: "2100", amount: "5.00" }];
+
+  assert.throws(
+    () => buildBillPostingLines(bill, deductions, accounts),
+    /unbalanced/
+  );
+});

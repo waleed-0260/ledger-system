@@ -2,10 +2,16 @@ import { apiRequest, buildQuery } from "./client";
 import type {
   Bill,
   BillDetail,
+  BillDirection,
+  BillDue,
+  BillHistoryEntry,
   BillItem,
   BillStatus,
-  ItemWriteResult,
+  BillWriteResult,
+  CalcMethod,
+  JournalEntry,
   Paginated,
+  PostingPreview,
 } from "./types";
 
 export type ListBillsParams = {
@@ -17,6 +23,7 @@ export type ListBillsParams = {
 
 export type CreateBillInput = {
   trader_id: string;
+  direction?: BillDirection;
   bill_date?: string;
   notes?: string | null;
 };
@@ -24,6 +31,7 @@ export type CreateBillInput = {
 export type UpdateBillInput = {
   bill_date?: string;
   notes?: string | null;
+  direction?: BillDirection;
 };
 
 export type CreateItemInput = {
@@ -38,6 +46,25 @@ export type UpdateItemInput = {
   quantity?: string;
   unit?: string | null;
   rate?: string;
+};
+
+export type CreateDeductionInput = {
+  deduction_type_id: string;
+  calc_method: CalcMethod;
+  value: string;
+  note?: string | null;
+};
+
+export type UpdateDeductionInput = {
+  calc_method?: CalcMethod;
+  value?: string;
+  note?: string | null;
+};
+
+export type BillConfirmationResult = {
+  bill: Bill;
+  journal_entry: JournalEntry;
+  due: BillDue | null;
 };
 
 export function listBills(
@@ -71,8 +98,8 @@ export function cancelBill(id: string): Promise<Bill> {
 export function addItem(
   billId: string,
   input: CreateItemInput
-): Promise<ItemWriteResult> {
-  return apiRequest<ItemWriteResult>(`/api/bills/${billId}/items`, {
+): Promise<BillWriteResult> {
+  return apiRequest<BillWriteResult>(`/api/bills/${billId}/items`, {
     method: "POST",
     body: input,
   });
@@ -82,8 +109,8 @@ export function updateItem(
   billId: string,
   itemId: string,
   input: UpdateItemInput
-): Promise<ItemWriteResult> {
-  return apiRequest<ItemWriteResult>(`/api/bills/${billId}/items/${itemId}`, {
+): Promise<BillWriteResult> {
+  return apiRequest<BillWriteResult>(`/api/bills/${billId}/items/${itemId}`, {
     method: "PATCH",
     body: input,
   });
@@ -92,16 +119,71 @@ export function updateItem(
 export function deleteItem(
   billId: string,
   itemId: string
-): Promise<ItemWriteResult> {
-  return apiRequest<ItemWriteResult>(`/api/bills/${billId}/items/${itemId}`, {
+): Promise<BillWriteResult> {
+  return apiRequest<BillWriteResult>(`/api/bills/${billId}/items/${itemId}`, {
     method: "DELETE",
   });
+}
+
+export function addDeduction(
+  billId: string,
+  input: CreateDeductionInput
+): Promise<BillWriteResult> {
+  return apiRequest<BillWriteResult>(`/api/bills/${billId}/deductions`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function updateDeduction(
+  billId: string,
+  deductionId: string,
+  input: UpdateDeductionInput
+): Promise<BillWriteResult> {
+  return apiRequest<BillWriteResult>(
+    `/api/bills/${billId}/deductions/${deductionId}`,
+    { method: "PATCH", body: input }
+  );
+}
+
+export function deleteDeduction(
+  billId: string,
+  deductionId: string
+): Promise<BillWriteResult> {
+  return apiRequest<BillWriteResult>(
+    `/api/bills/${billId}/deductions/${deductionId}`,
+    { method: "DELETE" }
+  );
 }
 
 export function recalculate(billId: string): Promise<Bill> {
   return apiRequest<Bill>(`/api/bills/${billId}/recalculate`, {
     method: "POST",
   });
+}
+
+export function getPostingPreview(billId: string): Promise<PostingPreview> {
+  return apiRequest<PostingPreview>(`/api/bills/${billId}/posting-preview`);
+}
+
+export function confirmBill(billId: string): Promise<BillConfirmationResult> {
+  return apiRequest<BillConfirmationResult>(`/api/bills/${billId}/confirm`, {
+    method: "POST",
+  });
+}
+
+export function voidBill(
+  billId: string,
+  reason: string
+): Promise<BillConfirmationResult> {
+  return apiRequest<BillConfirmationResult>(`/api/bills/${billId}/void`, {
+    method: "POST",
+    body: { reason },
+  });
+}
+
+export function getBillHistory(billId: string): Promise<BillHistoryEntry[]> {
+  return apiRequest<BillHistoryEntry[]>(`/api/bills/${billId}/history`);
 }
 
 export type { Bill, BillDetail, BillItem };

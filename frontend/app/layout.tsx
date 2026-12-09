@@ -15,7 +15,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Trader Accounting",
+  title: {
+    default: "Trader Accounting",
+    template: "%s · Trader Accounting",
+  },
   description: "Bills, trader ledger and cash book for trader accounting",
 };
 

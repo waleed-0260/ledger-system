@@ -4,14 +4,22 @@ const BILL_COLUMNS = `
   b.trader_id::text AS trader_id,
   b.bill_date::text AS bill_date,
   b.status,
+  b.direction,
   b.gross_amount::text AS gross_amount,
+  b.total_deductions::text AS total_deductions,
+  b.net_amount::text AS net_amount,
   b.notes,
+  b.confirmed_at,
+  b.confirmed_by::text AS confirmed_by,
+  b.voided_at,
+  b.void_reason,
   b.created_at,
   b.updated_at,
   t.id::text AS trader__id,
   t.trader_code AS trader__code,
   t.name AS trader__name,
-  t.phone AS trader__phone
+  t.phone AS trader__phone,
+  t.is_active AS trader__is_active
 `;
 
 const ITEM_COLUMNS = `
@@ -26,6 +34,30 @@ const ITEM_COLUMNS = `
   updated_at
 `;
 
+const DEDUCTION_COLUMNS = `
+  d.id::text AS id,
+  d.bill_id::text AS bill_id,
+  d.deduction_type_id::text AS deduction_type_id,
+  dt.name AS type_name,
+  dt.direction AS deduction_direction,
+  dt.is_active AS type_is_active,
+  a.id::text AS account_id,
+  a.code AS account_code,
+  a.name AS account_name,
+  d.calc_method,
+  d.value::text AS value,
+  d.amount::text AS amount,
+  d.note,
+  d.created_at,
+  d.updated_at
+`;
+
+const DEDUCTION_FROM = `
+  bill_deductions d
+  JOIN deduction_types dt ON dt.id = d.deduction_type_id
+  JOIN accounts a        ON a.id = dt.account_id
+`;
+
 function mapBill(row) {
   if (!row) return null;
   return {
@@ -34,8 +66,15 @@ function mapBill(row) {
     trader_id: row.trader_id,
     bill_date: row.bill_date,
     status: row.status,
+    direction: row.direction,
     gross_amount: row.gross_amount,
+    total_deductions: row.total_deductions,
+    net_amount: row.net_amount,
     notes: row.notes,
+    confirmed_at: row.confirmed_at,
+    confirmed_by: row.confirmed_by,
+    voided_at: row.voided_at,
+    void_reason: row.void_reason,
     created_at: row.created_at,
     updated_at: row.updated_at,
     trader: {
@@ -43,6 +82,7 @@ function mapBill(row) {
       trader_code: row.trader__code,
       name: row.trader__name,
       phone: row.trader__phone,
+      is_active: row.trader__is_active,
     },
   };
 }
@@ -98,7 +138,17 @@ async function findById(db, id) {
 
 async function findForUpdate(db, id) {
   const rows = await db.$queryRawUnsafe(
-    `SELECT id::text AS id, status, gross_amount::text AS gross_amount
+    `SELECT id::text AS id,
+            bill_no,
+            trader_id::text AS trader_id,
+            bill_date::text AS bill_date,
+            status,
+            direction,
+            gross_amount::text AS gross_amount,
+            total_deductions::text AS total_deductions,
+            net_amount::text AS net_amount,
+            confirmed_at,
+            voided_at
        FROM bills
        WHERE id = $1::bigint
        FOR UPDATE`,
@@ -107,12 +157,13 @@ async function findForUpdate(db, id) {
   return rows[0] ?? null;
 }
 
-async function insert(db, { trader_id, bill_date, notes, created_by }) {
+async function insert(db, { trader_id, direction, bill_date, notes, created_by }) {
   const rows = await db.$queryRawUnsafe(
-    `INSERT INTO bills (trader_id, bill_date, notes, created_by)
-     VALUES ($1::bigint, COALESCE($2::date, CURRENT_DATE), $3, $4::bigint)
+    `INSERT INTO bills (trader_id, direction, bill_date, notes, created_by)
+     VALUES ($1::bigint, $2, COALESCE($3::date, CURRENT_DATE), $4, $5::bigint)
      RETURNING id::text AS id`,
     trader_id,
+    direction,
     bill_date ?? null,
     notes ?? null,
     created_by ?? null
@@ -132,6 +183,10 @@ async function update(db, id, fields) {
     params.push(fields.notes);
     set.push(`notes = $${params.length}`);
   }
+  if (fields.direction !== undefined) {
+    params.push(fields.direction);
+    set.push(`direction = $${params.length}`);
+  }
 
   set.push("updated_at = now()");
   params.push(id);
@@ -143,12 +198,38 @@ async function update(db, id, fields) {
   );
 }
 
+async function setConfirmed(db, id, actorId) {
+  await db.$executeRawUnsafe(
+    `UPDATE bills
+        SET status = 'confirmed',
+            confirmed_at = now(),
+            confirmed_by = $2::bigint,
+            updated_at = now()
+      WHERE id = $1::bigint`,
+    id,
+    actorId ?? null
+  );
+}
+
 async function cancel(db, id) {
   await db.$executeRawUnsafe(
     `UPDATE bills
         SET status = 'cancelled', updated_at = now()
       WHERE id = $1::bigint`,
     id
+  );
+}
+
+async function setVoided(db, id, reason) {
+  await db.$executeRawUnsafe(
+    `UPDATE bills
+        SET status = 'void',
+            voided_at = now(),
+            void_reason = $2,
+            updated_at = now()
+      WHERE id = $1::bigint`,
+    id,
+    reason
   );
 }
 
@@ -235,19 +316,161 @@ async function deleteItem(db, billId, itemId) {
   return rows[0] ?? null;
 }
 
-async function recomputeGross(db, billId) {
+async function countItems(db, billId) {
   const rows = await db.$queryRawUnsafe(
-    `UPDATE bills
-        SET gross_amount = COALESCE(
-              (SELECT SUM(amount) FROM bill_items WHERE bill_id = $1::bigint),
-              0
-            ),
-            updated_at = now()
-      WHERE id = $1::bigint
-      RETURNING id::text AS id, gross_amount::text AS gross_amount`,
+    `SELECT COUNT(*)::int AS count FROM bill_items WHERE bill_id = $1::bigint`,
+    billId
+  );
+  return rows[0]?.count ?? 0;
+}
+
+async function listDeductions(db, billId) {
+  return db.$queryRawUnsafe(
+    `SELECT ${DEDUCTION_COLUMNS}
+       FROM ${DEDUCTION_FROM}
+      WHERE d.bill_id = $1::bigint
+      ORDER BY d.id ASC`,
+    billId
+  );
+}
+
+async function findDeduction(db, billId, deductionId) {
+  const rows = await db.$queryRawUnsafe(
+    `SELECT ${DEDUCTION_COLUMNS}
+       FROM ${DEDUCTION_FROM}
+      WHERE d.id = $1::bigint AND d.bill_id = $2::bigint`,
+    deductionId,
     billId
   );
   return rows[0] ?? null;
+}
+
+async function countDeductions(db, billId) {
+  const rows = await db.$queryRawUnsafe(
+    `SELECT COUNT(*)::int AS count FROM bill_deductions WHERE bill_id = $1::bigint`,
+    billId
+  );
+  return rows[0]?.count ?? 0;
+}
+
+async function insertDeduction(db, { bill_id, deduction_type_id, calc_method, value, note }) {
+  const rows = await db.$queryRawUnsafe(
+    `INSERT INTO bill_deductions (bill_id, deduction_type_id, calc_method, value, note)
+     VALUES ($1::bigint, $2::bigint, $3, $4::numeric, $5)
+     RETURNING id::text AS id`,
+    bill_id,
+    deduction_type_id,
+    calc_method,
+    value,
+    note ?? null
+  );
+  return rows[0].id;
+}
+
+async function updateDeduction(db, { bill_id, deduction_id, fields }) {
+  const set = [];
+  const params = [];
+
+  if (fields.calc_method !== undefined) {
+    params.push(fields.calc_method);
+    set.push(`calc_method = $${params.length}`);
+  }
+  if (fields.value !== undefined) {
+    params.push(fields.value);
+    set.push(`value = $${params.length}::numeric`);
+  }
+  if (fields.note !== undefined) {
+    params.push(fields.note);
+    set.push(`note = $${params.length}`);
+  }
+
+  set.push("updated_at = now()");
+  params.push(deduction_id);
+  const dedIdx = params.length;
+  params.push(bill_id);
+  const billIdx = params.length;
+
+  const rows = await db.$queryRawUnsafe(
+    `UPDATE bill_deductions
+        SET ${set.join(", ")}
+      WHERE id = $${dedIdx}::bigint AND bill_id = $${billIdx}::bigint
+      RETURNING id::text AS id`,
+    ...params
+  );
+  return rows[0] ?? null;
+}
+
+async function deleteDeduction(db, billId, deductionId) {
+  const rows = await db.$queryRawUnsafe(
+    `DELETE FROM bill_deductions
+      WHERE id = $1::bigint AND bill_id = $2::bigint
+      RETURNING id::text AS id`,
+    deductionId,
+    billId
+  );
+  return rows[0] ?? null;
+}
+
+async function findDue(db, billId) {
+  const rows = await db.$queryRawUnsafe(
+    `SELECT id::text AS id,
+            bill_id::text AS bill_id,
+            trader_id::text AS trader_id,
+            direction,
+            original_amount::text AS original_amount,
+            paid_amount::text AS paid_amount,
+            outstanding_amount::text AS outstanding_amount,
+            status,
+            created_at,
+            updated_at
+       FROM bill_dues
+      WHERE bill_id = $1::bigint`,
+    billId
+  );
+  return rows[0] ?? null;
+}
+
+async function voidDue(db, billId) {
+  await db.$executeRawUnsafe(
+    `UPDATE bill_dues
+        SET status = 'void', updated_at = now()
+      WHERE bill_id = $1::bigint`,
+    billId
+  );
+}
+
+async function findPostEntryId(db, billId) {
+  const rows = await db.$queryRawUnsafe(
+    `SELECT id::text AS id
+       FROM journal_entries
+      WHERE source_type = 'bill' AND source_id = $1::bigint AND kind = 'post'`,
+    billId
+  );
+  return rows[0]?.id ?? null;
+}
+
+async function listHistory(db, billId) {
+  return db.$queryRawUnsafe(
+    `SELECT id::text AS id,
+            entity_type,
+            entity_id::text AS entity_id,
+            action,
+            old_data,
+            new_data,
+            actor_id::text AS actor_id,
+            created_at
+       FROM audit_log
+      WHERE (entity_type = 'bill' AND entity_id = $1::bigint)
+         OR (
+              entity_type IN ('bill_item', 'bill_deduction')
+              AND COALESCE(
+                    NULLIF(new_data->>'bill_id', '')::bigint,
+                    NULLIF(old_data->>'bill_id', '')::bigint
+                  ) = $1::bigint
+            )
+      ORDER BY created_at DESC, id DESC`,
+    billId
+  );
 }
 
 module.exports = {
@@ -257,10 +480,22 @@ module.exports = {
   insert,
   update,
   cancel,
+  setConfirmed,
+  setVoided,
   listItems,
   findItem,
   insertItem,
   updateItem,
   deleteItem,
-  recomputeGross,
+  countItems,
+  listDeductions,
+  findDeduction,
+  countDeductions,
+  insertDeduction,
+  updateDeduction,
+  deleteDeduction,
+  findDue,
+  voidDue,
+  findPostEntryId,
+  listHistory,
 };

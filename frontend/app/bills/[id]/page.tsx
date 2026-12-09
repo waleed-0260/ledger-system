@@ -1,12 +1,9 @@
-import { Suspense } from "react";
+import type { Metadata } from "next";
 import { BillDetailView } from "@/components/bill-detail-view";
 
-export default function BillPage() {
-  return (
-    <Suspense
-      fallback={<div className="text-sm text-zinc-500">Loading bill...</div>}
-    >
-      <BillDetailView />
-    </Suspense>
-  );
+export const metadata: Metadata = { title: "Bill" };
+
+export default async function BillPage({ params }: PageProps<"/bills/[id]">) {
+  const { id } = await params;
+  return <BillDetailView billId={id} />;
 }

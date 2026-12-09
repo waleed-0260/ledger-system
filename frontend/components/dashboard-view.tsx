@@ -1,7 +1,6 @@
-"use client";
-
 import Link from "next/link";
 import { ResumeDrafts } from "./resume-drafts";
+import { LinkCard } from "./primitives";
 import { btnPrimary, card } from "./ui";
 
 export function DashboardView() {
@@ -29,22 +28,21 @@ export function DashboardView() {
           <ResumeDrafts />
         </div>
         <aside className="space-y-3">
-          <Link
+          <LinkCard
             href="/traders"
-            className={`${card} block p-5 transition hover:border-emerald-400`}
-          >
-            <h2 className="text-sm font-semibold">Traders</h2>
-            <p className="mt-1 text-sm text-zinc-500">
-              Search, register and manage the trader register.
-            </p>
-          </Link>
-          <div className={`${card} p-5`}>
-            <h2 className="text-sm font-semibold">Next steps</h2>
-            <p className="mt-1 text-sm text-zinc-500">
-              Expenses &amp; deductions and bill confirmation arrive in the next
-              module.
-            </p>
-          </div>
+            title="Traders"
+            description="Search, register and manage the trader register."
+          />
+          <LinkCard
+            href="/settings/deduction-types"
+            title="Deduction types"
+            description="Configure the expenses and deductions applied to bills."
+          />
+          <LinkCard
+            href="/accounting/trial-balance"
+            title="Trial balance"
+            description="Check that the books balance after posting."
+          />
         </aside>
       </div>
     </div>

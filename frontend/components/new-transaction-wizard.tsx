@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createBill } from "@/lib/api/bills";
-import type { TraderSummary } from "@/lib/api/types";
+import type { BillDirection, TraderSummary } from "@/lib/api/types";
 import { ApiError } from "@/lib/api/client";
 import { TraderCombobox } from "./trader-combobox";
 import { ResumeDrafts } from "./resume-drafts";
@@ -65,6 +65,7 @@ export function NewTransactionWizard() {
 
   const [step, setStep] = useState(1);
   const [trader, setTrader] = useState<TraderSummary | null>(null);
+  const [direction, setDirection] = useState<BillDirection>("payable_to_trader");
   const [billDate, setBillDate] = useState(todayISO);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +89,7 @@ export function NewTransactionWizard() {
     try {
       await create.mutateAsync({
         trader_id: trader.id,
+        direction,
         bill_date: billDate,
         notes: notes.trim() || null,
       });
@@ -156,6 +158,33 @@ export function NewTransactionWizard() {
               )}
 
               <div className="grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <div className={label}>Direction</div>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        "payable_to_trader",
+                        "receivable_from_trader",
+                      ] as BillDirection[]
+                    ).map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        className={
+                          "rounded-md border px-3 py-1.5 text-sm font-medium transition " +
+                          (direction === option
+                            ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                            : "border-zinc-300 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800")
+                        }
+                        onClick={() => setDirection(option)}
+                      >
+                        {option === "payable_to_trader"
+                          ? "We owe trader (payable)"
+                          : "Trader owes us (receivable)"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div>
                   <label className={label} htmlFor="bill-date">
                     Bill date
