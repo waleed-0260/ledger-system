@@ -1,10 +1,10 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
-const { PrismaClient } = require("@prisma/client");
+const { prisma } = require("./src/db");
+const apiRoutes = require("./src/routes");
 
 const app = express();
-const prisma = new PrismaClient();
 const PORT = Number(process.env.PORT) || 3001;
 
 app.use(cors());
@@ -80,13 +80,19 @@ app.delete("/api/items/:id", async (req, res, next) => {
   }
 });
 
+app.use("/api", apiRoutes);
+
 app.use((_req, res) => {
   res.status(404).json({ error: "not found" });
 });
 
 app.use((err, _req, res, _next) => {
-  console.error(err);
-  res.status(500).json({ error: "internal server error" });
+  const status = Number.isInteger(err?.status) ? err.status : 500;
+  if (status >= 500) {
+    console.error(err);
+    return res.status(500).json({ error: "internal server error" });
+  }
+  res.status(status).json({ error: err.message, ...(err.extra ?? {}) });
 });
 
 async function start() {

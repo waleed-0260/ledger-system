@@ -1,0 +1,117 @@
+const COLUMNS =
+  "id::text AS id, trader_code, name, phone, city, address, notes, is_active, created_at, updated_at";
+
+const UPDATABLE = {
+  name: "name",
+  phone: "phone",
+  city: "city",
+  address: "address",
+  notes: "notes",
+  is_active: "is_active",
+};
+
+async function list(db, { search, active, page, limit }) {
+  const where = [];
+  const params = [];
+
+  if (search) {
+    params.push(`%${search}%`);
+    where.push(
+      `(name ILIKE $${params.length} OR COALESCE(phone, '') ILIKE $${params.length} OR trader_code ILIKE $${params.length})`
+    );
+  }
+
+  if (active !== undefined) {
+    params.push(active);
+    where.push(`is_active = $${params.length}`);
+  }
+
+  const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+
+  const countRows = await db.$queryRawUnsafe(
+    `SELECT COUNT(*)::int AS total FROM traders ${whereSql}`,
+    ...params
+  );
+  const total = countRows[0]?.total ?? 0;
+
+  const listParams = [...params, limit, (page - 1) * limit];
+  const limitIdx = listParams.length - 1;
+  const offsetIdx = listParams.length;
+
+  const data = await db.$queryRawUnsafe(
+    `SELECT ${COLUMNS}
+       FROM traders
+       ${whereSql}
+       ORDER BY name ASC, id ASC
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+    ...listParams
+  );
+
+  return { data, total };
+}
+
+async function findById(db, id) {
+  const rows = await db.$queryRawUnsafe(
+    `SELECT ${COLUMNS} FROM traders WHERE id = $1::bigint`,
+    id
+  );
+  return rows[0] ?? null;
+}
+
+async function findActiveByPhone(db, phone) {
+  const rows = await db.$queryRawUnsafe(
+    `SELECT id::text AS id, trader_code, name
+       FROM traders
+       WHERE phone = $1 AND is_active = TRUE
+       LIMIT 1`,
+    phone
+  );
+  return rows[0] ?? null;
+}
+
+async function insert(db, { name, phone, city, address, notes }) {
+  const rows = await db.$queryRawUnsafe(
+    `INSERT INTO traders (name, phone, city, address, notes)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING ${COLUMNS}`,
+    name,
+    phone,
+    city,
+    address,
+    notes
+  );
+  return rows[0];
+}
+
+async function update(db, id, fields) {
+  const set = [];
+  const params = [];
+
+  for (const [key, column] of Object.entries(UPDATABLE)) {
+    if (fields[key] !== undefined) {
+      params.push(fields[key]);
+      set.push(`${column} = $${params.length}`);
+    }
+  }
+
+  set.push("updated_at = now()");
+  params.push(id);
+  const idIdx = params.length;
+
+  const rows = await db.$queryRawUnsafe(
+    `UPDATE traders
+        SET ${set.join(", ")}
+      WHERE id = $${idIdx}::bigint
+      RETURNING ${COLUMNS}`,
+    ...params
+  );
+  return rows[0] ?? null;
+}
+
+module.exports = {
+  list,
+  findById,
+  findActiveByPhone,
+  insert,
+  update,
+};

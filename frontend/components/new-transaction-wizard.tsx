@@ -1,0 +1,223 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createBill } from "@/lib/api/bills";
+import type { TraderSummary } from "@/lib/api/types";
+import { ApiError } from "@/lib/api/client";
+import { TraderCombobox } from "./trader-combobox";
+import { ResumeDrafts } from "./resume-drafts";
+import { btnPrimary, btnSecondary, card, input, label } from "./ui";
+
+function todayISO(): string {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+const STEPS = ["Trader", "Bill", "Details"] as const;
+
+function Stepper({ step }: { step: number }) {
+  return (
+    <ol className="flex items-center gap-2">
+      {STEPS.map((name, index) => {
+        const number = index + 1;
+        const state =
+          number < step ? "done" : number === step ? "current" : "todo";
+        return (
+          <li key={name} className="flex items-center gap-2">
+            <span
+              className={
+                "flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold " +
+                (state === "current"
+                  ? "bg-emerald-600 text-white"
+                  : state === "done"
+                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                    : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400")
+              }
+            >
+              {state === "done" ? "✓" : number}
+            </span>
+            <span
+              className={
+                "text-sm " +
+                (state === "current"
+                  ? "font-semibold text-zinc-900 dark:text-zinc-100"
+                  : "text-zinc-500")
+              }
+            >
+              {name}
+            </span>
+            {index < STEPS.length - 1 && (
+              <span className="mx-1 h-px w-6 bg-zinc-300 dark:bg-zinc-700" />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function NewTransactionWizard() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const [step, setStep] = useState(1);
+  const [trader, setTrader] = useState<TraderSummary | null>(null);
+  const [billDate, setBillDate] = useState(todayISO);
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const create = useMutation({
+    mutationFn: createBill,
+    onSuccess: (bill) => {
+      queryClient.invalidateQueries({ queryKey: ["bills"] });
+      router.push(`/bills/${bill.id}`);
+    },
+  });
+
+  function selectTrader(next: TraderSummary) {
+    setTrader(next);
+    setStep(2);
+  }
+
+  async function submit() {
+    if (!trader) return;
+    setError(null);
+    try {
+      await create.mutateAsync({
+        trader_id: trader.id,
+        bill_date: billDate,
+        notes: notes.trim() || null,
+      });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not create bill");
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            New business transaction
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            A bill is created as a draft the moment you choose a trader.
+          </p>
+        </div>
+        <Stepper step={step} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          {step === 1 && (
+            <section className={`${card} p-5`}>
+              <h2 className="text-sm font-semibold">1. Select or register trader</h2>
+              <p className="mb-3 mt-1 text-sm text-zinc-500">
+                Search the register. Only matching traders load (max 20).
+              </p>
+              <TraderCombobox
+                value={trader}
+                onSelect={selectTrader}
+                onClear={() => {
+                  setTrader(null);
+                  setStep(1);
+                }}
+              />
+            </section>
+          )}
+
+          {step === 2 && trader && (
+            <section className={`${card} p-5`}>
+              <h2 className="text-sm font-semibold">2. Create bill</h2>
+              <div className="mb-4 mt-3 flex items-center justify-between rounded-md border border-zinc-200 px-3 py-2 dark:border-zinc-700">
+                <div>
+                  <div className="text-sm font-medium">{trader.name}</div>
+                  <div className="text-xs text-zinc-500">
+                    {trader.trader_code}
+                    {trader.phone ? ` · ${trader.phone}` : ""}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  onClick={() => setStep(1)}
+                >
+                  Change trader
+                </button>
+              </div>
+
+              {error && (
+                <div className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                  {error}
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={label} htmlFor="bill-date">
+                    Bill date
+                  </label>
+                  <input
+                    id="bill-date"
+                    type="date"
+                    className={input}
+                    value={billDate}
+                    onChange={(e) => setBillDate(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={label} htmlFor="bill-notes">
+                    Notes (optional)
+                  </label>
+                  <textarea
+                    id="bill-notes"
+                    className={input}
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  onClick={() => setStep(1)}
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  className={btnPrimary}
+                  onClick={submit}
+                  disabled={create.isPending}
+                >
+                  {create.isPending ? "Creating..." : "Create bill"}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {step === 1 && (
+            <div className="mt-4">
+              <ResumeDrafts limit={5} />
+            </div>
+          )}
+        </div>
+
+        <aside className={`${card} p-5`}>
+          <h2 className="text-sm font-semibold">How it works</h2>
+          <ol className="mt-2 space-y-2 text-sm text-zinc-500">
+            <li>1. Choose a trader from the register.</li>
+            <li>2. Set the bill date and create the draft bill.</li>
+            <li>3. Enter items on the bill page; totals are calculated by the server.</li>
+          </ol>
+        </aside>
+      </div>
+    </div>
+  );
+}
