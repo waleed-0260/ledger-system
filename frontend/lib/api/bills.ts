@@ -1,6 +1,7 @@
 import { apiRequest, buildQuery } from "./client";
 import type {
   Bill,
+  BillDeduction,
   BillDetail,
   BillDirection,
   BillDue,
@@ -9,6 +10,7 @@ import type {
   BillStatus,
   BillWriteResult,
   CalcMethod,
+  InayatMethod,
   JournalEntry,
   Paginated,
   PostingPreview,
@@ -26,12 +28,14 @@ export type CreateBillInput = {
   direction?: BillDirection;
   bill_date?: string;
   notes?: string | null;
+  inayat_sale_enabled?: boolean;
 };
 
 export type UpdateBillInput = {
   bill_date?: string;
   notes?: string | null;
   direction?: BillDirection;
+  inayat_sale_enabled?: boolean;
 };
 
 export type CreateItemInput = {
@@ -39,6 +43,8 @@ export type CreateItemInput = {
   quantity: string;
   unit?: string | null;
   rate: string;
+  inayat_sale_method?: InayatMethod;
+  inayat_sale_value?: string;
 };
 
 export type UpdateItemInput = {
@@ -46,6 +52,8 @@ export type UpdateItemInput = {
   quantity?: string;
   unit?: string | null;
   rate?: string;
+  inayat_sale_method?: InayatMethod;
+  inayat_sale_value?: string;
 };
 
 export type CreateDeductionInput = {
@@ -65,6 +73,12 @@ export type BillConfirmationResult = {
   bill: Bill;
   journal_entry: JournalEntry;
   due: BillDue | null;
+};
+
+export type InayatWriteResult = {
+  bill: Bill;
+  deductions: BillDeduction[];
+  items: BillItem[];
 };
 
 export function listBills(
@@ -184,6 +198,74 @@ export function voidBill(
 
 export function getBillHistory(billId: string): Promise<BillHistoryEntry[]> {
   return apiRequest<BillHistoryEntry[]>(`/api/bills/${billId}/history`);
+}
+
+export type InayatReport = {
+  summary: {
+    actual_total: string;
+    inayat_total: string;
+    displayed_total: string;
+    bill_count: number;
+  };
+  traders: Array<{
+    trader_id: string;
+    trader_code: string;
+    trader_name: string;
+    trader_marka: string | null;
+    actual_total: string;
+    inayat_total: string;
+    displayed_total: string;
+    bill_count: number;
+  }>;
+  dates: Array<{
+    bill_date: string;
+    actual_total: string;
+    inayat_total: string;
+    displayed_total: string;
+    bill_count: number;
+  }>;
+  bills: Array<{
+    bill_id: string;
+    bill_no: string;
+    bill_date: string;
+    trader_id: string;
+    trader_name: string;
+    trader_marka: string | null;
+    status: BillStatus;
+    actual_total: string;
+    inayat_total: string;
+    displayed_total: string;
+  }>;
+};
+
+export function getInayatReport(params: {
+  from?: string;
+  to?: string;
+  trader_id?: string;
+  include_cancelled?: string;
+}): Promise<InayatReport> {
+  const query = buildQuery(params);
+  return apiRequest<InayatReport>(`/api/bills/reports/inayat-sale${query}`);
+}
+
+export function updateInayat(
+  billId: string,
+  input: { enabled: boolean; method?: InayatMethod; value?: string }
+): Promise<InayatWriteResult> {
+  return apiRequest(`/api/bills/${billId}/inayat`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export function applyInayatToAll(
+  billId: string,
+  input: { method: InayatMethod; value: string }
+): Promise<InayatWriteResult> {
+  return apiRequest(`/api/bills/${billId}/inayat/apply`, {
+    method: "POST",
+    body: input,
+  });
 }
 
 export type { Bill, BillDetail, BillItem };

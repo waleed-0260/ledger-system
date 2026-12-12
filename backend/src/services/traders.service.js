@@ -52,6 +52,7 @@ async function create(payload, actorId) {
 
       const trader = await repo.insert(tx, {
         name,
+        marka: textOrNull(payload.marka),
         phone,
         city: textOrNull(payload.city),
         address: textOrNull(payload.address),
@@ -80,6 +81,7 @@ async function update(id, payload, actorId) {
 
       const fields = {};
       if (payload.name !== undefined) fields.name = payload.name.trim();
+      if (payload.marka !== undefined) fields.marka = textOrNull(payload.marka);
       if (payload.phone !== undefined) fields.phone = normalizePhone(payload.phone);
       if (payload.city !== undefined) fields.city = textOrNull(payload.city);
       if (payload.address !== undefined) fields.address = textOrNull(payload.address);

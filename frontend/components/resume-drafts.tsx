@@ -44,6 +44,11 @@ export function ResumeDrafts({ limit = 10 }: { limit?: number }) {
             <div className="min-w-0">
               <div className="truncate text-sm font-medium">
                 {bill.trader.name}
+                {bill.trader.marka && (
+                  <span className="ml-1 text-xs text-zinc-500">
+                    ({bill.trader.marka})
+                  </span>
+                )}
                 <span className="ml-2 text-xs text-zinc-500">
                   {bill.bill_no}
                 </span>

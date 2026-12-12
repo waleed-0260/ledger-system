@@ -28,6 +28,11 @@ const ENTRY_LINE_COLUMNS = `
   jl.trader_id::text AS trader_id,
   jl.debit::text AS debit,
   jl.credit::text AS credit,
+  jl.entry_component,
+  jl.is_memo,
+  jl.memo_amount::text AS memo_amount,
+  jl.bill_id::text AS bill_id,
+  jl.bill_item_id::text AS bill_item_id,
   jl.line_note
 `;
 
@@ -40,6 +45,9 @@ async function loadBill(client, billId) {
             b.gross_amount::text AS gross_amount,
             b.net_amount::text AS net_amount,
             b.total_deductions::text AS total_deductions,
+            b.actual_sales_total::text AS actual_sales_total,
+            b.inayat_sale_total::text AS inayat_sale_total,
+            b.displayed_sales_total::text AS displayed_sales_total,
             b.trader_id::text AS trader_id,
             t.name AS trader_name
        FROM bills b
@@ -107,14 +115,22 @@ function setTestHookAfterJournalInsert(fn) {
 async function insertLines(client, entryId, lines) {
   for (const line of lines) {
     await client.$queryRawUnsafe(
-      `INSERT INTO journal_lines (entry_id, account_id, trader_id, debit, credit, line_note)
-       VALUES ($1::bigint, $2::bigint, $3::bigint, $4::numeric, $5::numeric, $6)`,
+      `INSERT INTO journal_lines
+         (entry_id, account_id, trader_id, debit, credit, line_note,
+          entry_component, is_memo, memo_amount, bill_id, bill_item_id)
+       VALUES ($1::bigint, $2::bigint, $3::bigint, $4::numeric, $5::numeric, $6,
+               $7, $8, $9::numeric, $10::bigint, $11::bigint)`,
       entryId,
       line.account_id,
       line.trader_id ?? null,
       line.debit,
       line.credit,
-      line.note ?? null
+      line.note ?? null,
+      line.entry_component ?? null,
+      line.is_memo === true,
+      line.memo_amount ?? "0.00",
+      line.bill_id ?? null,
+      line.bill_item_id ?? null
     );
   }
 }
@@ -210,6 +226,11 @@ async function reverseBillPosting(client, billId, reason, actorId) {
             trader_id::text AS trader_id,
             debit::text AS debit,
             credit::text AS credit,
+            entry_component,
+            is_memo,
+            memo_amount::text AS memo_amount,
+            bill_id::text AS bill_id,
+            bill_item_id::text AS bill_item_id,
             line_note
        FROM journal_lines
       WHERE entry_id = $1::bigint
@@ -231,14 +252,22 @@ async function reverseBillPosting(client, billId, reason, actorId) {
 
   for (const line of originalLines) {
     await client.$queryRawUnsafe(
-      `INSERT INTO journal_lines (entry_id, account_id, trader_id, debit, credit, line_note)
-       VALUES ($1::bigint, $2::bigint, $3::bigint, $4::numeric, $5::numeric, $6)`,
+      `INSERT INTO journal_lines
+         (entry_id, account_id, trader_id, debit, credit, line_note,
+          entry_component, is_memo, memo_amount, bill_id, bill_item_id)
+       VALUES ($1::bigint, $2::bigint, $3::bigint, $4::numeric, $5::numeric, $6,
+               $7, $8, $9::numeric, $10::bigint, $11::bigint)`,
       entryId,
       line.account_id,
       line.trader_id ?? null,
-      line.credit,
-      line.debit,
-      line.line_note ?? null
+      line.is_memo ? "0.00" : line.credit,
+      line.is_memo ? "0.00" : line.debit,
+      line.line_note ?? null,
+      line.entry_component ?? null,
+      line.is_memo === true,
+      line.memo_amount ?? "0.00",
+      line.bill_id ?? billId,
+      line.bill_item_id ?? null
     );
   }
 
@@ -266,7 +295,8 @@ async function loadPayment(client, paymentId) {
             p.amount::text AS amount,
             p.status,
             b.bill_no,
-            t.name AS trader_name
+            t.name AS trader_name,
+            t.marka AS trader_marka
        FROM payments p
        JOIN bills   b ON b.id = p.bill_id
        JOIN traders t ON t.id = p.trader_id

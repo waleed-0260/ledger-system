@@ -10,6 +10,7 @@ export type ListTradersParams = {
 
 export type CreateTraderInput = {
   name: string;
+  marka?: string | null;
   phone?: string | null;
   city?: string | null;
   address?: string | null;
@@ -19,6 +20,7 @@ export type CreateTraderInput = {
 
 export type UpdateTraderInput = {
   name?: string;
+  marka?: string | null;
   phone?: string | null;
   city?: string | null;
   address?: string | null;

@@ -49,6 +49,9 @@ async function traderLedgerPage(db, traderId, { from, to, search, page, limit })
             vl.debit::text AS debit,
             vl.credit::text AS credit,
             vl.running_balance::text AS running_balance,
+            vl.entry_component,
+            vl.is_memo,
+            vl.memo_amount::text AS memo_amount,
             je.source_type,
             CASE WHEN je.source_type = 'bill' THEN je.source_id::text END AS bill_id,
             b.bill_no
@@ -146,6 +149,9 @@ async function generalLedgerPage(db, accountId, { from, to, search, page, limit 
             gl.debit::text AS debit,
             gl.credit::text AS credit,
             gl.running_debit_minus_credit::text AS running_debit_minus_credit,
+            gl.entry_component,
+            gl.is_memo,
+            gl.memo_amount::text AS memo_amount,
             je.source_type,
             CASE WHEN je.source_type = 'bill' THEN je.source_id::text END AS bill_id,
             b.bill_no
@@ -221,6 +227,11 @@ async function findJournalEntry(db, entryId) {
             jl.trader_id::text AS trader_id,
             jl.debit::text AS debit,
             jl.credit::text AS credit,
+            jl.entry_component,
+            jl.is_memo,
+            jl.memo_amount::text AS memo_amount,
+            jl.bill_id::text AS bill_id,
+            jl.bill_item_id::text AS bill_item_id,
             jl.line_note
        FROM journal_lines jl
        JOIN accounts a ON a.id = jl.account_id

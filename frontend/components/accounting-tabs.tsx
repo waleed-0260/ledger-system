@@ -11,6 +11,7 @@ const TABS = [
   { href: "/accounting/cash-book", label: "Cash book" },
   { href: "/accounting/history", label: "History" },
   { href: "/accounting/trial-balance", label: "Trial balance" },
+  { href: "/accounting/inayat-sale", label: "Inayat Sale" },
 ];
 
 export function AccountingTabs() {

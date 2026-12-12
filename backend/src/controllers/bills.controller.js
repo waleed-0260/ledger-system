@@ -10,6 +10,8 @@ const {
   listBillsQuerySchema,
   createItemSchema,
   updateItemSchema,
+  updateInayatSchema,
+  applyInayatSchema,
   createBillDeductionSchema,
   updateBillDeductionSchema,
   voidBillSchema,
@@ -35,7 +37,12 @@ const create = asyncHandler(async (req, res) => {
 const update = asyncHandler(async (req, res) => {
   const id = parse(idSchema, req.params.id);
 
-  const allowed = new Set(["bill_date", "notes", "direction"]);
+  const allowed = new Set([
+    "bill_date",
+    "notes",
+    "direction",
+    "inayat_sale_enabled",
+  ]);
   const extra = Object.keys(req.body ?? {}).filter((key) => !allowed.has(key));
   if (extra.length > 0) {
     throw conflict("Only bill_date, notes and direction can be updated", {
@@ -120,6 +127,57 @@ const history = asyncHandler(async (req, res) => {
   res.json(await service.history(id));
 });
 
+const inayatReport = asyncHandler(async (req, res) => {
+  const report = await service.inayatReport({
+    from: req.query.from || null,
+    to: req.query.to || null,
+    traderId: req.query.trader_id || null,
+    includeCancelled: req.query.include_cancelled === "true",
+  });
+  if (req.query.format === "csv") {
+    const lines = [
+      "bill_no,date,trader,actual,inayat,displayed,status",
+      ...report.bills.map((row) =>
+        [
+          row.bill_no,
+          row.bill_date,
+          row.trader_name,
+          row.actual_total,
+          row.inayat_total,
+          row.displayed_total,
+          row.status,
+        ].join(",")
+      ),
+    ];
+    res.setHeader("Content-Type", "text/csv");
+    return res.send(lines.join("\n"));
+  }
+  res.json(report);
+});
+
+const updateInayat = asyncHandler(async (req, res) => {
+  const id = parse(idSchema, req.params.id);
+  const body = parse(updateInayatSchema, req.body);
+  res.json(await service.updateInayat(id, body, getActor(req)));
+});
+
+const applyInayat = asyncHandler(async (req, res) => {
+  const id = parse(idSchema, req.params.id);
+  const body = parse(applyInayatSchema, req.body);
+  res.json(await service.applyInayatToAll(id, body, getActor(req)));
+});
+
+const previewInayat = asyncHandler(async (req, res) => {
+  const id = parse(idSchema, req.params.id);
+  const body = parse(applyInayatSchema, req.body);
+  res.json(await service.previewInayat(id, body));
+});
+
+const printBill = asyncHandler(async (req, res) => {
+  const id = parse(idSchema, req.params.id);
+  res.json(await service.printBill(id));
+});
+
 module.exports = {
   list,
   get,
@@ -137,4 +195,9 @@ module.exports = {
   confirm,
   voidBill,
   history,
+  inayatReport,
+  updateInayat,
+  applyInayat,
+  previewInayat,
+  printBill,
 };

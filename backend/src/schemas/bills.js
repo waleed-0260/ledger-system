@@ -24,6 +24,8 @@ const quantitySchema = decimal(11, 3, "quantity").refine(
 );
 const rateSchema = decimal(12, 2, "rate");
 const deductionValueSchema = decimal(10, 4, "value");
+const inayatValueSchema = decimal(14, 4, "value");
+const inayatMethodSchema = z.enum(["per_unit", "percent", "fixed_total"]);
 const optionalText = z.string().nullable().optional();
 
 const directionSchema = z.enum([
@@ -37,12 +39,25 @@ const createBillSchema = z.object({
   direction: directionSchema.default("payable_to_trader"),
   bill_date: dateSchema.optional(),
   notes: optionalText,
+  inayat_sale_enabled: z.boolean().optional(),
 });
 
 const updateBillSchema = z.object({
   bill_date: dateSchema.optional(),
   notes: optionalText,
   direction: directionSchema.optional(),
+  inayat_sale_enabled: z.boolean().optional(),
+});
+
+const updateInayatSchema = z.object({
+  enabled: z.boolean(),
+  method: inayatMethodSchema.optional(),
+  value: inayatValueSchema.optional(),
+});
+
+const applyInayatSchema = z.object({
+  method: inayatMethodSchema,
+  value: inayatValueSchema,
 });
 
 const createBillDeductionSchema = z.object({
@@ -77,6 +92,8 @@ const createItemSchema = z.object({
   quantity: quantitySchema,
   unit: optionalText,
   rate: rateSchema,
+  inayat_sale_method: inayatMethodSchema.optional(),
+  inayat_sale_value: inayatValueSchema.optional(),
 });
 
 const updateItemSchema = z.object({
@@ -84,6 +101,8 @@ const updateItemSchema = z.object({
   quantity: quantitySchema.optional(),
   unit: optionalText,
   rate: rateSchema.optional(),
+  inayat_sale_method: inayatMethodSchema.optional(),
+  inayat_sale_value: inayatValueSchema.optional(),
 });
 
 module.exports = {
@@ -94,6 +113,8 @@ module.exports = {
   listBillsQuerySchema,
   createItemSchema,
   updateItemSchema,
+  updateInayatSchema,
+  applyInayatSchema,
   createBillDeductionSchema,
   updateBillDeductionSchema,
   voidBillSchema,

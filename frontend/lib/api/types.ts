@@ -3,6 +3,7 @@ export type BillStatus = "draft" | "confirmed" | "cancelled" | "void";
 export type BillDirection = "payable_to_trader" | "receivable_from_trader";
 
 export type CalcMethod = "fixed" | "percent";
+export type InayatMethod = "per_unit" | "percent" | "fixed_total";
 
 export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
 
@@ -10,6 +11,7 @@ export type Trader = {
   id: string;
   trader_code: string;
   name: string;
+  marka: string | null;
   phone: string | null;
   city: string | null;
   address: string | null;
@@ -23,6 +25,7 @@ export type TraderSummary = {
   id: string;
   trader_code: string;
   name: string;
+  marka: string | null;
   phone: string | null;
   is_active?: boolean;
 };
@@ -37,6 +40,10 @@ export type Bill = {
   gross_amount: string;
   total_deductions: string;
   net_amount: string;
+  inayat_sale_enabled: boolean;
+  actual_sales_total: string;
+  inayat_sale_total: string;
+  displayed_sales_total: string;
   notes: string | null;
   confirmed_at: string | null;
   confirmed_by: string | null;
@@ -55,6 +62,14 @@ export type BillItem = {
   unit: string | null;
   rate: string;
   amount: string;
+  actual_sales_rate: string;
+  inayat_sale_method: InayatMethod | null;
+  inayat_sale_value: string;
+  inayat_sale_rate: string;
+  inayat_sale_amount: string;
+  rate_with_inayat: string;
+  actual_sales_amount: string;
+  displayed_sales_amount: string;
   created_at: string;
   updated_at: string;
 };
@@ -150,6 +165,7 @@ export type Payment = {
   bill_no: string;
   trader_id: string;
   trader_name: string;
+  trader_marka: string | null;
   direction: BillDirection;
   payment_date: string;
   amount: string;
@@ -188,6 +204,9 @@ export type BillTotals = {
   gross_amount: string;
   total_deductions: string;
   net_amount: string;
+  actual_sales_total: string;
+  inayat_sale_total: string;
+  displayed_sales_total: string;
 };
 
 export type BillWriteResult = {
@@ -204,6 +223,9 @@ export type PostingPreviewLine = {
   debit: string;
   credit: string;
   note: string | null;
+  entry_component: string | null;
+  is_memo: boolean;
+  memo_amount: string;
 };
 
 export type PostingPreview = {

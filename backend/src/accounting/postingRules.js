@@ -8,7 +8,42 @@ function toMoney(value) {
   return new Decimal(String(value)).toFixed(2);
 }
 
-function addLine(lines, account, { debit, credit, traderId = null, note = null }) {
+function addLine(
+  lines,
+  account,
+  {
+    debit,
+    credit,
+    traderId = null,
+    note = null,
+    entryComponent = null,
+    isMemo = false,
+    memoAmount = 0,
+    billId = null,
+    billItemId = null,
+  }
+) {
+  if (isMemo) {
+    const memo = new Decimal(String(memoAmount ?? 0));
+    if (memo.isNegative()) {
+      throw new Error("memo amount must be non-negative");
+    }
+    lines.push({
+      account_id: String(account.id),
+      account_code: account.code,
+      trader_id: null,
+      debit: "0.00",
+      credit: "0.00",
+      note: note ?? null,
+      entry_component: entryComponent,
+      is_memo: true,
+      memo_amount: memo.toFixed(2),
+      bill_id: billId == null ? null : String(billId),
+      bill_item_id: billItemId == null ? null : String(billItemId),
+    });
+    return;
+  }
+
   const d = new Decimal(String(debit ?? 0));
   const c = new Decimal(String(credit ?? 0));
 
@@ -27,6 +62,11 @@ function addLine(lines, account, { debit, credit, traderId = null, note = null }
     debit: d.isZero() ? "0.00" : d.toFixed(2),
     credit: c.isZero() ? "0.00" : c.toFixed(2),
     note: note ?? null,
+    entry_component: entryComponent,
+    is_memo: false,
+    memo_amount: "0.00",
+    bill_id: billId == null ? null : String(billId),
+    bill_item_id: billItemId == null ? null : String(billItemId),
   });
 }
 
@@ -65,49 +105,175 @@ function buildBillPostingLines(bill, deductions, accountsByCode) {
   }
 
   const lines = [];
-  const gross = toMoney(bill.gross_amount);
+  const displayed = toMoney(
+    bill.displayed_sales_total ?? bill.gross_amount
+  );
+  const inayat = toMoney(bill.inayat_sale_total ?? 0);
+  const actual =
+    bill.actual_sales_total != null
+      ? toMoney(bill.actual_sales_total)
+      : toMoney(new Decimal(displayed).minus(inayat));
+  const hasInayat = new Decimal(inayat).gt(0);
   const net = toMoney(bill.net_amount);
   if (new Decimal(net).isNegative()) {
     throw new Error("Deductions exceed gross amount");
   }
   const traderId = bill.trader_id ?? null;
+  const billId = bill.id ?? null;
 
   if (direction === DIRECTIONS.PAYABLE) {
-    addLine(lines, account(ACCOUNT_CODES.GOODS_PURCHASED), {
-      debit: gross,
-      note: "Goods purchased",
-    });
+    if (hasInayat) {
+      addLine(lines, account(ACCOUNT_CODES.GOODS_PURCHASED), {
+        debit: actual,
+        note: "Goods purchased",
+        entryComponent: "ACTUAL_SALES",
+        billId,
+      });
+      addLine(lines, account(ACCOUNT_CODES.INAYAT_SALE), {
+        debit: inayat,
+        note: "Inayat sale",
+        entryComponent: "INAYAT_SALE",
+        billId,
+      });
 
-    for (const deduction of deductions ?? []) {
-      addLine(lines, resolveDeductionAccount(deduction, accountsByCode), {
-        credit: toMoney(deduction.amount),
-        note: deduction.type_name ?? deduction.name ?? null,
+      addLine(lines, account(ACCOUNT_CODES.TRADER_PAYABLE), {
+        credit: actual,
+        traderId,
+        note: "Actual sales - trader payable",
+        entryComponent: "ACTUAL_SALES",
+        billId,
+      });
+      addLine(lines, account(ACCOUNT_CODES.TRADER_PAYABLE), {
+        credit: inayat,
+        traderId,
+        note: "Inayat sale - trader payable",
+        entryComponent: "INAYAT_SALE",
+        billId,
+      });
+    } else {
+      addLine(lines, account(ACCOUNT_CODES.GOODS_PURCHASED), {
+        debit: displayed,
+        note: "Goods purchased",
+        entryComponent: "ACTUAL_SALES",
+        billId,
       });
     }
 
-    addLine(lines, account(ACCOUNT_CODES.TRADER_PAYABLE), {
-      credit: net,
-      traderId,
-      note: "Trader payable",
-    });
+    let totalDeductions = new Decimal(0);
+    for (const deduction of deductions ?? []) {
+      const deductionAmount = toMoney(deduction.amount);
+      totalDeductions = totalDeductions.plus(deductionAmount);
+      addLine(lines, resolveDeductionAccount(deduction, accountsByCode), {
+        credit: deductionAmount,
+        note: deduction.type_name ?? deduction.name ?? null,
+        entryComponent: "DEDUCTIONS",
+        billId,
+      });
+    }
+
+    if (hasInayat) {
+      if (!totalDeductions.isZero()) {
+        addLine(lines, account(ACCOUNT_CODES.TRADER_PAYABLE), {
+          debit: totalDeductions.toFixed(2),
+          traderId,
+          note: "Bill deductions",
+          entryComponent: "DEDUCTIONS",
+          billId,
+        });
+      }
+    } else {
+      addLine(lines, account(ACCOUNT_CODES.TRADER_PAYABLE), {
+        credit: net,
+        traderId,
+        note: "Trader payable",
+        entryComponent: "ACTUAL_SALES",
+        billId,
+      });
+    }
+
+    if (hasInayat) {
+      addLine(lines, account(ACCOUNT_CODES.GOODS_PURCHASED), {
+        isMemo: true,
+        memoAmount: displayed,
+        note: "Total sales shown (memo, not posted to balances)",
+        entryComponent: "TOTAL_SALES_SHOWN",
+        billId,
+      });
+    }
   } else {
-    addLine(lines, account(ACCOUNT_CODES.TRADER_RECEIVABLE), {
-      debit: net,
-      traderId,
-      note: "Trader receivable",
-    });
-
-    for (const deduction of deductions ?? []) {
-      addLine(lines, resolveDeductionAccount(deduction, accountsByCode), {
-        debit: toMoney(deduction.amount),
-        note: deduction.type_name ?? deduction.name ?? null,
+    if (!hasInayat) {
+      addLine(lines, account(ACCOUNT_CODES.TRADER_RECEIVABLE), {
+        debit: net,
+        traderId,
+        note: "Trader receivable",
+        entryComponent: "ACTUAL_SALES",
+        billId,
       });
     }
 
-    addLine(lines, account(ACCOUNT_CODES.GOODS_SOLD), {
-      credit: gross,
-      note: "Goods sold",
-    });
+    let totalDeductions = new Decimal(0);
+    for (const deduction of deductions ?? []) {
+      const deductionAmount = toMoney(deduction.amount);
+      totalDeductions = totalDeductions.plus(deductionAmount);
+      addLine(lines, resolveDeductionAccount(deduction, accountsByCode), {
+        debit: deductionAmount,
+        note: deduction.type_name ?? deduction.name ?? null,
+        entryComponent: "DEDUCTIONS",
+        billId,
+      });
+    }
+
+    if (hasInayat) {
+      addLine(lines, account(ACCOUNT_CODES.TRADER_RECEIVABLE), {
+        debit: actual,
+        traderId,
+        note: "Actual sales - trader receivable",
+        entryComponent: "ACTUAL_SALES",
+        billId,
+      });
+      addLine(lines, account(ACCOUNT_CODES.TRADER_RECEIVABLE), {
+        debit: inayat,
+        traderId,
+        note: "Inayat sale - trader receivable",
+        entryComponent: "INAYAT_SALE",
+        billId,
+      });
+      addLine(lines, account(ACCOUNT_CODES.GOODS_SOLD), {
+        credit: actual,
+        note: "Goods sold",
+        entryComponent: "ACTUAL_SALES",
+        billId,
+      });
+      addLine(lines, account(ACCOUNT_CODES.INAYAT_SALE), {
+        credit: inayat,
+        note: "Inayat sale",
+        entryComponent: "INAYAT_SALE",
+        billId,
+      });
+      if (!totalDeductions.isZero()) {
+        addLine(lines, account(ACCOUNT_CODES.TRADER_RECEIVABLE), {
+          credit: totalDeductions.toFixed(2),
+          traderId,
+          note: "Bill deductions",
+          entryComponent: "DEDUCTIONS",
+          billId,
+        });
+      }
+      addLine(lines, account(ACCOUNT_CODES.GOODS_SOLD), {
+        isMemo: true,
+        memoAmount: displayed,
+        note: "Total sales shown (memo, not posted to balances)",
+        entryComponent: "TOTAL_SALES_SHOWN",
+        billId,
+      });
+    } else {
+      addLine(lines, account(ACCOUNT_CODES.GOODS_SOLD), {
+        credit: displayed,
+        note: "Goods sold",
+        entryComponent: "ACTUAL_SALES",
+        billId,
+      });
+    }
   }
 
   if (lines.length < 2) {

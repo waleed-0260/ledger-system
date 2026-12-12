@@ -97,7 +97,7 @@ export function TradersView() {
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
                 <th className="px-2 py-2 font-medium">Code</th>
-                <th className="px-2 py-2 font-medium">Name</th>
+                <th className="px-2 py-2 font-medium">Name / Marka</th>
                 <th className="px-2 py-2 font-medium">Phone</th>
                 <th className="px-2 py-2 font-medium">City</th>
                 <th className="px-2 py-2 font-medium">Status</th>
@@ -128,7 +128,12 @@ export function TradersView() {
                   <td className="whitespace-nowrap px-2 py-2 font-mono text-xs text-zinc-500">
                     {trader.trader_code}
                   </td>
-                  <td className="px-2 py-2 font-medium">{trader.name}</td>
+                  <td className="px-2 py-2">
+                    <div className="font-medium">{trader.name}</div>
+                    {trader.marka && (
+                      <div className="text-xs text-zinc-500">{trader.marka}</div>
+                    )}
+                  </td>
                   <td className="px-2 py-2 text-zinc-600 dark:text-zinc-300">
                     {trader.phone ?? "-"}
                   </td>

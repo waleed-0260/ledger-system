@@ -8,6 +8,10 @@ const BILL_COLUMNS = `
   b.gross_amount::text AS gross_amount,
   b.total_deductions::text AS total_deductions,
   b.net_amount::text AS net_amount,
+  b.inayat_sale_enabled,
+  b.actual_sales_total::text AS actual_sales_total,
+  b.inayat_sale_total::text AS inayat_sale_total,
+  b.displayed_sales_total::text AS displayed_sales_total,
   b.notes,
   b.confirmed_at,
   b.confirmed_by::text AS confirmed_by,
@@ -18,6 +22,7 @@ const BILL_COLUMNS = `
   t.id::text AS trader__id,
   t.trader_code AS trader__code,
   t.name AS trader__name,
+  t.marka AS trader__marka,
   t.phone AS trader__phone,
   t.is_active AS trader__is_active
 `;
@@ -30,6 +35,14 @@ const ITEM_COLUMNS = `
   unit,
   rate::text AS rate,
   amount::text AS amount,
+  actual_sales_rate::text AS actual_sales_rate,
+  inayat_sale_method,
+  inayat_sale_value::text AS inayat_sale_value,
+  inayat_sale_rate::text AS inayat_sale_rate,
+  inayat_sale_amount::text AS inayat_sale_amount,
+  rate_with_inayat::text AS rate_with_inayat,
+  actual_sales_amount::text AS actual_sales_amount,
+  displayed_sales_amount::text AS displayed_sales_amount,
   created_at,
   updated_at
 `;
@@ -70,6 +83,10 @@ function mapBill(row) {
     gross_amount: row.gross_amount,
     total_deductions: row.total_deductions,
     net_amount: row.net_amount,
+    inayat_sale_enabled: row.inayat_sale_enabled,
+    actual_sales_total: row.actual_sales_total,
+    inayat_sale_total: row.inayat_sale_total,
+    displayed_sales_total: row.displayed_sales_total,
     notes: row.notes,
     confirmed_at: row.confirmed_at,
     confirmed_by: row.confirmed_by,
@@ -81,6 +98,7 @@ function mapBill(row) {
       id: row.trader__id,
       trader_code: row.trader__code,
       name: row.trader__name,
+      marka: row.trader__marka,
       phone: row.trader__phone,
       is_active: row.trader__is_active,
     },
@@ -147,6 +165,10 @@ async function findForUpdate(db, id) {
             gross_amount::text AS gross_amount,
             total_deductions::text AS total_deductions,
             net_amount::text AS net_amount,
+            inayat_sale_enabled,
+            actual_sales_total::text AS actual_sales_total,
+            inayat_sale_total::text AS inayat_sale_total,
+            displayed_sales_total::text AS displayed_sales_total,
             confirmed_at,
             voided_at
        FROM bills
@@ -157,16 +179,23 @@ async function findForUpdate(db, id) {
   return rows[0] ?? null;
 }
 
-async function insert(db, { trader_id, direction, bill_date, notes, created_by }) {
+async function insert(
+  db,
+  { trader_id, direction, bill_date, notes, created_by, inayat_sale_enabled = false }
+) {
   const rows = await db.$queryRawUnsafe(
-    `INSERT INTO bills (trader_id, direction, bill_date, notes, created_by)
-     VALUES ($1::bigint, $2, COALESCE($3::date, CURRENT_DATE), $4, $5::bigint)
+    `INSERT INTO bills
+       (trader_id, direction, bill_date, notes, created_by, inayat_sale_enabled,
+        actual_sales_total, inayat_sale_total, displayed_sales_total)
+     VALUES ($1::bigint, $2, COALESCE($3::date, CURRENT_DATE), $4, $5::bigint, $6,
+             0, 0, 0)
      RETURNING id::text AS id`,
     trader_id,
     direction,
     bill_date ?? null,
     notes ?? null,
-    created_by ?? null
+    created_by ?? null,
+    inayat_sale_enabled
   );
   return rows[0].id;
 }
@@ -186,6 +215,10 @@ async function update(db, id, fields) {
   if (fields.direction !== undefined) {
     params.push(fields.direction);
     set.push(`direction = $${params.length}`);
+  }
+  if (fields.inayat_sale_enabled !== undefined) {
+    params.push(fields.inayat_sale_enabled);
+    set.push(`inayat_sale_enabled = $${params.length}`);
   }
 
   set.push("updated_at = now()");
@@ -254,16 +287,34 @@ async function findItem(db, billId, itemId) {
   return rows[0] ?? null;
 }
 
-async function insertItem(db, { bill_id, item_name, quantity, unit, rate }) {
+async function insertItem(
+  db,
+  {
+    bill_id,
+    item_name,
+    quantity,
+    unit,
+    rate,
+    inayat_sale_method = null,
+    inayat_sale_value = 0,
+  }
+) {
   const rows = await db.$queryRawUnsafe(
-    `INSERT INTO bill_items (bill_id, item_name, quantity, unit, rate)
-     VALUES ($1::bigint, $2, $3::numeric, $4, $5::numeric)
+    `INSERT INTO bill_items
+       (bill_id, item_name, quantity, unit, rate,
+        actual_sales_rate, inayat_sale_method, inayat_sale_value,
+        rate_with_inayat, actual_sales_amount, displayed_sales_amount)
+     VALUES ($1::bigint, $2, $3::numeric, $4, $5::numeric,
+             $5::numeric, $6, $7::numeric,
+             $5::numeric, round($3::numeric * $5::numeric, 2), round($3::numeric * $5::numeric, 2))
      RETURNING ${ITEM_COLUMNS}`,
     bill_id,
     item_name,
     quantity,
     unit,
-    rate
+    rate,
+    inayat_sale_method,
+    inayat_sale_value
   );
   return rows[0];
 }
@@ -287,6 +338,15 @@ async function updateItem(db, { bill_id, item_id, fields }) {
   if (fields.rate !== undefined) {
     params.push(fields.rate);
     set.push(`rate = $${params.length}::numeric`);
+    set.push(`actual_sales_rate = $${params.length}::numeric`);
+  }
+  if (fields.inayat_sale_method !== undefined) {
+    params.push(fields.inayat_sale_method);
+    set.push(`inayat_sale_method = $${params.length}`);
+  }
+  if (fields.inayat_sale_value !== undefined) {
+    params.push(fields.inayat_sale_value);
+    set.push(`inayat_sale_value = $${params.length}::numeric`);
   }
 
   set.push("updated_at = now()");
@@ -322,6 +382,21 @@ async function countItems(db, billId) {
     billId
   );
   return rows[0]?.count ?? 0;
+}
+
+async function applyInayatToAllItems(db, billId, { method, value }) {
+  const rows = await db.$queryRawUnsafe(
+    `UPDATE bill_items
+        SET inayat_sale_method = $2,
+            inayat_sale_value = $3::numeric,
+            updated_at = now()
+      WHERE bill_id = $1::bigint
+      RETURNING id::text AS id`,
+    billId,
+    method,
+    value
+  );
+  return rows.length;
 }
 
 async function listDeductions(db, billId) {
@@ -513,6 +588,7 @@ module.exports = {
   updateItem,
   deleteItem,
   countItems,
+  applyInayatToAllItems,
   listDeductions,
   findDeduction,
   countDeductions,

@@ -5,6 +5,7 @@ const optionalText = z.string().nullable().optional();
 
 const createTraderSchema = z.object({
   name: z.string().trim().min(1, "name is required"),
+  marka: optionalText,
   phone: optionalText,
   city: optionalText,
   address: optionalText,
@@ -14,6 +15,7 @@ const createTraderSchema = z.object({
 
 const updateTraderSchema = z.object({
   name: z.string().trim().min(1, "name is required").optional(),
+  marka: optionalText,
   phone: optionalText,
   city: optionalText,
   address: optionalText,

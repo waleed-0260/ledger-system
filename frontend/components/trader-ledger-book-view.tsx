@@ -83,6 +83,11 @@ export function TraderLedgerBookView() {
                   <span className="block truncate text-sm font-medium">
                     {trader.name}
                   </span>
+                  {trader.marka && (
+                    <span className="block truncate text-xs text-zinc-600 dark:text-zinc-300">
+                      {trader.marka}
+                    </span>
+                  )}
                   <span className="block truncate text-xs text-zinc-500">
                     {trader.trader_code}
                     {trader.phone ? ` · ${trader.phone}` : ""}

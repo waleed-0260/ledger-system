@@ -1,42 +1,125 @@
-// Shared bill recalculation (Boxes 6 and 7). The caller must already hold the
-// bill row lock (SELECT ... FOR UPDATE) inside its transaction. All sums and
-// rounding happen in SQL numeric so no float arithmetic touches money.
+const Decimal = require("decimal.js");
+const { badRequest } = require("../lib/errors");
+const { INAYAT_CONFIG } = require("../config/inayatConfig");
+const {
+  computeItem,
+  computeBillTotals,
+  commissionBase,
+} = require("./inayatCalculator");
+
+// Shared bill recalculation (Boxes 6 and 7 + Inayat Sale).
+// The caller must already hold the bill row lock (SELECT ... FOR UPDATE) inside
+// its transaction. Amounts are computed by the single inayatCalculator module;
+// SQL numeric is used only for storage and deduction rounding.
 async function recalculateBill(client, billId) {
-  // 1) gross
-  await client.$executeRawUnsafe(
-    `UPDATE bills b
-        SET gross_amount = COALESCE(
-              (SELECT SUM(amount) FROM bill_items WHERE bill_id = b.id), 0
-            )
-      WHERE b.id = $1::bigint`,
+  const billRows = await client.$queryRawUnsafe(
+    `SELECT id::text AS id, inayat_sale_enabled
+       FROM bills
+      WHERE id = $1::bigint`,
+    billId
+  );
+  const bill = billRows[0];
+  if (!bill) throw badRequest("bill not found");
+
+  const enabled = Boolean(bill.inayat_sale_enabled);
+
+  const items = await client.$queryRawUnsafe(
+    `SELECT id::text AS id,
+            quantity::text AS quantity,
+            rate::text AS rate,
+            inayat_sale_method,
+            inayat_sale_value::text AS inayat_sale_value
+       FROM bill_items
+      WHERE bill_id = $1::bigint
+      ORDER BY id ASC`,
     billId
   );
 
-  // 2) every deduction amount (percent deductions follow gross)
+  const computed = [];
+  for (const item of items) {
+    let result;
+    try {
+      result = computeItem({
+        quantity: item.quantity,
+        actualRate: item.rate,
+        enabled,
+        method: item.inayat_sale_method,
+        value: item.inayat_sale_value,
+      });
+    } catch (err) {
+      throw badRequest(err.message);
+    }
+
+    computed.push(result);
+
+    await client.$executeRawUnsafe(
+      `UPDATE bill_items
+          SET actual_sales_rate      = $2::numeric,
+              inayat_sale_rate       = $3::numeric,
+              inayat_sale_amount     = $4::numeric,
+              rate_with_inayat       = $5::numeric,
+              actual_sales_amount    = $6::numeric,
+              displayed_sales_amount = $7::numeric,
+              updated_at = now()
+        WHERE id = $1::bigint`,
+      item.id,
+      result.actualRate,
+      result.inayatRate,
+      result.inayatAmount,
+      result.rateWithInayat,
+      result.actualAmount,
+      result.displayedAmount
+    );
+  }
+
+  const totals = computeBillTotals(computed);
+
+  await client.$executeRawUnsafe(
+    `UPDATE bills
+        SET actual_sales_total    = $2::numeric,
+            inayat_sale_total     = $3::numeric,
+            displayed_sales_total = $4::numeric,
+            gross_amount          = $4::numeric,
+            updated_at = now()
+      WHERE id = $1::bigint`,
+    billId,
+    totals.actual_sales_total,
+    totals.inayat_sale_total,
+    totals.displayed_sales_total
+  );
+
+  const deductionBase = commissionBase(
+    totals.actual_sales_total,
+    totals.displayed_sales_total,
+    INAYAT_CONFIG.COMMISSION_BASIS
+  );
+
   await client.$executeRawUnsafe(
     `UPDATE bill_deductions d
         SET amount = CASE d.calc_method
-                       WHEN 'percent' THEN round(b.gross_amount * d.value / 100, 2)
+                       WHEN 'percent' THEN round($2::numeric * d.value / 100, 2)
                        ELSE round(d.value, 2)
                      END,
             updated_at = now()
-       FROM bills b
-      WHERE d.bill_id = b.id AND b.id = $1::bigint`,
-    billId
+      WHERE d.bill_id = $1::bigint`,
+    billId,
+    deductionBase
   );
 
-  // 3) totals and net
   const rows = await client.$queryRawUnsafe(
     `UPDATE bills b
         SET total_deductions = COALESCE(
               (SELECT SUM(amount) FROM bill_deductions WHERE bill_id = b.id), 0
             ),
-            net_amount = b.gross_amount - COALESCE(
+            net_amount = b.displayed_sales_total - COALESCE(
               (SELECT SUM(amount) FROM bill_deductions WHERE bill_id = b.id), 0
             ),
             updated_at = now()
       WHERE b.id = $1::bigint
       RETURNING gross_amount::text AS gross_amount,
+                actual_sales_total::text AS actual_sales_total,
+                inayat_sale_total::text AS inayat_sale_total,
+                displayed_sales_total::text AS displayed_sales_total,
                 total_deductions::text AS total_deductions,
                 net_amount::text AS net_amount`,
     billId

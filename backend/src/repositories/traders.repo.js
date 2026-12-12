@@ -1,8 +1,9 @@
 const COLUMNS =
-  "id::text AS id, trader_code, name, phone, city, address, notes, is_active, created_at, updated_at";
+  "id::text AS id, trader_code, name, marka, phone, city, address, notes, is_active, created_at, updated_at";
 
 const UPDATABLE = {
   name: "name",
+  marka: "marka",
   phone: "phone",
   city: "city",
   address: "address",
@@ -17,7 +18,7 @@ async function list(db, { search, active, page, limit }) {
   if (search) {
     params.push(`%${search}%`);
     where.push(
-      `(name ILIKE $${params.length} OR COALESCE(phone, '') ILIKE $${params.length} OR trader_code ILIKE $${params.length})`
+      `(name ILIKE $${params.length} OR COALESCE(marka, '') ILIKE $${params.length} OR COALESCE(phone, '') ILIKE $${params.length} OR trader_code ILIKE $${params.length})`
     );
   }
 
@@ -60,7 +61,7 @@ async function findById(db, id) {
 
 async function findActiveByPhone(db, phone) {
   const rows = await db.$queryRawUnsafe(
-    `SELECT id::text AS id, trader_code, name
+    `SELECT id::text AS id, trader_code, name, marka, phone
        FROM traders
        WHERE phone = $1 AND is_active = TRUE
        LIMIT 1`,
@@ -69,12 +70,13 @@ async function findActiveByPhone(db, phone) {
   return rows[0] ?? null;
 }
 
-async function insert(db, { name, phone, city, address, notes }) {
+async function insert(db, { name, marka, phone, city, address, notes }) {
   const rows = await db.$queryRawUnsafe(
-    `INSERT INTO traders (name, phone, city, address, notes)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO traders (name, marka, phone, city, address, notes)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING ${COLUMNS}`,
     name,
+    marka,
     phone,
     city,
     address,

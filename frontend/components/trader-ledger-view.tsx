@@ -51,7 +51,7 @@ export function TraderLedgerView({
           title="Trader ledger"
           description={
             data
-              ? `${data.trader.name} · ${data.trader.trader_code}`
+              ? `${data.trader.name}${data.trader.marka ? ` (${data.trader.marka})` : ""} · ${data.trader.trader_code}`
               : undefined
           }
         />

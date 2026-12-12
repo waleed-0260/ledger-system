@@ -18,6 +18,7 @@ function accountsByCode() {
     ["4000", "Goods Sold"],
     ["4100", "Commission Income"],
     ["5000", "Goods Purchased"],
+    ["5200", "Inayat Sale"],
     ["6100", "Discount Allowed"],
   ];
   const map = {};
@@ -146,6 +147,49 @@ test("throws when the posting does not balance", () => {
     () => buildBillPostingLines(bill, deductions, accounts),
     /unbalanced/
   );
+});
+
+test("Inayat payable posting separates actual and Inayat without memo double count", () => {
+  const accounts = accountsByCode();
+  const bill = {
+    id: "25",
+    direction: "payable_to_trader",
+    trader_id: "7",
+    gross_amount: "122.00",
+    actual_sales_total: "110.00",
+    inayat_sale_total: "12.00",
+    displayed_sales_total: "122.00",
+    net_amount: "120.78",
+  };
+  const deductions = [
+    { account_code: "4100", amount: "1.22", type_name: "Commission" },
+  ];
+
+  const lines = buildBillPostingLines(bill, deductions, accounts);
+  assertBalanced(lines);
+
+  const traderLines = lines.filter((line) => line.trader_id === "7");
+  const actual = traderLines.filter(
+    (line) => line.entry_component === "ACTUAL_SALES"
+  );
+  const inayat = traderLines.filter(
+    (line) => line.entry_component === "INAYAT_SALE"
+  );
+  const memo = lines.filter((line) => line.is_memo);
+
+  assert.equal(actual[0].credit, "110.00");
+  assert.equal(inayat[0].credit, "12.00");
+  assert.equal(memo.length, 1);
+  assert.equal(memo[0].memo_amount, "122.00");
+  assert.equal(memo[0].debit, "0.00");
+  assert.equal(memo[0].credit, "0.00");
+
+  const traderBalance = traderLines.reduce(
+    (total, line) =>
+      total.plus(line.credit).minus(line.debit),
+    new Decimal(0)
+  );
+  assert.equal(traderBalance.toFixed(2), "120.78");
 });
 
 test("payable payment debits trader payable and credits cash", () => {

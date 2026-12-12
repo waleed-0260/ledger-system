@@ -137,6 +137,11 @@ export function NewTransactionWizard() {
               <div className="mb-4 mt-3 flex items-center justify-between rounded-md border border-zinc-200 px-3 py-2 dark:border-zinc-700">
                 <div>
                   <div className="text-sm font-medium">{trader.name}</div>
+                  {trader.marka && (
+                    <div className="text-xs text-zinc-600 dark:text-zinc-300">
+                      {trader.marka}
+                    </div>
+                  )}
                   <div className="text-xs text-zinc-500">
                     {trader.trader_code}
                     {trader.phone ? ` · ${trader.phone}` : ""}

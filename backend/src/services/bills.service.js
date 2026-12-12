@@ -7,6 +7,9 @@ const { writeAudit } = require("../lib/audit");
 const { businessToday } = require("../lib/businessDate");
 const { badRequest, notFound, conflict } = require("../lib/errors");
 const { recalculateBill } = require("./recalculate");
+const { computeItem, computeBillTotals } = require("./inayatCalculator");
+const { INAYAT_CONFIG } = require("../config/inayatConfig");
+const { serializeCustomerBill } = require("./customerBillSerializer");
 const { buildBillPostingLines } = require("../accounting/postingRules");
 const {
   postBillConfirmation,
@@ -41,6 +44,9 @@ async function writeResult(tx, billId, item = null) {
       gross_amount: totals.gross_amount,
       total_deductions: totals.total_deductions,
       net_amount: totals.net_amount,
+      actual_sales_total: totals.actual_sales_total,
+      inayat_sale_total: totals.inayat_sale_total,
+      displayed_sales_total: totals.displayed_sales_total,
     },
     deductions,
     item,
@@ -95,6 +101,7 @@ async function create(payload, actorId) {
         bill_date: payload.bill_date ?? businessToday(),
         notes: textOrNull(payload.notes),
         created_by: actorId,
+        inayat_sale_enabled: payload.inayat_sale_enabled ?? false,
       });
 
       const bill = await repo.findById(tx, id);
@@ -132,6 +139,12 @@ async function update(id, payload, actorId) {
         }
         fields.direction = payload.direction;
       }
+      if (payload.inayat_sale_enabled !== undefined) {
+        fields.inayat_sale_enabled = payload.inayat_sale_enabled;
+        if (!payload.inayat_sale_enabled) {
+          await repo.applyInayatToAllItems(tx, id, { method: null, value: 0 });
+        }
+      }
 
       if (Object.keys(fields).length === 0) {
         throw badRequest("no valid fields to update");
@@ -139,6 +152,7 @@ async function update(id, payload, actorId) {
 
       const old = await repo.findById(tx, id);
       await repo.update(tx, id, fields);
+      await recalculateBill(tx, id);
       const updated = await repo.findById(tx, id);
 
       await writeAudit(tx, {
@@ -190,6 +204,8 @@ async function addItem(billId, payload, actorId) {
         quantity: payload.quantity,
         unit: textOrNull(payload.unit),
         rate: payload.rate,
+        inayat_sale_method: payload.inayat_sale_method ?? null,
+        inayat_sale_value: payload.inayat_sale_value ?? 0,
       });
 
       const result = await writeResult(tx, billId, item);
@@ -223,6 +239,12 @@ async function updateItem(billId, itemId, payload, actorId) {
       if (payload.quantity !== undefined) fields.quantity = payload.quantity;
       if (payload.unit !== undefined) fields.unit = textOrNull(payload.unit);
       if (payload.rate !== undefined) fields.rate = payload.rate;
+      if (payload.inayat_sale_method !== undefined) {
+        fields.inayat_sale_method = payload.inayat_sale_method;
+      }
+      if (payload.inayat_sale_value !== undefined) {
+        fields.inayat_sale_value = payload.inayat_sale_value;
+      }
 
       if (Object.keys(fields).length === 0) {
         throw badRequest("no valid fields to update");
@@ -438,6 +460,10 @@ async function postingPreview(id) {
       gross_amount: bill.gross_amount,
       total_deductions: bill.total_deductions,
       net_amount: bill.net_amount,
+      inayat_sale_enabled: bill.inayat_sale_enabled,
+      actual_sales_total: bill.actual_sales_total,
+      inayat_sale_total: bill.inayat_sale_total,
+      displayed_sales_total: bill.displayed_sales_total,
     },
     lines: lines.map((line) => ({
       account_id: line.account_id,
@@ -447,6 +473,9 @@ async function postingPreview(id) {
       debit: line.debit,
       credit: line.credit,
       note: line.note,
+      entry_component: line.entry_component ?? null,
+      is_memo: line.is_memo ?? false,
+      memo_amount: line.memo_amount ?? "0.00",
     })),
   };
 }
@@ -557,6 +586,218 @@ async function history(id) {
   return repo.listHistory(prisma, id);
 }
 
+function previewLine(item, result) {
+  return {
+    item_id: item.id,
+    item_name: item.item_name,
+    quantity: item.quantity,
+    unit: item.unit,
+    actual_rate: result.actualRate,
+    rate_with_inayat: result.rateWithInayat,
+    actual_amount: result.actualAmount,
+    inayat_rate: result.inayatRate,
+    inayat_amount: result.inayatAmount,
+    displayed_amount: result.displayedAmount,
+  };
+}
+
+async function updateInayat(id, payload, actorId) {
+  return prisma.$transaction(
+    async (tx) => {
+      await lockDraft(tx, id);
+      const old = await repo.findById(tx, id);
+
+      await repo.update(tx, id, { inayat_sale_enabled: payload.enabled });
+
+      if (!payload.enabled) {
+        await repo.applyInayatToAllItems(tx, id, { method: null, value: 0 });
+      } else if (payload.method !== undefined || payload.value !== undefined) {
+        await repo.applyInayatToAllItems(tx, id, {
+          method: payload.method ?? INAYAT_CONFIG.DEFAULT_METHOD,
+          value: payload.value ?? 0,
+        });
+      }
+
+      await recalculateBill(tx, id);
+      const bill = await repo.findById(tx, id);
+      const deductions = await repo.listDeductions(tx, id);
+      const items = await repo.listItems(tx, id);
+
+      await writeAudit(tx, {
+        entityType: "bill",
+        entityId: id,
+        action: payload.enabled ? "inayat_enable" : "inayat_disable",
+        oldData: old,
+        newData: bill,
+        actorId,
+      });
+
+      return { bill, deductions, items };
+    },
+    TX_OPTIONS
+  );
+}
+
+async function applyInayatToAll(id, payload, actorId) {
+  return prisma.$transaction(
+    async (tx) => {
+      await lockDraft(tx, id);
+      const old = await repo.findById(tx, id);
+
+      await repo.update(tx, id, { inayat_sale_enabled: true });
+      await repo.applyInayatToAllItems(tx, id, {
+        method: payload.method,
+        value: payload.value,
+      });
+      await recalculateBill(tx, id);
+
+      const bill = await repo.findById(tx, id);
+      const deductions = await repo.listDeductions(tx, id);
+      const items = await repo.listItems(tx, id);
+
+      await writeAudit(tx, {
+        entityType: "bill",
+        entityId: id,
+        action: "inayat_apply_all",
+        oldData: old,
+        newData: { bill, method: payload.method, value: payload.value },
+        actorId,
+      });
+
+      return { bill, deductions, items };
+    },
+    TX_OPTIONS
+  );
+}
+
+async function previewInayat(id, { method, value }) {
+  const bill = await repo.findById(prisma, id);
+  if (!bill) throw notFound("bill not found");
+  if (bill.status !== "draft") {
+    throw conflict("Inayat preview is only available for draft bills");
+  }
+
+  const items = await repo.listItems(prisma, id);
+  const preview = items.map((item) => {
+    let result;
+    try {
+      result = computeItem({
+        quantity: item.quantity,
+        actualRate: item.rate,
+        enabled: true,
+        method,
+        value,
+      });
+    } catch (err) {
+      throw badRequest(err.message);
+    }
+    return previewLine(item, result);
+  });
+
+  return {
+    method,
+    value,
+    items: preview,
+    ...computeBillTotals(
+      preview.map((line) => ({
+        actualAmount: line.actual_amount,
+        inayatAmount: line.inayat_amount,
+        displayedAmount: line.displayed_amount,
+      }))
+    ),
+  };
+}
+
+// Customer-safe print payload. Deliberately omits every Inayat field: the
+// printed bill only ever shows the displayed (Rate 1) rate and amount.
+async function printBill(id) {
+  const data = await get(id);
+  if (data.status !== "confirmed") {
+    throw conflict("Only confirmed bills can be printed");
+  }
+  return serializeCustomerBill(data);
+}
+
+async function inayatReport({ from, to, traderId, includeCancelled }) {
+  const params = [];
+  const filters = ["b.inayat_sale_enabled = TRUE"];
+
+  if (!includeCancelled) filters.push("b.status <> 'cancelled'");
+  if (from) {
+    params.push(from);
+    filters.push(`b.bill_date >= $${params.length}::date`);
+  }
+  if (to) {
+    params.push(to);
+    filters.push(`b.bill_date <= $${params.length}::date`);
+  }
+  if (traderId) {
+    params.push(traderId);
+    filters.push(`b.trader_id = $${params.length}::bigint`);
+  }
+
+  const where = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
+
+  const summaryRows = await prisma.$queryRawUnsafe(
+    `SELECT COALESCE(SUM(b.actual_sales_total),0)::text AS actual_total,
+            COALESCE(SUM(b.inayat_sale_total),0)::text AS inayat_total,
+            COALESCE(SUM(b.displayed_sales_total),0)::text AS displayed_total,
+            COUNT(*)::int AS bill_count
+       FROM bills b ${where}`,
+    ...params
+  );
+  const traderRows = await prisma.$queryRawUnsafe(
+    `SELECT b.trader_id::text AS trader_id,
+            t.trader_code,
+            t.name AS trader_name,
+            t.marka AS trader_marka,
+            COALESCE(SUM(b.actual_sales_total),0)::text AS actual_total,
+            COALESCE(SUM(b.inayat_sale_total),0)::text AS inayat_total,
+            COALESCE(SUM(b.displayed_sales_total),0)::text AS displayed_total,
+            COUNT(*)::int AS bill_count
+       FROM bills b
+       JOIN traders t ON t.id = b.trader_id
+       ${where}
+       GROUP BY b.trader_id, t.trader_code, t.name, t.marka
+       ORDER BY t.name ASC`,
+    ...params
+  );
+  const dateRows = await prisma.$queryRawUnsafe(
+    `SELECT b.bill_date::text AS bill_date,
+            COALESCE(SUM(b.actual_sales_total),0)::text AS actual_total,
+            COALESCE(SUM(b.inayat_sale_total),0)::text AS inayat_total,
+            COALESCE(SUM(b.displayed_sales_total),0)::text AS displayed_total,
+            COUNT(*)::int AS bill_count
+       FROM bills b ${where}
+       GROUP BY b.bill_date
+       ORDER BY b.bill_date DESC`,
+    ...params
+  );
+  const billRows = await prisma.$queryRawUnsafe(
+    `SELECT b.id::text AS bill_id,
+            b.bill_no,
+            b.bill_date::text AS bill_date,
+            b.trader_id::text AS trader_id,
+            t.name AS trader_name,
+            t.marka AS trader_marka,
+            b.status,
+            b.actual_sales_total::text AS actual_total,
+            b.inayat_sale_total::text AS inayat_total,
+            b.displayed_sales_total::text AS displayed_total
+       FROM bills b
+       JOIN traders t ON t.id = b.trader_id
+       ${where}
+       ORDER BY b.bill_date DESC, b.id DESC`,
+    ...params
+  );
+  return {
+    summary: summaryRows[0],
+    traders: traderRows,
+    dates: dateRows,
+    bills: billRows,
+  };
+}
+
 module.exports = {
   list,
   get,
@@ -574,4 +815,9 @@ module.exports = {
   confirm,
   voidBill,
   history,
+  updateInayat,
+  applyInayatToAll,
+  previewInayat,
+  printBill,
+  inayatReport,
 };

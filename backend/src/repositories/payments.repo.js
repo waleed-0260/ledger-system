@@ -6,6 +6,7 @@ const PAYMENT_COLUMNS = `
   b.bill_no,
   p.trader_id::text AS trader_id,
   t.name AS trader_name,
+  t.marka AS trader_marka,
   p.direction,
   p.payment_date::text AS payment_date,
   p.amount::text AS amount,

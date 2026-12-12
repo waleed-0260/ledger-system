@@ -20,6 +20,8 @@ import {
   updateBill,
   updateDeduction,
   updateItem,
+  updateInayat,
+  applyInayatToAll,
   voidBill,
   type UpdateDeductionInput,
   type UpdateItemInput,
@@ -38,6 +40,7 @@ import type {
   DeductionType,
   Payment,
   PostingPreview,
+  InayatMethod,
 } from "@/lib/api/types";
 import { formatDate, formatPKR } from "@/lib/format";
 import { StatusBadge } from "./status-badge";
@@ -112,26 +115,118 @@ function applyWriteResult(
       gross_amount: result.bill.gross_amount,
       total_deductions: result.bill.total_deductions,
       net_amount: result.bill.net_amount,
+      actual_sales_total: result.bill.actual_sales_total,
+      inayat_sale_total: result.bill.inayat_sale_total,
+      displayed_sales_total: result.bill.displayed_sales_total,
       deductions: result.deductions,
     };
   });
   queryClient.invalidateQueries({ queryKey: ["bills"] });
 }
 
-function BillSummary({ bill }: { bill: BillDetail }) {
+function addMoneyStrings(left: string, right: string): string {
+  function toCents(value: string): bigint {
+    const [whole, fraction = ""] = value.split(".");
+    return BigInt(whole || "0") * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2) || "0");
+  }
+
+  const cents = toCents(left) + toCents(right);
+  return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
+}
+
+function confirmationPreviewLines(lines: PostingPreviewLine[]): PostingPreviewLine[] {
+  const visible: PostingPreviewLine[] = [];
+  const traderSales = new Map<string, PostingPreviewLine>();
+  let salesDebit = "0.00";
+  let salesCredit = "0.00";
+
+  for (const line of lines) {
+    if (line.is_memo) continue;
+
+    if (
+      line.entry_component === "ACTUAL_SALES" ||
+      line.entry_component === "INAYAT_SALE"
+    ) {
+      if (line.trader_id) {
+        const key = `${line.account_id}:${line.trader_id}`;
+        const existing = traderSales.get(key);
+        traderSales.set(
+          key,
+          existing
+            ? {
+                ...existing,
+                debit: addMoneyStrings(existing.debit, line.debit),
+                credit: addMoneyStrings(existing.credit, line.credit),
+              }
+            : line
+        );
+      } else {
+        salesDebit = addMoneyStrings(salesDebit, line.debit);
+        salesCredit = addMoneyStrings(salesCredit, line.credit);
+      }
+      continue;
+    }
+
+    visible.push(line);
+  }
+
+  if (salesDebit !== "0.00" || salesCredit !== "0.00") {
+    visible.unshift({
+      account_id: "sales",
+      account_code: "",
+      account_name: "Sales",
+      trader_id: null,
+      debit: salesDebit,
+      credit: salesCredit,
+      note: null,
+      entry_component: null,
+      is_memo: false,
+      memo_amount: "0.00",
+    });
+  }
+
+  return [...visible, ...traderSales.values()];
+}
+
+function BillSummary({
+  bill,
+  showInayatBreakdown = true,
+}: {
+  bill: BillDetail;
+  showInayatBreakdown?: boolean;
+}) {
+  const showBreakdown = bill.inayat_sale_enabled && showInayatBreakdown;
   const negative = bill.net_amount.startsWith("-");
   const message = negative
     ? "Deductions exceed gross amount"
     : bill.direction === "payable_to_trader"
-      ? `You will owe ${bill.trader.name} ${formatPKR(bill.net_amount)}`
-      : `${bill.trader.name} will owe you ${formatPKR(bill.net_amount)}`;
+      ? `You will owe ${bill.trader.name}${bill.trader.marka ? ` (${bill.trader.marka})` : ""} ${formatPKR(bill.net_amount)}`
+      : `${bill.trader.name}${bill.trader.marka ? ` (${bill.trader.marka})` : ""} will owe you ${formatPKR(bill.net_amount)}`;
 
   return (
     <div className="space-y-1.5 text-sm">
-      <div className="flex justify-between">
-        <span className="text-zinc-500">Gross amount</span>
-        <span className="tabular-nums">{formatPKR(bill.gross_amount)}</span>
-      </div>
+      {showBreakdown && (
+        <>
+          <div className="flex justify-between">
+            <span className="text-zinc-500">Actual sales (Rate 2)</span>
+            <span className="tabular-nums">{formatPKR(bill.actual_sales_total)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-zinc-500">Inayat Sale</span>
+            <span className="tabular-nums">{formatPKR(bill.inayat_sale_total)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-zinc-500">Gross shown to trader (Rate 1)</span>
+            <span className="tabular-nums">{formatPKR(bill.displayed_sales_total)}</span>
+          </div>
+        </>
+      )}
+      {!showBreakdown && (
+        <div className="flex justify-between">
+          <span className="text-zinc-500">Gross amount</span>
+          <span className="tabular-nums">{formatPKR(bill.gross_amount)}</span>
+        </div>
+      )}
       {bill.deductions.map((deduction) => (
         <div key={deduction.id} className="flex justify-between text-zinc-600 dark:text-zinc-300">
           <span>
@@ -1122,6 +1217,260 @@ function ReversePaymentModal({
   );
 }
 
+function InayatRow({
+  billId,
+  item,
+  editable,
+  onChanged,
+}: {
+  billId: string;
+  item: BillItem;
+  editable: boolean;
+  onChanged: (result: BillWriteResult) => void;
+}) {
+  const [method, setMethod] = useState<InayatMethod>(
+    item.inayat_sale_method ?? "per_unit"
+  );
+  const [value, setValue] = useState(item.inayat_sale_value ?? "0");
+  const [error, setError] = useState<string | null>(null);
+
+  const save = useMutation({
+    mutationFn: () =>
+      updateItem(billId, item.id, {
+        inayat_sale_method: method,
+        inayat_sale_value: value,
+      }),
+    onSuccess: (result) => {
+      setError(null);
+      onChanged(result);
+    },
+    onError: (err) => {
+      setError(err instanceof ApiError ? err.message : "Could not save Inayat");
+    },
+  });
+
+  const invalid =
+    value.trim() === "" ||
+    Number.isNaN(Number(value)) ||
+    Number(value) < 0 ||
+    (method === "percent" && Number(value) > 100);
+
+  useEffect(() => {
+    setMethod(item.inayat_sale_method ?? "per_unit");
+    setValue(item.inayat_sale_value ?? "0");
+  }, [item.inayat_sale_method, item.inayat_sale_value]);
+
+  return (
+    <tr>
+      <td className="px-2 py-2 font-medium">{item.item_name}</td>
+      <td className="px-2 py-2 text-right tabular-nums">{item.quantity}</td>
+      <td className="px-2 py-2 text-right tabular-nums">
+        {formatPKR(item.actual_sales_rate)}
+      </td>
+      <td className="px-2 py-2">
+        <select
+          className={input}
+          value={method}
+          disabled={!editable || save.isPending}
+          onChange={(event) => {
+            setMethod(event.target.value as InayatMethod);
+          }}
+          onBlur={() => {
+            if (!invalid) save.mutate();
+          }}
+        >
+          <option value="per_unit">Per unit</option>
+          <option value="percent">%</option>
+          <option value="fixed_total">Fixed total</option>
+        </select>
+      </td>
+      <td className="px-2 py-2">
+        <input
+          className={cn(input, "text-right", invalid && "border-red-500")}
+          inputMode="decimal"
+          value={value}
+          disabled={!editable || save.isPending}
+          onChange={(event) => setValue(event.target.value)}
+          onBlur={() => {
+            if (!invalid) save.mutate();
+          }}
+        />
+        {error && <div className="mt-1 text-xs text-red-600">{error}</div>}
+      </td>
+      <td className="px-2 py-2 text-right tabular-nums">
+        {formatPKR(item.inayat_sale_amount)}
+      </td>
+      <td className="px-2 py-2 text-right tabular-nums">
+        {formatPKR(item.rate_with_inayat)}
+      </td>
+      <td className="px-2 py-2 text-right tabular-nums">
+        {formatPKR(item.displayed_sales_amount)}
+      </td>
+      <td className="px-2 py-2 text-zinc-500">-</td>
+    </tr>
+  );
+}
+
+function InayatSection({
+  bill,
+  onChanged,
+}: {
+  bill: BillDetail;
+  onChanged: (result: BillWriteResult) => void;
+}) {
+  const [applyMethod, setApplyMethod] = useState<InayatMethod>("per_unit");
+  const [applyValue, setApplyValue] = useState("0");
+  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const editable = bill.status === "draft";
+
+  const toggle = useMutation({
+    mutationFn: (enabled: boolean) =>
+      updateInayat(bill.id, {
+        enabled,
+        method: enabled ? applyMethod : undefined,
+        value: enabled ? applyValue : undefined,
+      }),
+    onSuccess: (result) => {
+      setError(null);
+      queryClient.setQueryData<BillDetail>(["bill", bill.id], (old) =>
+        old
+          ? {
+              ...old,
+              ...result.bill,
+              items: result.items ?? old.items,
+              deductions: result.deductions,
+              inayat_sale_enabled: result.bill.inayat_sale_enabled,
+            }
+          : old
+      );
+      queryClient.invalidateQueries({ queryKey: ["bills"] });
+    },
+    onError: (err) => {
+      setError(err instanceof ApiError ? err.message : "Could not update Inayat");
+    },
+  });
+
+  const applyAll = useMutation({
+    mutationFn: () =>
+      applyInayatToAll(bill.id, {
+        method: applyMethod,
+        value: applyValue,
+      }),
+    onSuccess: (result) => {
+      setError(null);
+      queryClient.setQueryData<BillDetail>(["bill", bill.id], (old) =>
+        old
+          ? {
+              ...old,
+              ...result.bill,
+              items: result.items ?? old.items,
+              deductions: result.deductions,
+              inayat_sale_enabled: true,
+            }
+          : old
+      );
+    },
+    onError: (err) => {
+      setError(err instanceof ApiError ? err.message : "Could not apply Inayat");
+    },
+  });
+
+  const invalidApply =
+    applyValue.trim() === "" ||
+    Number.isNaN(Number(applyValue)) ||
+    Number(applyValue) < 0 ||
+    (applyMethod === "percent" && Number(applyValue) > 100);
+
+  return (
+    <section className={card}>
+      <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        <h2 className="text-sm font-semibold">Inayat Sale / انایت فروخت</h2>
+        <label className="flex items-center gap-2 text-xs text-zinc-500">
+          Enable
+          <input
+            type="checkbox"
+            checked={bill.inayat_sale_enabled}
+            disabled={!editable || toggle.isPending}
+            onChange={(event) => toggle.mutate(event.target.checked)}
+          />
+        </label>
+      </div>
+
+      {bill.inayat_sale_enabled ? (
+        <div className="overflow-x-auto">
+          {editable && (
+            <div className="flex flex-wrap items-end gap-2 border-b border-zinc-200 p-3 dark:border-zinc-800">
+              <div>
+                <div className={label}>Apply to all method</div>
+                <select
+                  className={input}
+                  value={applyMethod}
+                  onChange={(event) =>
+                    setApplyMethod(event.target.value as InayatMethod)
+                  }
+                >
+                  <option value="per_unit">Per unit</option>
+                  <option value="percent">%</option>
+                  <option value="fixed_total">Fixed total</option>
+                </select>
+              </div>
+              <div>
+                <div className={label}>Value</div>
+                <input
+                  className={cn(input, "text-right", invalidApply && "border-red-500")}
+                  inputMode="decimal"
+                  value={applyValue}
+                  onChange={(event) => setApplyValue(event.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                className={btnSecondary}
+                disabled={invalidApply || applyAll.isPending}
+                onClick={() => applyAll.mutate()}
+              >
+                Apply to all items
+              </button>
+            </div>
+          )}
+          {error && <p className="px-3 pt-2 text-xs text-red-600">{error}</p>}
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+                <th className="px-2 py-2 font-medium">Item</th>
+                <th className="px-2 py-2 text-right font-medium">Qty</th>
+                <th className="px-2 py-2 text-right font-medium">Rate 2 (Actual)</th>
+                <th className="px-2 py-2 font-medium">Method</th>
+                <th className="w-32 px-2 py-2 text-right font-medium">Value</th>
+                <th className="px-2 py-2 text-right font-medium">Inayat Amount</th>
+                <th className="px-2 py-2 text-right font-medium">Rate 1</th>
+                <th className="px-2 py-2 text-right font-medium">Shown Amount</th>
+                <th className="px-2 py-2 font-medium">Note</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              {bill.items.map((item) => (
+                <InayatRow
+                  key={`${item.id}:${item.updated_at}`}
+                  billId={bill.id}
+                  item={item}
+                  editable={editable}
+                  onChanged={onChanged}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="px-4 py-5 text-sm text-zinc-500">
+          Enable Inayat Sale to configure adjustments.
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function BillDetailView({ billId }: { billId: string }) {
   const id = billId;
   const queryClient = useQueryClient();
@@ -1267,6 +1616,11 @@ export function BillDetailView({ billId }: { billId: string }) {
             </div>
             <div className="mt-2 text-sm">
               <span className="font-medium">{bill.trader.name}</span>
+              {bill.trader.marka && (
+                <span className="ml-2 text-zinc-600 dark:text-zinc-300">
+                  ({bill.trader.marka})
+                </span>
+              )}
               <span className="ml-2 text-zinc-500">
                 {bill.trader.trader_code}
                 {bill.trader.phone ? ` · ${bill.trader.phone}` : ""}
@@ -1437,11 +1791,18 @@ export function BillDetailView({ billId }: { billId: string }) {
         </div>
       </section>
 
+      {!confirmOpen && (
+        <InayatSection
+          bill={bill}
+          onChanged={(result) => applyWriteResult(queryClient, bill.id, result)}
+        />
+      )}
+
       {editable ? (
         <div className="sticky bottom-0 z-10 -mx-4 border-t border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0 flex-1">
-              <BillSummary bill={bill} />
+              <BillSummary bill={bill} showInayatBreakdown={!confirmOpen} />
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -1463,7 +1824,7 @@ export function BillDetailView({ billId }: { billId: string }) {
           <section className={`${card} p-5`}>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex-1">
-                <BillSummary bill={bill} />
+                <BillSummary bill={bill} showInayatBreakdown={false} />
               </div>
               {bill.status === "confirmed" && (
                 <button
@@ -1561,12 +1922,14 @@ export function BillDetailView({ billId }: { billId: string }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                        {preview.lines.map((line, index) => (
+                        {confirmationPreviewLines(preview.lines).map((line, index) => (
                           <tr key={`${line.account_id}-${index}`}>
                             <td className="px-2 py-2">
-                              <span className="font-mono text-xs text-zinc-500">
-                                {line.account_code}
-                              </span>{" "}
+                              {line.account_code && (
+                                <span className="font-mono text-xs text-zinc-500">
+                                  {line.account_code}
+                                </span>
+                              )}{" "}
                               {line.account_name}
                             </td>
                             <td className="px-2 py-2 text-right tabular-nums">

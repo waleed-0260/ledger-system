@@ -20,18 +20,27 @@ type DialogProps = Omit<Props, "open">;
 
 type FormState = {
   name: string;
+  marka: string;
   phone: string;
   city: string;
   address: string;
   notes: string;
 };
 
-const EMPTY: FormState = { name: "", phone: "", city: "", address: "", notes: "" };
+const EMPTY: FormState = {
+  name: "",
+  marka: "",
+  phone: "",
+  city: "",
+  address: "",
+  notes: "",
+};
 
 function initialForm(trader?: Trader | null): FormState {
   if (!trader) return EMPTY;
   return {
     name: trader.name,
+    marka: trader.marka ?? "",
     phone: trader.phone ?? "",
     city: trader.city ?? "",
     address: trader.address ?? "",
@@ -71,6 +80,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
       const { id, ...rest } = input;
       return updateTrader(id, {
         name: rest.name,
+        marka: rest.marka || null,
         phone: rest.phone || null,
         city: rest.city || null,
         address: rest.address || null,
@@ -82,6 +92,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
 
   const payload = () => ({
     name: form.name.trim(),
+    marka: form.marka.trim() || null,
     phone: form.phone.trim() || null,
     city: form.city.trim() || null,
     address: form.address.trim() || null,
@@ -195,6 +206,15 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             autoFocus
             required
+          />
+        </FormField>
+        <FormField label="Marka (مارکا)" htmlFor="trader-marka">
+          <input
+            id="trader-marka"
+            className={input}
+            value={form.marka}
+            onChange={(e) => setForm({ ...form, marka: e.target.value })}
+            placeholder="Aslam Traders"
           />
         </FormField>
         <div className="grid grid-cols-2 gap-3">

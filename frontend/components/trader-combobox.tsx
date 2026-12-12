@@ -61,6 +61,11 @@ export function TraderCombobox({ value, onSelect, onClear }: Props) {
           <div className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
             {value.name}
           </div>
+          {value.marka && (
+            <div className="text-xs text-zinc-600 dark:text-zinc-300">
+              {value.marka}
+            </div>
+          )}
           <div className="text-xs text-zinc-500 dark:text-zinc-400">
             {value.trader_code}
             {value.phone ? ` · ${value.phone}` : ""}
@@ -138,6 +143,11 @@ export function TraderCombobox({ value, onSelect, onClear }: Props) {
             >
               <span>
                 <span className="font-medium">{trader.name}</span>
+                {trader.marka && (
+                  <span className="ml-2 text-xs text-zinc-600 dark:text-zinc-300">
+                    {trader.marka}
+                  </span>
+                )}
                 <span className="ml-2 text-xs text-zinc-500">
                   {trader.trader_code}
                 </span>
