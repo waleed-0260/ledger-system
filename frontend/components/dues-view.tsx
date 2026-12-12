@@ -7,6 +7,7 @@ import { listDues } from "@/lib/api/dues";
 import type { DueStatusFilter } from "@/lib/api/dues";
 import type {
   BillDirection,
+  BillDueRow,
   DueStatus,
   TraderSummary,
 } from "@/lib/api/types";
@@ -14,10 +15,13 @@ import { formatDate, formatPKR } from "@/lib/format";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { Pagination } from "./pagination";
 import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
+import { RecordPaymentModal } from "./record-payment-modal";
 import { TraderCombobox } from "./trader-combobox";
 import { btnGhost, btnSecondary, card, input } from "./ui";
 
 const PAGE_SIZE = 20;
+
+const SHOW_OVERDUE_FILTER = true;
 
 const DUE_STATUS: Record<
   DueStatus,
@@ -43,6 +47,7 @@ export function DuesView() {
   const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [paying, setPaying] = useState<BillDueRow | null>(null);
 
   const debounced = useDebouncedValue(search, 300);
   const term = debounced.trim();
@@ -155,7 +160,7 @@ export function DuesView() {
               <option value="open">Unpaid</option>
               <option value="partial">Partially paid</option>
               <option value="settled">Fully paid</option>
-              <option value="overdue">Overdue</option>
+              {SHOW_OVERDUE_FILTER && <option value="overdue">Overdue</option>}
               <option value="void">Void</option>
             </select>
           </FormField>
@@ -282,6 +287,15 @@ export function DuesView() {
                       <Pill tone={meta.tone}>{meta.label}</Pill>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right">
+                      {(row.status === "open" || row.status === "partial") && (
+                        <button
+                          type="button"
+                          className={btnGhost}
+                          onClick={() => setPaying(row)}
+                        >
+                          Record payment
+                        </button>
+                      )}
                       <Link
                         href={`/traders/${row.trader_id}/ledger`}
                         className={btnGhost}
@@ -311,10 +325,19 @@ export function DuesView() {
         )}
       </section>
 
+      {paying && (
+        <RecordPaymentModal
+          open={Boolean(paying)}
+          billId={paying.bill_id}
+          billNo={paying.bill_no}
+          outstanding={paying.outstanding_amount}
+          onClose={() => setPaying(null)}
+        />
+      )}
+
       <p className="text-xs text-zinc-500">
-        Payments are not recorded yet, so paid amounts stay at zero. This report
-        shows the due created when each bill is confirmed and updated by the
-        payments step.
+        Paid and outstanding amounts update as payments are recorded. Payments
+        are cash only; reverse a wrong payment from the bill&apos;s Payments tab.
       </p>
     </div>
   );

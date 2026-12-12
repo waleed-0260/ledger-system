@@ -3,7 +3,7 @@ const repo = require("../repositories/deductions.repo");
 const { writeAudit } = require("../lib/audit");
 const { badRequest, notFound, conflict } = require("../lib/errors");
 
-const TX_OPTIONS = { maxWait: 5000, timeout: 15000 };
+const TX_OPTIONS = { maxWait: 10000, timeout: 30000 };
 
 async function listTypes({ direction, active }) {
   return repo.listTypes(prisma, { direction, active });

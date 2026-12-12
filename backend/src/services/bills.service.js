@@ -1,8 +1,10 @@
 const Decimal = require("decimal.js");
 const { prisma } = require("../db");
 const repo = require("../repositories/bills.repo");
+const paymentsRepo = require("../repositories/payments.repo");
 const deductionsRepo = require("../repositories/deductions.repo");
 const { writeAudit } = require("../lib/audit");
+const { businessToday } = require("../lib/businessDate");
 const { badRequest, notFound, conflict } = require("../lib/errors");
 const { recalculateBill } = require("./recalculate");
 const { buildBillPostingLines } = require("../accounting/postingRules");
@@ -13,7 +15,7 @@ const {
   loadAccountsByCode,
 } = require("../accounting/engine");
 
-const TX_OPTIONS = { maxWait: 5000, timeout: 15000 };
+const TX_OPTIONS = { maxWait: 10000, timeout: 30000 };
 
 function textOrNull(value) {
   if (value == null) return null;
@@ -57,6 +59,7 @@ async function get(id) {
   const items = await repo.listItems(prisma, id);
   const deductions = await repo.listDeductions(prisma, id);
   const due = await repo.findDue(prisma, id);
+  const payments = await paymentsRepo.listByBill(prisma, id);
 
   let journalEntry = null;
   const postEntryId = await repo.findPostEntryId(prisma, id);
@@ -70,6 +73,7 @@ async function get(id) {
     deductions,
     journal_entry: journalEntry,
     due,
+    payments,
   };
 }
 
@@ -88,7 +92,7 @@ async function create(payload, actorId) {
       const id = await repo.insert(tx, {
         trader_id: payload.trader_id,
         direction: payload.direction,
-        bill_date: payload.bill_date ?? null,
+        bill_date: payload.bill_date ?? businessToday(),
         notes: textOrNull(payload.notes),
         created_by: actorId,
       });
@@ -517,7 +521,7 @@ async function voidBill(id, reason, actorId) {
         throw conflict("Only confirmed bills can be voided");
       }
 
-      const due = await repo.findDue(tx, id);
+      const due = await repo.findDueForUpdate(tx, id);
       if (due && new Decimal(due.paid_amount).gt(0)) {
         throw conflict("Reverse payments first");
       }

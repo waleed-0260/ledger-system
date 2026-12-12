@@ -89,7 +89,14 @@ app.use((_req, res) => {
 app.use((err, _req, res, _next) => {
   const status = Number.isInteger(err?.status) ? err.status : 500;
   if (status >= 500) {
-    console.error(err);
+    const isExpectedTestFailure =
+      err?.expectedTestFailure === true ||
+      /TEST_HOOK_FAIL_AFTER_JOURNAL_INSERT/.test(String(err?.message ?? ""));
+    if (isExpectedTestFailure) {
+      console.error(`Expected injected failure: ${err.message}`);
+    } else {
+      console.error(err);
+    }
     return res.status(500).json({ error: "internal server error" });
   }
   res.status(status).json({ error: err.message, ...(err.extra ?? {}) });

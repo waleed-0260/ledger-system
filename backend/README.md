@@ -24,6 +24,19 @@ npm run dev
 
 Server runs on `http://localhost:3001` (or `PORT`).
 
+## Integration tests
+
+The ledger integration suite truncates its database tables. Set `TEST_DATABASE_URL`
+to a dedicated test database that is not the same as `DATABASE_URL`, apply the SQL
+migrations to that database, then run:
+
+```bash
+npm run test:integration
+```
+
+For example, run `npm run db:migrate` with `DATABASE_URL` temporarily set to the
+test database URL before running the suite.
+
 ## Endpoints
 
 - `GET /api/health` - health check (includes DB ping)

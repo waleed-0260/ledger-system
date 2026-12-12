@@ -131,4 +131,74 @@ function buildBillPostingLines(bill, deductions, accountsByCode) {
   return lines;
 }
 
-module.exports = { buildBillPostingLines, toMoney };
+// Pure posting rules for a cash payment against a confirmed bill's due.
+//   payable (we pay the trader):    Dr Trader Payable,  Cr Cash
+//   receivable (trader pays us):    Dr Cash,            Cr Trader Receivable
+// The trader id rides on the payable/receivable line so the trader ledger
+// carries the settlement, not the cash line.
+function buildPaymentPostingLines(payment, accountsByCode) {
+  if (!payment) throw new Error("payment is required");
+
+  const direction = payment.direction;
+  if (direction !== DIRECTIONS.PAYABLE && direction !== DIRECTIONS.RECEIVABLE) {
+    throw new Error(`unknown payment direction: ${direction}`);
+  }
+
+  function account(code) {
+    const acct = accountsByCode?.[code];
+    if (!acct) throw new Error(`account ${code} is not configured`);
+    return acct;
+  }
+
+  const amount = toMoney(payment.amount);
+  if (!new Decimal(amount).gt(0)) {
+    throw new Error("payment amount must be greater than zero");
+  }
+  const traderId = payment.trader_id ?? null;
+  if (traderId == null) throw new Error("payment must carry a trader");
+
+  const lines = [];
+  if (direction === DIRECTIONS.PAYABLE) {
+    addLine(lines, account(ACCOUNT_CODES.TRADER_PAYABLE), {
+      debit: amount,
+      traderId,
+      note: "Trader payable settled",
+    });
+    addLine(lines, account(ACCOUNT_CODES.CASH), {
+      credit: amount,
+      note: "Cash paid",
+    });
+  } else {
+    addLine(lines, account(ACCOUNT_CODES.CASH), {
+      debit: amount,
+      note: "Cash received",
+    });
+    addLine(lines, account(ACCOUNT_CODES.TRADER_RECEIVABLE), {
+      credit: amount,
+      traderId,
+      note: "Trader receivable settled",
+    });
+  }
+
+  if (lines.length < 2) {
+    throw new Error("a journal entry needs at least two lines");
+  }
+
+  const debitTotal = lines.reduce(
+    (total, line) => total.plus(line.debit),
+    new Decimal(0)
+  );
+  const creditTotal = lines.reduce(
+    (total, line) => total.plus(line.credit),
+    new Decimal(0)
+  );
+  if (!debitTotal.equals(creditTotal)) {
+    throw new Error(
+      `posting is unbalanced: debit ${debitTotal.toFixed(2)} <> credit ${creditTotal.toFixed(2)}`
+    );
+  }
+
+  return lines;
+}
+
+module.exports = { buildBillPostingLines, buildPaymentPostingLines, toMoney };

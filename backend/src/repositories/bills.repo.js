@@ -421,10 +421,35 @@ async function findDue(db, billId) {
             paid_amount::text AS paid_amount,
             outstanding_amount::text AS outstanding_amount,
             status,
+            due_date::text AS due_date,
             created_at,
             updated_at
        FROM bill_dues
       WHERE bill_id = $1::bigint`,
+    billId
+  );
+  return rows[0] ?? null;
+}
+
+// Same row as findDue, but takes a row lock so a concurrent payment cannot
+// change paid_amount between the guard check and the void write. Callers must
+// already hold the bill row lock (lock order: bill first, then dues).
+async function findDueForUpdate(db, billId) {
+  const rows = await db.$queryRawUnsafe(
+    `SELECT id::text AS id,
+            bill_id::text AS bill_id,
+            trader_id::text AS trader_id,
+            direction,
+            original_amount::text AS original_amount,
+            paid_amount::text AS paid_amount,
+            outstanding_amount::text AS outstanding_amount,
+            status,
+            due_date::text AS due_date,
+            created_at,
+            updated_at
+       FROM bill_dues
+      WHERE bill_id = $1::bigint
+      FOR UPDATE`,
     billId
   );
   return rows[0] ?? null;
@@ -495,6 +520,7 @@ module.exports = {
   updateDeduction,
   deleteDeduction,
   findDue,
+  findDueForUpdate,
   voidDue,
   findPostEntryId,
   listHistory,

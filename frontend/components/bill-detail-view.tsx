@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useMutation,
   useQuery,
@@ -26,18 +26,24 @@ import {
 } from "@/lib/api/bills";
 import { listDeductionTypes } from "@/lib/api/deductions";
 import { ApiError } from "@/lib/api/client";
+import { reversePayment, setDueDate } from "@/lib/api/payments";
 import type {
   BillDetail,
   BillDeduction,
   BillDirection,
+  BillDue,
   BillItem,
   BillWriteResult,
   CalcMethod,
   DeductionType,
+  Payment,
   PostingPreview,
 } from "@/lib/api/types";
 import { formatDate, formatPKR } from "@/lib/format";
 import { StatusBadge } from "./status-badge";
+import { Modal } from "./modal";
+import { Pill } from "./primitives";
+import { RecordPaymentModal } from "./record-payment-modal";
 import {
   btnDanger,
   btnPrimary,
@@ -70,6 +76,16 @@ function directionLabel(direction: BillDirection): string {
 function shortDirection(direction: BillDirection): string {
   return direction === "payable_to_trader" ? "Payable" : "Receivable";
 }
+
+const DUE_STATUS_META: Record<
+  BillDue["status"],
+  { label: string; tone: "success" | "muted" | "danger" | "warning" }
+> = {
+  open: { label: "Unpaid", tone: "warning" },
+  partial: { label: "Partially paid", tone: "warning" },
+  settled: { label: "Fully paid", tone: "success" },
+  void: { label: "Void", tone: "muted" },
+};
 
 function applyWriteResult(
   queryClient: QueryClient,
@@ -146,6 +162,22 @@ function BillSummary({ bill }: { bill: BillDetail }) {
           {formatPKR(bill.net_amount)}
         </span>
       </div>
+      {bill.due && (
+        <>
+          <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+            <span>Paid</span>
+            <span className="tabular-nums">
+              {formatPKR(bill.due.paid_amount)}
+            </span>
+          </div>
+          <div className="flex justify-between font-semibold">
+            <span className="text-zinc-500">Outstanding</span>
+            <span className="tabular-nums">
+              {formatPKR(bill.due.outstanding_amount)}
+            </span>
+          </div>
+        </>
+      )}
       <p className={cn("text-sm", negative ? "text-red-600" : "text-zinc-600 dark:text-zinc-300")}>
         {message}
       </p>
@@ -794,13 +826,314 @@ function HistoryTab({ billId }: { billId: string }) {
   );
 }
 
+function DueStat({
+  label: statLabel,
+  value,
+  emphasis,
+}: {
+  label: string;
+  value: string;
+  emphasis?: boolean;
+}) {
+  return (
+    <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+      <div className="text-xs uppercase tracking-wide text-zinc-500">
+        {statLabel}
+      </div>
+      <div
+        className={cn(
+          "mt-1 tabular-nums",
+          emphasis ? "text-lg font-semibold" : "font-medium"
+        )}
+      >
+        {formatPKR(value)}
+      </div>
+    </div>
+  );
+}
+
+function DueDateEditor({
+  billId,
+  due,
+  disabled,
+}: {
+  billId: string;
+  due: BillDue;
+  disabled: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const [value, setValue] = useState(
+    due.due_date ? due.due_date.slice(0, 10) : ""
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setValue(due.due_date ? due.due_date.slice(0, 10) : "");
+  }, [due.due_date]);
+
+  const save = useMutation({
+    mutationFn: () => setDueDate(billId, value || null),
+    onSuccess: (updated) => {
+      setError(null);
+      queryClient.setQueryData<BillDetail>(["bill", billId], (old) =>
+        old ? { ...old, due: updated } : old
+      );
+      queryClient.invalidateQueries({ queryKey: ["dues"] });
+    },
+    onError: (err) => {
+      setError(
+        err instanceof ApiError ? err.message : "Could not save due date"
+      );
+    },
+  });
+
+  const dirty = (due.due_date ? due.due_date.slice(0, 10) : "") !== value;
+
+  return (
+    <div>
+      <div className={label}>Due date</div>
+      <div className="flex items-center gap-2">
+        <div className="w-44">
+          <input
+            type="date"
+            className={input}
+            value={value}
+            disabled={disabled || save.isPending}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </div>
+        <button
+          type="button"
+          className={btnSecondary}
+          disabled={!dirty || save.isPending || disabled}
+          onClick={() => save.mutate()}
+        >
+          {save.isPending ? "Saving..." : "Save"}
+        </button>
+      </div>
+      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+function PaymentsTab({
+  bill,
+  onRecord,
+  onReverse,
+}: {
+  bill: BillDetail;
+  onRecord: () => void;
+  onReverse: (payment: Payment) => void;
+}) {
+  const due = bill.due;
+
+  if (!due) {
+    return (
+      <p className="text-sm text-zinc-500">
+        This bill has no credit record. Only confirmed bills carry amounts due.
+      </p>
+    );
+  }
+
+  const canRecord =
+    bill.status === "confirmed" &&
+    (due.status === "open" || due.status === "partial");
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <DueStat label="Bill net" value={due.original_amount} />
+        <DueStat label="Paid" value={due.paid_amount} />
+        <DueStat label="Outstanding" value={due.outstanding_amount} emphasis />
+      </div>
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <DueDateEditor
+          billId={bill.id}
+          due={due}
+          disabled={bill.status !== "confirmed"}
+        />
+        {canRecord && (
+          <button type="button" className={btnPrimary} onClick={onRecord}>
+            Record payment
+          </button>
+        )}
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+              <th className="px-2 py-2 font-medium">Payment</th>
+              <th className="px-2 py-2 font-medium">Date</th>
+              <th className="px-2 py-2 text-right font-medium">Amount</th>
+              <th className="px-2 py-2 font-medium">Reference</th>
+              <th className="px-2 py-2 font-medium">Status</th>
+              <th className="px-2 py-2 text-right font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {bill.payments.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-2 py-6 text-zinc-500">
+                  No payments recorded yet.
+                </td>
+              </tr>
+            )}
+            {bill.payments.map((payment) => (
+              <tr key={payment.id}>
+                <td className="whitespace-nowrap px-2 py-2 font-mono text-xs">
+                  {payment.payment_no}
+                </td>
+                <td className="whitespace-nowrap px-2 py-2">
+                  {formatDate(payment.payment_date)}
+                </td>
+                <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                  {formatPKR(payment.amount)}
+                </td>
+                <td className="px-2 py-2 text-zinc-500">
+                  {payment.reference || payment.note || "-"}
+                  {payment.status === "reversed" && payment.reverse_reason ? (
+                    <span className="ml-2 text-xs text-red-600">
+                      {payment.reverse_reason}
+                    </span>
+                  ) : null}
+                </td>
+                <td className="px-2 py-2">
+                  <Pill
+                    tone={payment.status === "posted" ? "success" : "muted"}
+                  >
+                    {payment.status === "posted" ? "Posted" : "Reversed"}
+                  </Pill>
+                </td>
+                <td className="whitespace-nowrap px-2 py-2 text-right">
+                  {payment.status === "posted" &&
+                    bill.status === "confirmed" && (
+                      <button
+                        type="button"
+                        className={btnDanger}
+                        onClick={() => onReverse(payment)}
+                      >
+                        Reverse
+                      </button>
+                    )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function ReversePaymentModal({
+  payment,
+  onClose,
+}: {
+  payment: Payment | null;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (payment) {
+      setReason("");
+      setError(null);
+    }
+  }, [payment]);
+
+  const reverse = useMutation({
+    mutationFn: () =>
+      reversePayment(payment?.id as string, reason.trim()),
+    onSuccess: () => {
+      if (payment) {
+        queryClient.invalidateQueries({ queryKey: ["bill", payment.bill_id] });
+      }
+      queryClient.invalidateQueries({ queryKey: ["bills"] });
+      queryClient.invalidateQueries({ queryKey: ["dues"] });
+      queryClient.invalidateQueries({ queryKey: ["cash-book"] });
+      onClose();
+    },
+    onError: (err) => {
+      setError(
+        err instanceof ApiError ? err.message : "Could not reverse payment"
+      );
+    },
+  });
+
+  return (
+    <Modal
+      open={Boolean(payment)}
+      title={`Reverse ${payment?.payment_no ?? "payment"}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button
+            type="button"
+            className={btnSecondary}
+            onClick={onClose}
+            disabled={reverse.isPending}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={btnDanger}
+            disabled={reverse.isPending || reason.trim().length < 3}
+            onClick={() => reverse.mutate()}
+          >
+            {reverse.isPending ? "Reversing..." : "Reverse payment"}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-sm text-zinc-600 dark:text-zinc-300">
+          Reversing posts a mirror journal entry and reopens the outstanding
+          balance. This cannot be undone.
+        </p>
+        {payment && (
+          <div className="flex items-center justify-between rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
+            <span className="text-zinc-500">Amount</span>
+            <span className="font-semibold tabular-nums">
+              {formatPKR(payment.amount)}
+            </span>
+          </div>
+        )}
+        <div>
+          <label className={label} htmlFor="reverse-reason">
+            Reason (required, min 3 characters)
+          </label>
+          <textarea
+            id="reverse-reason"
+            className={input}
+            rows={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            disabled={reverse.isPending}
+          />
+        </div>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
 export function BillDetailView({ billId }: { billId: string }) {
   const id = billId;
   const queryClient = useQueryClient();
 
-  const [tab, setTab] = useState<"accounting" | "history">("accounting");
+  const [tab, setTab] = useState<"accounting" | "payments" | "history">(
+    "accounting"
+  );
   const [directionError, setDirectionError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const [recordOpen, setRecordOpen] = useState(false);
+  const [reverseTarget, setReverseTarget] = useState<Payment | null>(null);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [preview, setPreview] = useState<PostingPreview | null>(null);
@@ -923,6 +1256,11 @@ export function BillDetailView({ billId }: { billId: string }) {
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="font-mono text-xl font-semibold">{bill.bill_no}</h1>
               <StatusBadge status={bill.status} />
+              {bill.due && bill.status === "confirmed" && (
+                <Pill tone={DUE_STATUS_META[bill.due.status].tone}>
+                  {DUE_STATUS_META[bill.due.status].label}
+                </Pill>
+              )}
               <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                 {shortDirection(bill.direction)}
               </span>
@@ -1160,6 +1498,18 @@ export function BillDetailView({ billId }: { billId: string }) {
                 type="button"
                 className={cn(
                   "px-3 py-2 text-sm font-medium",
+                  tab === "payments"
+                    ? "border-b-2 border-emerald-500 text-zinc-900 dark:text-white"
+                    : "text-zinc-500"
+                )}
+                onClick={() => setTab("payments")}
+              >
+                Payments
+              </button>
+              <button
+                type="button"
+                className={cn(
+                  "px-3 py-2 text-sm font-medium",
                   tab === "history"
                     ? "border-b-2 border-emerald-500 text-zinc-900 dark:text-white"
                     : "text-zinc-500"
@@ -1172,6 +1522,12 @@ export function BillDetailView({ billId }: { billId: string }) {
             <div className="p-4">
               {tab === "accounting" ? (
                 <AccountingTab bill={bill} />
+              ) : tab === "payments" ? (
+                <PaymentsTab
+                  bill={bill}
+                  onRecord={() => setRecordOpen(true)}
+                  onReverse={(payment) => setReverseTarget(payment)}
+                />
               ) : (
                 <HistoryTab billId={bill.id} />
               )}
@@ -1308,6 +1664,21 @@ export function BillDetailView({ billId }: { billId: string }) {
           </div>
         </div>
       )}
+
+      {bill.due && (
+        <RecordPaymentModal
+          open={recordOpen}
+          billId={bill.id}
+          billNo={bill.bill_no}
+          outstanding={bill.due.outstanding_amount}
+          onClose={() => setRecordOpen(false)}
+        />
+      )}
+
+      <ReversePaymentModal
+        payment={reverseTarget}
+        onClose={() => setReverseTarget(null)}
+      />
     </div>
   );
 }

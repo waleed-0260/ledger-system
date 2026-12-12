@@ -68,7 +68,7 @@ async function create(payload, actorId) {
 
       return trader;
     },
-    { maxWait: 5000, timeout: 15000 }
+    { maxWait: 10000, timeout: 30000 }
   );
 }
 
@@ -103,7 +103,7 @@ async function update(id, payload, actorId) {
 
       return updated;
     },
-    { maxWait: 5000, timeout: 15000 }
+    { maxWait: 10000, timeout: 30000 }
   );
 }
 

@@ -8,6 +8,7 @@ const TABS = [
   { href: "/accounting/trader-ledger", label: "Trader ledger" },
   { href: "/accounting/general-ledger", label: "Account book" },
   { href: "/accounting/dues", label: "Credit / payable" },
+  { href: "/accounting/cash-book", label: "Cash book" },
   { href: "/accounting/history", label: "History" },
   { href: "/accounting/trial-balance", label: "Trial balance" },
 ];

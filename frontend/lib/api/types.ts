@@ -135,8 +135,44 @@ export type BillDue = {
   paid_amount: string;
   outstanding_amount: string;
   status: "open" | "partial" | "settled" | "void";
+  due_date: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type PaymentStatus = "posted" | "reversed";
+
+export type Payment = {
+  id: string;
+  payment_no: string;
+  idempotency_key: string;
+  bill_id: string;
+  bill_no: string;
+  trader_id: string;
+  trader_name: string;
+  direction: BillDirection;
+  payment_date: string;
+  amount: string;
+  method: "cash";
+  reference: string | null;
+  note: string | null;
+  status: PaymentStatus;
+  reversed_at: string | null;
+  reverse_reason: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PaymentResult = {
+  payment: Payment;
+  due: BillDue | null;
+  journal_entry: JournalEntry | null;
+  idempotent_replay?: boolean;
+};
+
+export type PaymentDetail = Payment & {
+  journal_entry: JournalEntry | null;
 };
 
 export type BillDetail = Bill & {
@@ -144,6 +180,7 @@ export type BillDetail = Bill & {
   deductions: BillDeduction[];
   journal_entry: JournalEntry | null;
   due: BillDue | null;
+  payments: Payment[];
 };
 
 export type BillTotals = {
@@ -357,6 +394,63 @@ export type TrialBalanceResponse = {
   totals: { debit: string; credit: string };
   balanced: boolean;
 };
+
+export type CashBookView = "daily" | "lines";
+
+export type CashBookTotals = {
+  cash_in: string;
+  cash_out: string;
+};
+
+export type CashBookDailyRow = {
+  entry_date: string;
+  cash_in: string;
+  cash_out: string;
+  net_movement: string;
+  closing_balance: string;
+};
+
+export type CashBookLineRow = {
+  line_id: string;
+  entry_id: string;
+  entry_no: string;
+  entry_date: string;
+  source_type: string;
+  payment_id: string | null;
+  payment_no: string | null;
+  bill_id: string | null;
+  direction: BillDirection | null;
+  trader_id: string | null;
+  trader_name: string | null;
+  reference: string | null;
+  description: string | null;
+  cash_in: string;
+  cash_out: string;
+  running_balance: string;
+};
+
+type CashBookBase = {
+  from: string | null;
+  to: string | null;
+  page: number;
+  limit: number;
+  opening_balance: string;
+  closing_balance: string;
+  totals: CashBookTotals;
+  total: number;
+};
+
+export type CashBookDailyResponse = CashBookBase & {
+  view: "daily";
+  rows: CashBookDailyRow[];
+};
+
+export type CashBookLinesResponse = CashBookBase & {
+  view: "lines";
+  rows: CashBookLineRow[];
+};
+
+export type CashBookResponse = CashBookDailyResponse | CashBookLinesResponse;
 
 export type Paginated<T> = {
   data: T[];

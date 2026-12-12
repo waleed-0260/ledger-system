@@ -1,6 +1,10 @@
 const Decimal = require("decimal.js");
 const { writeAudit } = require("../lib/audit");
-const { buildBillPostingLines } = require("./postingRules");
+const { businessToday } = require("../lib/businessDate");
+const {
+  buildBillPostingLines,
+  buildPaymentPostingLines,
+} = require("./postingRules");
 
 const ENTRY_COLUMNS = `
   id::text AS id,
@@ -94,6 +98,12 @@ async function loadEntryWithLines(client, entryId) {
   return entry;
 }
 
+let _testHookAfterJournalInsert = null;
+
+function setTestHookAfterJournalInsert(fn) {
+  _testHookAfterJournalInsert = fn;
+}
+
 async function insertLines(client, entryId, lines) {
   for (const line of lines) {
     await client.$queryRawUnsafe(
@@ -134,6 +144,16 @@ async function postBillConfirmation(client, billId, actorId) {
   const entryId = entryRows[0].id;
 
   await insertLines(client, entryId, lines);
+
+  if (typeof _testHookAfterJournalInsert === "function") {
+    await _testHookAfterJournalInsert({
+      client,
+      kind: "bill-post",
+      billId,
+      entryId,
+      lines,
+    });
+  }
 
   let due = null;
   if (new Decimal(bill.net_amount).gt(0)) {
@@ -199,8 +219,9 @@ async function reverseBillPosting(client, billId, reason, actorId) {
 
   const entryRows = await client.$queryRawUnsafe(
     `INSERT INTO journal_entries (entry_date, source_type, source_id, kind, reverses_entry_id, description, created_by)
-     VALUES (CURRENT_DATE, 'bill', $1::bigint, 'reversal', $2::bigint, $3, $4::bigint)
+     VALUES ($1::date, 'bill', $2::bigint, 'reversal', $3::bigint, $4, $5::bigint)
      RETURNING id::text AS id`,
+    businessToday(),
     billId,
     original.id,
     `Reversal of ${original.entry_no}: ${reason}`,
@@ -234,9 +255,161 @@ async function reverseBillPosting(client, billId, reason, actorId) {
   return entry;
 }
 
+async function loadPayment(client, paymentId) {
+  const rows = await client.$queryRawUnsafe(
+    `SELECT p.id::text AS id,
+            p.payment_no,
+            p.bill_id::text AS bill_id,
+            p.trader_id::text AS trader_id,
+            p.direction,
+            p.payment_date::text AS payment_date,
+            p.amount::text AS amount,
+            p.status,
+            b.bill_no,
+            t.name AS trader_name
+       FROM payments p
+       JOIN bills   b ON b.id = p.bill_id
+       JOIN traders t ON t.id = p.trader_id
+      WHERE p.id = $1::bigint`,
+    paymentId
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Posts the cash movement for one recorded payment. Caller has already locked
+ * the bill, its due, and the payment row, and incremented dues.paid_amount.
+ */
+async function postPayment(client, paymentId, actorId) {
+  const payment = await loadPayment(client, paymentId);
+  if (!payment) throw new Error(`payment ${paymentId} not found`);
+
+  const accountsByCode = await loadAccountsByCode(client);
+  const lines = buildPaymentPostingLines(payment, accountsByCode);
+
+  const entryRows = await client.$queryRawUnsafe(
+    `INSERT INTO journal_entries (entry_date, source_type, source_id, kind, description, created_by)
+     VALUES ($1::date, 'payment', $2::bigint, 'post', $3, $4::bigint)
+     RETURNING id::text AS id`,
+    payment.payment_date,
+    payment.id,
+    `Payment ${payment.payment_no} - Bill ${payment.bill_no} - ${payment.trader_name}`,
+    actorId ?? null
+  );
+  const entryId = entryRows[0].id;
+
+  await insertLines(client, entryId, lines);
+
+  if (typeof _testHookAfterJournalInsert === "function") {
+    await _testHookAfterJournalInsert({
+      client,
+      kind: "payment-post",
+      paymentId: payment.id,
+      billId: payment.bill_id,
+      entryId,
+      lines,
+    });
+  }
+
+  const entry = await loadEntryWithLines(client, entryId);
+
+  await writeAudit(client, {
+    entityType: "payment",
+    entityId: payment.id,
+    action: "post",
+    newData: { payment, entry },
+    actorId,
+  });
+
+  return { entry, lines: entry.lines, payment };
+}
+
+/**
+ * Posts a reversal entry that mirrors a payment's original posting. Payments
+ * themselves are marked reversed by the service; journal rows stay immutable.
+ */
+async function reversePayment(client, paymentId, reason, actorId) {
+  const payment = await loadPayment(client, paymentId);
+  if (!payment) throw new Error(`payment ${paymentId} not found`);
+
+  const originalRows = await client.$queryRawUnsafe(
+    `SELECT id::text AS id, entry_no
+       FROM journal_entries
+      WHERE source_type = 'payment' AND source_id = $1::bigint AND kind = 'post'`,
+    paymentId
+  );
+  const original = originalRows[0];
+  if (!original) {
+    throw new Error(`no posted journal entry for payment ${paymentId}`);
+  }
+
+  const originalLines = await client.$queryRawUnsafe(
+    `SELECT account_id::text AS account_id,
+            trader_id::text AS trader_id,
+            debit::text AS debit,
+            credit::text AS credit,
+            line_note
+       FROM journal_lines
+      WHERE entry_id = $1::bigint
+      ORDER BY id ASC`,
+    original.id
+  );
+
+  const entryRows = await client.$queryRawUnsafe(
+    `INSERT INTO journal_entries (entry_date, source_type, source_id, kind, reverses_entry_id, description, created_by)
+     VALUES ($1::date, 'payment', $2::bigint, 'reversal', $3::bigint, $4, $5::bigint)
+     RETURNING id::text AS id`,
+    businessToday(),
+    payment.id,
+    original.id,
+    `Reversal of ${original.entry_no}: ${reason}`,
+    actorId ?? null
+  );
+  const entryId = entryRows[0].id;
+
+  for (const line of originalLines) {
+    await client.$queryRawUnsafe(
+      `INSERT INTO journal_lines (entry_id, account_id, trader_id, debit, credit, line_note)
+       VALUES ($1::bigint, $2::bigint, $3::bigint, $4::numeric, $5::numeric, $6)`,
+      entryId,
+      line.account_id,
+      line.trader_id ?? null,
+      line.credit,
+      line.debit,
+      line.line_note ?? null
+    );
+  }
+
+  if (typeof _testHookAfterJournalInsert === "function") {
+    await _testHookAfterJournalInsert({
+      client,
+      kind: "payment-reversal",
+      paymentId: payment.id,
+      billId: payment.bill_id,
+      entryId,
+      lines: originalLines,
+    });
+  }
+
+  const entry = await loadEntryWithLines(client, entryId);
+
+  await writeAudit(client, {
+    entityType: "payment",
+    entityId: payment.id,
+    action: "reverse",
+    newData: { payment, entry, reason },
+    actorId,
+  });
+
+  return entry;
+}
+
 module.exports = {
   postBillConfirmation,
   reverseBillPosting,
+  postPayment,
+  reversePayment,
   loadEntryWithLines,
   loadAccountsByCode,
+  setTestHookAfterJournalInsert,
 };

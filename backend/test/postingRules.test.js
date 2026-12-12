@@ -1,7 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Decimal = require("decimal.js");
-const { buildBillPostingLines } = require("../src/accounting/postingRules");
+const {
+  buildBillPostingLines,
+  buildPaymentPostingLines,
+} = require("../src/accounting/postingRules");
 const { ACCOUNT_CODES } = require("../src/accounting/accountCodes");
 
 function accountsByCode() {
@@ -142,5 +145,71 @@ test("throws when the posting does not balance", () => {
   assert.throws(
     () => buildBillPostingLines(bill, deductions, accounts),
     /unbalanced/
+  );
+});
+
+test("payable payment debits trader payable and credits cash", () => {
+  const accounts = accountsByCode();
+  const payment = {
+    direction: "payable_to_trader",
+    trader_id: "7",
+    amount: "30000.00",
+  };
+
+  const lines = buildPaymentPostingLines(payment, accounts);
+  assertBalanced(lines);
+  assert.equal(lines.length, 2);
+
+  const payable = find(lines, ACCOUNT_CODES.TRADER_PAYABLE);
+  assert.equal(payable[0].debit, "30000.00");
+  assert.equal(payable[0].credit, "0.00");
+  assert.equal(payable[0].trader_id, "7");
+
+  const cash = find(lines, ACCOUNT_CODES.CASH);
+  assert.equal(cash[0].credit, "30000.00");
+  assert.equal(cash[0].debit, "0.00");
+  assert.equal(cash[0].trader_id, null);
+});
+
+test("receivable payment debits cash and credits trader receivable", () => {
+  const accounts = accountsByCode();
+  const payment = {
+    direction: "receivable_from_trader",
+    trader_id: "9",
+    amount: "20000.00",
+  };
+
+  const lines = buildPaymentPostingLines(payment, accounts);
+  assertBalanced(lines);
+  assert.equal(lines.length, 2);
+
+  const cash = find(lines, ACCOUNT_CODES.CASH);
+  assert.equal(cash[0].debit, "20000.00");
+
+  const receivable = find(lines, ACCOUNT_CODES.TRADER_RECEIVABLE);
+  assert.equal(receivable[0].credit, "20000.00");
+  assert.equal(receivable[0].trader_id, "9");
+  assert.equal(lines.filter((line) => line.trader_id).length, 1);
+});
+
+test("payment rules reject non-positive amounts and unknown directions", () => {
+  const accounts = accountsByCode();
+
+  assert.throws(
+    () =>
+      buildPaymentPostingLines(
+        { direction: "payable_to_trader", trader_id: "1", amount: "0.00" },
+        accounts
+      ),
+    /greater than zero/
+  );
+
+  assert.throws(
+    () =>
+      buildPaymentPostingLines(
+        { direction: "sideways", trader_id: "1", amount: "10.00" },
+        accounts
+      ),
+    /unknown payment direction/
   );
 });
