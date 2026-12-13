@@ -7,6 +7,7 @@ const historyRoutes = require("./history.routes");
 const accountingRoutes = require("./accounting.routes");
 const paymentsRoutes = require("./payments.routes");
 const cashbookRoutes = require("./cashbook.routes");
+const expenseLedgerRoutes = require("./expenseLedger.routes");
 
 const router = express.Router();
 
@@ -18,5 +19,6 @@ router.use("/", deductionsRoutes);
 router.use("/", accountingRoutes);
 router.use("/", paymentsRoutes);
 router.use("/", cashbookRoutes);
+router.use("/", expenseLedgerRoutes);
 
 module.exports = router;

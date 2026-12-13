@@ -40,6 +40,7 @@ import type {
   DeductionType,
   Payment,
   PostingPreview,
+  PostingPreviewLine,
   InayatMethod,
 } from "@/lib/api/types";
 import { formatDate, formatPKR } from "@/lib/format";
@@ -125,13 +126,13 @@ function applyWriteResult(
 }
 
 function addMoneyStrings(left: string, right: string): string {
-  function toCents(value: string): bigint {
+  function toCents(value: string): number {
     const [whole, fraction = ""] = value.split(".");
-    return BigInt(whole || "0") * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2) || "0");
+    return Number(whole || "0") * 100 + Number(fraction.padEnd(2, "0").slice(0, 2) || "0");
   }
 
   const cents = toCents(left) + toCents(right);
-  return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
+  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
 }
 
 function confirmationPreviewLines(lines: PostingPreviewLine[]): PostingPreviewLine[] {

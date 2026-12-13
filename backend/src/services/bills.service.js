@@ -17,6 +17,10 @@ const {
   loadEntryWithLines,
   loadAccountsByCode,
 } = require("../accounting/engine");
+const {
+  postBillExpenses,
+  reverseBillExpenses,
+} = require("./expenseLedger.service");
 
 const TX_OPTIONS = { maxWait: 10000, timeout: 30000 };
 
@@ -520,6 +524,7 @@ async function confirm(id, actorId) {
 
       await repo.setConfirmed(tx, id, actorId);
       const posting = await postBillConfirmation(tx, id, actorId);
+      const expenseEntries = await postBillExpenses(tx, bill, deductions, actorId);
       const updated = await repo.findById(tx, id);
 
       await writeAudit(tx, {
@@ -535,6 +540,7 @@ async function confirm(id, actorId) {
         bill: updated,
         journal_entry: posting.entry,
         due: posting.due,
+        expense_entries: expenseEntries,
       };
     },
     TX_OPTIONS
@@ -556,6 +562,7 @@ async function voidBill(id, reason, actorId) {
       }
 
       const reversal = await reverseBillPosting(tx, id, reason, actorId);
+      const expenseReversals = await reverseBillExpenses(tx, bill, reason, actorId);
       await repo.setVoided(tx, id, reason);
       if (due) await repo.voidDue(tx, id);
 
@@ -573,6 +580,7 @@ async function voidBill(id, reason, actorId) {
       return {
         bill: updated,
         journal_entry: reversal,
+        expense_reversals: expenseReversals,
         due: due ? { ...due, status: "void" } : null,
       };
     },

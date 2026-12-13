@@ -53,8 +53,13 @@ async function createDraftBill(prisma, { traderId, direction, gross, billDate = 
   );
   // insert one item to produce gross
   await prisma.$queryRawUnsafe(
-    `INSERT INTO bill_items (bill_id, item_name, quantity, unit, rate)
-     VALUES ($1::bigint,'Wheat', $2::numeric, 'kg', $3::numeric)`,
+    `INSERT INTO bill_items
+       (bill_id, item_name, quantity, unit, rate,
+        actual_sales_rate, rate_with_inayat, actual_sales_amount,
+        displayed_sales_amount)
+     VALUES ($1::bigint,'Wheat', $2::numeric, 'kg', $3::numeric,
+             $3::numeric, $3::numeric, round($2::numeric * $3::numeric, 2),
+             round($2::numeric * $3::numeric, 2))`,
     bill.id, "1.000", String(gross)
   );
   for (const d of deductions) {
@@ -90,6 +95,16 @@ test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) =>
     assert.equal(out.bill.net_amount, "97500.00");
     assert.ok(out.journal_entry);
     assert.equal(out.due.original_amount, "97500.00");
+    const expenseRows = await prisma.$queryRawUnsafe(
+      `SELECT ec.code, ee.amount::text AS amount, ee.source_type
+         FROM expense_entries ee
+         JOIN expense_categories ec ON ec.id = ee.category_id
+        WHERE ee.bill_id = $1::bigint
+        ORDER BY ec.sort_order`,
+      billId
+    );
+    assert.equal(expenseRows.find((row) => row.code === "commission")?.amount, "2000.00");
+    assert.equal(expenseRows.find((row) => row.code === "mazdoori")?.amount, "500.00");
     await assertInvariants(prisma);
   });
 

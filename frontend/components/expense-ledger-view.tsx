@@ -1,0 +1,216 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  createManualExpense,
+  getDailyExpenseSummary,
+  listExpenseEntries,
+} from "@/lib/api/expenses";
+import { formatDate, formatPKR } from "@/lib/format";
+import { btnPrimary, btnSecondary, card, input } from "./ui";
+import { FormField, PageHeader, TableMessage } from "./primitives";
+import { Pagination } from "./pagination";
+
+const PAGE_SIZE = 20;
+type ExpenseCategoryCode =
+  | "commission"
+  | "munshiana"
+  | "bastoori"
+  | "mazdoori"
+  | "laaga"
+  | "local_kiraaya"
+  | "other";
+
+export function ExpenseLedgerView() {
+  const queryClient = useQueryClient();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [page, setPage] = useState(1);
+  const [entryDate, setEntryDate] = useState("");
+  const [categoryCode, setCategoryCode] = useState<ExpenseCategoryCode>("other");
+  const [amount, setAmount] = useState("");
+  const [paidTo, setPaidTo] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank">("cash");
+  const [notes, setNotes] = useState("");
+
+  const summary = useQuery({
+    queryKey: ["expense-summary", from, to],
+    queryFn: () => getDailyExpenseSummary({ from: from || undefined, to: to || undefined }),
+  });
+  const entries = useQuery({
+    queryKey: ["expense-entries", from, to, page],
+    queryFn: () =>
+      listExpenseEntries({
+        from: from || undefined,
+        to: to || undefined,
+        page,
+        limit: PAGE_SIZE,
+      }),
+  });
+
+  const createManual = useMutation({
+    mutationFn: createManualExpense,
+    onSuccess: () => {
+      setAmount("");
+      setPaidTo("");
+      setNotes("");
+      queryClient.invalidateQueries({ queryKey: ["expense-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["expense-entries"] });
+    },
+  });
+
+  const daily = new Map<string, Record<string, string>>();
+  for (const row of summary.data?.rows ?? []) {
+    const record = daily.get(row.entry_date) ?? {};
+    record[row.category_code] = row.amount;
+    daily.set(row.entry_date, record);
+  }
+
+  const exportCsv = () => {
+    const lines = ["date,category,amount,bill_id,source_type"];
+    for (const row of entries.data?.rows ?? []) {
+      lines.push(
+        [row.entry_date, row.category_name_en, row.amount, row.bill_id ?? "", row.source_type]
+          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+          .join(",")
+      );
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "expense-ledger.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const totalPages = Math.max(1, Math.ceil((entries.data?.total ?? 0) / PAGE_SIZE));
+
+  return (
+    <div className="space-y-4" dir="ltr">
+      <PageHeader title="Expense ledger / خرچ کھاتہ" description="Date-wise expenses and bill charges." />
+
+      <section className={`${card} p-4 print:hidden`}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <FormField label="From" htmlFor="expense-from">
+            <input id="expense-from" type="date" className={input} value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+          </FormField>
+          <FormField label="To" htmlFor="expense-to">
+            <input id="expense-to" type="date" className={input} value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+          </FormField>
+          <FormField label="Entry date" htmlFor="expense-entry-date">
+            <input id="expense-entry-date" type="date" className={input} value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
+          </FormField>
+          <FormField label="Category" htmlFor="expense-category">
+            <select id="expense-category" className={input} value={categoryCode} onChange={(e) => setCategoryCode(e.target.value as ExpenseCategoryCode)}>
+              <option value="commission">Commission / کمیشن</option>
+              <option value="munshiana">Munshiana / منشیانہ</option>
+              <option value="bastoori">Bastoori / بسٹری</option>
+              <option value="mazdoori">Mazdoori / مزدوری</option>
+              <option value="laaga">Laaga / لاگہ</option>
+              <option value="local_kiraaya">Local Kiraaya / لوکل کرایہ</option>
+              <option value="other">Other / دیگر</option>
+            </select>
+          </FormField>
+          <FormField label="Amount" htmlFor="expense-amount">
+            <input id="expense-amount" className={input} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
+          </FormField>
+          <FormField label="Paid to" htmlFor="expense-paid-to">
+            <input id="expense-paid-to" className={input} value={paidTo} onChange={(e) => setPaidTo(e.target.value)} />
+          </FormField>
+          <FormField label="Payment method" htmlFor="expense-method">
+            <select id="expense-method" className={input} value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as "cash" | "bank")}>
+              <option value="cash">Cash</option>
+              <option value="bank">Bank</option>
+            </select>
+          </FormField>
+          <FormField label="Notes" htmlFor="expense-notes" className="sm:col-span-2">
+            <input id="expense-notes" className={input} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </FormField>
+        </div>
+        <div className="mt-3 flex gap-2">
+          <button className={btnPrimary} type="button" disabled={!entryDate || !amount || createManual.isPending} onClick={() => createManual.mutate({
+            entry_date: entryDate,
+            category_code: categoryCode,
+            amount,
+            paid_to: paidTo || null,
+            payment_method: paymentMethod,
+            notes: notes || null,
+          })}>
+            Add manual expense
+          </button>
+          <button className={btnSecondary} type="button" onClick={exportCsv}>Export CSV</button>
+          <button className={btnSecondary} type="button" onClick={() => window.print()}>Print</button>
+        </div>
+      </section>
+
+      <section className={card}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs uppercase text-zinc-500">
+                <th className="px-3 py-2">Date</th>
+                <th className="px-3 py-2">Commission</th>
+                <th className="px-3 py-2">Munshiana</th>
+                <th className="px-3 py-2">Bastoori</th>
+                <th className="px-3 py-2">Mazdoori</th>
+                <th className="px-3 py-2">Laaga</th>
+                <th className="px-3 py-2">Local Kiraaya</th>
+                <th className="px-3 py-2">Other</th>
+                <th className="px-3 py-2">Grand total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...daily.entries()].map(([date, values]) => {
+                const codes = ["commission", "munshiana", "bastoori", "mazdoori", "laaga", "local_kiraaya", "other"];
+                let total = 0;
+                for (const code of codes) total += Number(values[code] ?? 0);
+                return (
+                  <tr key={date} className="border-b">
+                    <td className="px-3 py-2">{formatDate(date)}</td>
+                    {codes.map((code) => <td key={code} className="px-3 py-2">{formatPKR(values[code] ?? "0")}</td>)}
+                    <td className="px-3 py-2 font-semibold">{formatPKR(total.toFixed(2))}</td>
+                  </tr>
+                );
+              })}
+              {daily.size === 0 && <TableMessage colSpan={9}>No expense entries.</TableMessage>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className={card}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs uppercase text-zinc-500">
+                <th className="px-3 py-2">Date</th>
+                <th className="px-3 py-2">Category</th>
+                <th className="px-3 py-2">بنام رقم / جمع رقم</th>
+                <th className="px-3 py-2">Source</th>
+                <th className="px-3 py-2">Entered by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.data?.rows.map((row) => (
+                <tr key={row.id} className="border-b">
+                  <td className="px-3 py-2">{formatDate(row.entry_date)}</td>
+                  <td className="px-3 py-2" dir="rtl">{row.category_name_en} / {row.category_name_ur}</td>
+                  <td className={`px-3 py-2 ${row.is_reversal ? "text-red-600" : ""}`}>{row.is_reversal ? "-" : ""}{formatPKR(row.amount)}</td>
+                  <td className="px-3 py-2">
+                    {row.bill_id ? <Link className="text-emerald-700 underline" href={`/bills/${row.bill_id}`}>Bill #{row.bill_id}</Link> : row.source_type}
+                  </td>
+                  <td className="px-3 py-2">{row.entered_by ?? (row.created_by ? `User ${row.created_by}` : "system")}</td>
+                </tr>
+              ))}
+              {(entries.data?.rows.length ?? 0) === 0 && <TableMessage colSpan={5}>No expense entries.</TableMessage>}
+            </tbody>
+          </table>
+        </div>
+        <Pagination page={page} totalPages={totalPages} total={entries.data?.total ?? 0} onPageChange={setPage} />
+      </section>
+    </div>
+  );
+}

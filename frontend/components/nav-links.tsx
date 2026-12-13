@@ -18,6 +18,11 @@ const LINKS: NavLink[] = [
     label: "Accounting",
     activePrefix: "/accounting",
   },
+  {
+    href: "/ledgers/expenses",
+    label: "Ledgers",
+    activePrefix: "/ledgers",
+  },
   { href: "/settings/deduction-types", label: "Settings" },
 ];
 

@@ -42,6 +42,7 @@ async function resetTransactionalTables(prisma) {
   // TRUNCATE is used for speed; immutability triggers do not block TRUNCATE.
   await prisma.$executeRawUnsafe(`
     TRUNCATE TABLE
+      expense_entries,
       payments,
       bill_dues,
       journal_lines,
