@@ -30,8 +30,9 @@ function loadTestModules() {
   const { prisma } = require("../../src/db");
   const bills = require("../../src/services/bills.service");
   const accounting = require("../../src/services/accounting.service");
+  const purchaserLedger = require("../../src/services/purchaserLedger.service");
   const { resetTransactionalTables, assertInvariants } = require("./helpers");
-  return { prisma, bills, accounting, resetTransactionalTables, assertInvariants };
+  return { prisma, bills, accounting, purchaserLedger, resetTransactionalTables, assertInvariants };
 }
 
 async function seed(prisma) {
@@ -76,11 +77,71 @@ async function createDraftBill(prisma, { traderId, direction, gross, billDate = 
 }
 
 test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) => {
-  const { prisma, bills, accounting, resetTransactionalTables, assertInvariants } = loadTestModules();
+  const { prisma, bills, accounting, purchaserLedger, resetTransactionalTables, assertInvariants } = loadTestModules();
   t.after(async () => { await prisma.$disconnect(); });
 
   await resetTransactionalTables(prisma);
   const fx = await seed(prisma);
+
+  await t.test("PUR1 purchaser bill, receipt, return, and reverse", async () => {
+    const purchaser = await purchaserLedger.create({
+      name: "Buyer One",
+      phone: "0300-100",
+      address: "Market",
+      is_active: true,
+      credit_limit: "50000.00",
+    }, null);
+
+    const billId = await createDraftBill(prisma, {
+      traderId: fx.t1,
+      direction: "receivable_from_trader",
+      gross: "1000.00",
+      billDate: "2026-01-10",
+    });
+    await prisma.$executeRawUnsafe(
+      `UPDATE bills SET purchaser_id=$2::bigint WHERE id=$1::bigint`,
+      billId,
+      purchaser.id
+    );
+    const billOut = await bills.confirm(billId, null);
+    assert.ok(billOut.purchaser_entry);
+
+    const receipt = await purchaserLedger.receipt(purchaser.id, {
+      receipt_date: "2026-01-11",
+      amount: "400.00",
+      idempotency_key: "PUR-TEST-1",
+      notes: "test receipt",
+    }, null);
+    assert.equal(receipt.entry.credit, "400.00");
+    assert.ok(receipt.cash_book_entry_id);
+
+    const replay = await purchaserLedger.receipt(purchaser.id, {
+      receipt_date: "2026-01-11",
+      amount: "400.00",
+      idempotency_key: "PUR-TEST-1",
+    }, null);
+    assert.equal(replay.idempotent_replay, true);
+
+    const statement = await purchaserLedger.statement(purchaser.id, {
+      page: 1,
+      limit: 20,
+    });
+    assert.equal(statement.balance, "600.00");
+
+    const returned = await purchaserLedger.returnRefund(purchaser.id, {
+      entry_date: "2026-01-12",
+      amount: "100.00",
+      reason: "buyer return",
+      bill_id: billId,
+    }, null);
+    assert.equal(returned.credit, "100.00");
+
+    const finalStatement = await purchaserLedger.statement(purchaser.id, {
+      page: 1,
+      limit: 20,
+    });
+    assert.equal(finalStatement.balance, "500.00");
+  });
 
   await t.test("S1/S7 confirm payable + zero-net behavior", async () => {
     const billId = await createDraftBill(prisma, {

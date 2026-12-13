@@ -1,0 +1,411 @@
+const Decimal = require("decimal.js");
+const { prisma } = require("../db");
+const { writeAudit } = require("../lib/audit");
+const { badRequest, notFound, conflict } = require("../lib/errors");
+
+const TX_OPTIONS = { maxWait: 10000, timeout: 30000 };
+
+async function lockPurchaser(tx, id) {
+  const rows = await tx.$queryRawUnsafe(
+    `SELECT id::text AS id, code, name, phone, address, is_active,
+            credit_limit::text AS credit_limit, created_at
+       FROM purchasers WHERE id = $1::bigint FOR UPDATE`,
+    id
+  );
+  return rows[0] ?? null;
+}
+
+async function balance(tx, purchaserId) {
+  const rows = await tx.$queryRawUnsafe(
+    `SELECT closing_balance::text AS balance
+       FROM purchaser_ledger_entries
+      WHERE purchaser_id = $1::bigint
+      ORDER BY entry_date DESC, id DESC LIMIT 1`,
+    purchaserId
+  );
+  return rows[0]?.balance ?? "0.00";
+}
+
+async function insertEntry(tx, {
+  entryDate, purchaserId, billId = null, billNo = null, entryType,
+  description = null, debit = "0.00", credit = "0.00",
+  sourceType, sourceId = null, isReversal = false,
+  reversesEntryId = null, notes = null, createdBy = null,
+}) {
+  const d = new Decimal(String(debit));
+  const c = new Decimal(String(credit));
+  if (d.isNegative() || c.isNegative()) throw badRequest("ledger amounts cannot be negative");
+  if (d.isZero() && c.isZero()) throw badRequest("entry amount must be greater than zero");
+  if (!d.isZero() && !c.isZero()) throw badRequest("entry cannot have both debit and credit");
+
+  const opening = new Decimal(await balance(tx, purchaserId));
+  const closing = opening.plus(d).minus(c);
+  let status = "credit";
+  if (c.gt(0)) {
+    status = c.eq(d) || closing.lte(0) ? "paid" : "partial";
+  } else if (d.gt(0)) {
+    status = "credit";
+  }
+
+  const rows = await tx.$queryRawUnsafe(
+    `INSERT INTO purchaser_ledger_entries
+       (entry_date, purchaser_id, bill_id, bill_no, entry_type, description,
+        debit, credit, opening_balance, closing_balance, payment_status,
+        source_type, source_id, is_reversal, reverses_entry_id, notes, created_by)
+     VALUES ($1::date,$2::bigint,$3::bigint,$4,$5,$6,$7::numeric,$8::numeric,
+             $9::numeric,$10::numeric,$11,$12,$13::bigint,$14,$15::bigint,$16,$17::bigint)
+     RETURNING id::text AS id, entry_date::text AS entry_date,
+       purchaser_id::text AS purchaser_id, bill_id::text AS bill_id, bill_no,
+       entry_type, description, debit::text AS debit, credit::text AS credit,
+       opening_balance::text AS opening_balance,
+       closing_balance::text AS closing_balance, payment_status,
+       source_type, source_id::text AS source_id, is_reversal,
+       reverses_entry_id::text AS reverses_entry_id, notes,
+       created_by::text AS created_by, created_at`,
+    entryDate, purchaserId, billId, billNo, entryType, description,
+    d.toFixed(2), c.toFixed(2), opening.toFixed(2), closing.toFixed(2),
+    status, sourceType, sourceId, isReversal, reversesEntryId, notes, createdBy
+  );
+  return rows[0];
+}
+
+async function create(payload, actorId) {
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRawUnsafe(
+      `INSERT INTO purchasers (name, phone, address, is_active, credit_limit, created_by)
+       VALUES ($1,$2,$3,$4,$5::numeric,$6::bigint)
+       RETURNING id::text AS id, code, name, phone, address, is_active,
+                 credit_limit::text AS credit_limit, created_at`,
+      payload.name, payload.phone ?? null, payload.address ?? null,
+      payload.is_active, payload.credit_limit ?? null, actorId
+    );
+    await writeAudit(tx, {
+      entityType: "purchaser", entityId: rows[0].id, action: "create",
+      newData: rows[0], actorId,
+    });
+    return rows[0];
+  }, TX_OPTIONS);
+}
+
+async function list({ search, page, limit }) {
+  const params = [];
+  const where = [];
+  if (search) {
+    params.push(`%${search}%`);
+    where.push(`(p.name ILIKE $${params.length} OR p.code ILIKE $${params.length} OR COALESCE(p.phone,'') ILIKE $${params.length})`);
+  }
+  const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  const count = await prisma.$queryRawUnsafe(
+    `SELECT COUNT(*)::int AS total FROM purchasers p ${whereSql}`, ...params
+  );
+  params.push(limit);
+  const limitIndex = params.length;
+  params.push((page - 1) * limit);
+  const offsetIndex = params.length;
+  const rows = await prisma.$queryRawUnsafe(
+    `WITH latest AS (
+       SELECT DISTINCT ON (purchaser_id) purchaser_id, closing_balance
+       FROM purchaser_ledger_entries
+       ORDER BY purchaser_id, entry_date DESC, id DESC
+     )
+     SELECT p.id::text AS id,p.code,p.name,p.phone,p.address,p.is_active,
+            p.credit_limit::text AS credit_limit,p.created_at,
+            COALESCE(l.closing_balance,0)::text AS balance
+       FROM purchasers p LEFT JOIN latest l ON l.purchaser_id=p.id
+       ${whereSql}
+       ORDER BY COALESCE(l.closing_balance,0) DESC,p.name,p.id
+       LIMIT $${limitIndex} OFFSET $${offsetIndex}`,
+    ...params
+  );
+  return { page, limit, total: count[0]?.total ?? 0, rows };
+}
+
+async function get(id) {
+  const rows = await prisma.$queryRawUnsafe(
+    `SELECT id::text AS id,code,name,phone,address,is_active,
+            credit_limit::text AS credit_limit,created_at
+       FROM purchasers WHERE id=$1::bigint`,
+    id
+  );
+  if (!rows[0]) throw notFound("purchaser not found");
+  return rows[0];
+}
+
+async function statement(id, { from, to, page, limit }) {
+  const purchaser = await get(id);
+  if (from && to && from > to) throw badRequest("from cannot be after to");
+  const params = [id];
+  const where = ["purchaser_id=$1::bigint"];
+  if (from) { params.push(from); where.push(`entry_date >= $${params.length}::date`); }
+  if (to) { params.push(to); where.push(`entry_date <= $${params.length}::date`); }
+  const count = await prisma.$queryRawUnsafe(
+    `SELECT COUNT(*)::int AS total FROM purchaser_ledger_entries WHERE ${where.join(" AND ")}`,
+    ...params
+  );
+  params.push(limit);
+  const li = params.length;
+  params.push((page - 1) * limit);
+  const oi = params.length;
+  const rows = await prisma.$queryRawUnsafe(
+    `SELECT id::text AS id,entry_date::text AS entry_date,
+            purchaser_id::text AS purchaser_id,bill_id::text AS bill_id,bill_no,
+            entry_type,description,debit::text AS debit,credit::text AS credit,
+            opening_balance::text AS opening_balance,
+            closing_balance::text AS closing_balance,payment_status,
+            source_type,source_id::text AS source_id,is_reversal,
+            reverses_entry_id::text AS reverses_entry_id,notes,
+            created_by::text AS created_by,created_at
+       FROM purchaser_ledger_entries WHERE ${where.join(" AND")}
+       ORDER BY entry_date DESC,id DESC LIMIT $${li} OFFSET $${oi}`,
+    ...params
+  );
+  return {
+    purchaser, page, limit, total: count[0]?.total ?? 0,
+    balance: await balance(prisma, id), rows,
+  };
+}
+
+async function receipt(id, payload, actorId) {
+  return prisma.$transaction(async (tx) => {
+    const purchaser = await lockPurchaser(tx, id);
+    if (!purchaser) throw notFound("purchaser not found");
+    if (!purchaser.is_active) throw badRequest("purchaser is inactive");
+    const amount = new Decimal(String(payload.amount));
+    if (!amount.gt(0)) throw badRequest("receipt amount must be greater than zero");
+
+    if (payload.idempotency_key) {
+      const existing = await tx.$queryRawUnsafe(
+        `SELECT id::text AS id, source_id::text AS source_id
+           FROM purchaser_ledger_entries
+          WHERE purchaser_id=$1::bigint AND source_type='receipt'
+            AND notes=$2 LIMIT 1`,
+        id,
+        `idempotency:${payload.idempotency_key}`
+      );
+      if (existing[0]) {
+        return { idempotent_replay: true, entry_id: existing[0].id,
+          cash_book_entry_id: existing[0].source_id };
+      }
+    }
+
+    const sequence = await tx.$queryRawUnsafe(
+      `SELECT nextval('purchaser_receipt_seq')::text AS id`
+    );
+    const sourceId = sequence[0].id;
+    const opening = new Decimal(await balance(tx, id));
+    const entry = await insertEntry(tx, {
+      entryDate: payload.receipt_date, purchaserId: id,
+      entryType: amount.eq(opening) ? "cash_received" : "partial_payment",
+      description: "Purchaser receipt", credit: amount.toFixed(2),
+      sourceType: "receipt", sourceId,
+      notes: payload.idempotency_key
+        ? `idempotency:${payload.idempotency_key}` : payload.notes ?? null,
+      createdBy: actorId,
+    });
+
+    const cash = await tx.$queryRawUnsafe(
+      `SELECT id::text AS id FROM accounts WHERE code='1000'`
+    );
+    const receivable = await tx.$queryRawUnsafe(
+      `SELECT id::text AS id FROM accounts WHERE code='1100'`
+    );
+    if (!cash[0] || !receivable[0]) throw badRequest("cash or receivable account is not configured");
+
+    const journal = await tx.$queryRawUnsafe(
+      `INSERT INTO journal_entries
+         (entry_date,source_type,source_id,kind,description,created_by)
+       VALUES ($1::date,'purchaser_receipt',$2::bigint,'post',$3,$4::bigint)
+       RETURNING id::text AS id`,
+      payload.receipt_date, sourceId,
+      `Receipt from purchaser ${purchaser.name}`, actorId
+    );
+    await tx.$executeRawUnsafe(
+      `INSERT INTO journal_lines (entry_id,account_id,debit,credit,line_note)
+       VALUES ($1::bigint,$2::bigint,$3::numeric,0,$4)`,
+      journal[0].id, cash[0].id, amount.toFixed(2),
+      `Purchaser ${purchaser.code} receipt`
+    );
+    await tx.$executeRawUnsafe(
+      `INSERT INTO journal_lines (entry_id,account_id,debit,credit,line_note)
+       VALUES ($1::bigint,$2::bigint,0,$3::numeric,$4)`,
+      journal[0].id, receivable[0].id, amount.toFixed(2),
+      `Purchaser ${purchaser.code} receipt`
+    );
+
+    await writeAudit(tx, {
+      entityType: "purchaser_receipt", entityId: entry.id, action: "create",
+      newData: { entry, journal_entry_id: journal[0].id }, actorId,
+    });
+    return { idempotent_replay: false, entry, cash_book_entry_id: journal[0].id };
+  }, TX_OPTIONS);
+}
+
+async function adjustment(id, payload, actorId) {
+  return prisma.$transaction(async (tx) => {
+    const purchaser = await lockPurchaser(tx, id);
+    if (!purchaser) throw notFound("purchaser not found");
+    if (!payload.reason || payload.reason.trim().length < 3)
+      throw badRequest("adjustment reason is required");
+    const amount = new Decimal(String(payload.amount));
+    if (!amount.gt(0)) throw badRequest("adjustment amount must be greater than zero");
+    const entry = await insertEntry(tx, {
+      entryDate: payload.entry_date, purchaserId: id,
+      entryType: "adjustment", description: "Purchaser adjustment",
+      debit: payload.direction === "increase" ? amount.toFixed(2) : "0.00",
+      credit: payload.direction === "decrease" ? amount.toFixed(2) : "0.00",
+      sourceType: "adjustment", notes: payload.reason, createdBy: actorId,
+    });
+    await writeAudit(tx, {
+      entityType: "purchaser", entityId: id, action: "adjustment",
+      newData: entry, actorId,
+    });
+    return entry;
+  }, TX_OPTIONS);
+}
+
+async function returnRefund(id, payload, actorId) {
+  return prisma.$transaction(async (tx) => {
+    const purchaser = await lockPurchaser(tx, id);
+    if (!purchaser) throw notFound("purchaser not found");
+    if (!payload.reason || payload.reason.trim().length < 3)
+      throw badRequest("return/refund reason is required");
+    const amount = new Decimal(String(payload.amount));
+    if (!amount.gt(0)) throw badRequest("return/refund amount must be greater than zero");
+    const original = payload.bill_id
+      ? await tx.$queryRawUnsafe(
+          `SELECT id::text AS id FROM purchaser_ledger_entries
+           WHERE purchaser_id=$1::bigint AND bill_id=$2::bigint
+             AND is_reversal=FALSE ORDER BY id DESC LIMIT 1`,
+          id, payload.bill_id)
+      : [];
+    const entry = await insertEntry(tx, {
+      entryDate: payload.entry_date, purchaserId: id,
+      billId: payload.bill_id ?? null, billNo: payload.bill_no ?? null,
+      entryType: "return_refund", description: "Purchaser return/refund",
+      credit: amount.toFixed(2), sourceType: "return_refund",
+      sourceId: payload.bill_id ?? null,
+      isReversal: true, reversesEntryId: original[0]?.id ?? null,
+      notes: payload.reason, createdBy: actorId,
+    });
+    await writeAudit(tx, {
+      entityType: "purchaser", entityId: id, action: "return_refund",
+      newData: entry, actorId,
+    });
+    return entry;
+  }, TX_OPTIONS);
+}
+
+async function outstanding() {
+  const rows = await prisma.$queryRawUnsafe(`
+    WITH latest AS (
+      SELECT DISTINCT ON (purchaser_id) purchaser_id, closing_balance, entry_date
+      FROM purchaser_ledger_entries
+      ORDER BY purchaser_id, entry_date DESC, id DESC
+    )
+    SELECT p.id::text AS id,p.code,p.name,p.phone,
+           COALESCE(l.closing_balance,0)::text AS balance,
+           COALESCE(SUM(CASE WHEN l.entry_date >= CURRENT_DATE-7 THEN l.closing_balance ELSE 0 END),0)::text AS bucket_0_7,
+           COALESCE(SUM(CASE WHEN l.entry_date BETWEEN CURRENT_DATE-30 AND CURRENT_DATE-8 THEN l.closing_balance ELSE 0 END),0)::text AS bucket_8_30,
+           COALESCE(SUM(CASE WHEN l.entry_date BETWEEN CURRENT_DATE-60 AND CURRENT_DATE-31 THEN l.closing_balance ELSE 0 END),0)::text AS bucket_31_60,
+           COALESCE(SUM(CASE WHEN l.entry_date < CURRENT_DATE-60 THEN l.closing_balance ELSE 0 END),0)::text AS bucket_60_plus
+    FROM purchasers p JOIN latest l ON l.purchaser_id=p.id
+    WHERE l.closing_balance>0 AND p.is_active=TRUE
+    GROUP BY p.id,p.code,p.name,p.phone,l.entry_date,l.closing_balance
+    ORDER BY l.closing_balance DESC,p.name
+  `);
+  return { rows };
+}
+
+async function postBill(tx, bill, actorId) {
+  if (!bill.purchaser_id) return null;
+  const purchaser = await lockPurchaser(tx, bill.purchaser_id);
+  if (!purchaser) throw badRequest("purchaser does not exist");
+  if (!purchaser.is_active) throw badRequest("purchaser is inactive");
+  const amount = new Decimal(String(bill.net_amount));
+  if (amount.isZero()) return null;
+  const entry = await insertEntry(tx, {
+    entryDate: bill.bill_date, purchaserId: bill.purchaser_id,
+    billId: bill.id, billNo: bill.bill_no, entryType: "sale",
+    description: `Bill ${bill.bill_no}`, debit: amount.toFixed(2),
+    sourceType: "bill", sourceId: bill.id,
+    notes: `Auto-posted from bill ${bill.bill_no}`, createdBy: actorId,
+  });
+  await writeAudit(tx, {
+    entityType: "purchaser_ledger", entityId: bill.purchaser_id,
+    action: "bill_post", newData: { bill_id: bill.id, entry }, actorId,
+  });
+  return entry;
+}
+
+async function reverseBill(tx, bill, reason, actorId) {
+  if (!bill.purchaser_id) return null;
+  const original = await tx.$queryRawUnsafe(
+    `SELECT id::text AS id,debit::text AS debit
+       FROM purchaser_ledger_entries
+      WHERE source_type='bill' AND source_id=$1::bigint
+        AND purchaser_id=$2::bigint AND is_reversal=FALSE LIMIT 1`,
+    bill.id, bill.purchaser_id
+  );
+  if (!original[0]) return null;
+  const entry = await insertEntry(tx, {
+    entryDate: bill.bill_date, purchaserId: bill.purchaser_id,
+    billId: bill.id, billNo: bill.bill_no,
+    entryType: "return_refund", description: `Reversal of bill ${bill.bill_no}`,
+    credit: original[0].debit, sourceType: "bill_reversal",
+    sourceId: bill.id, isReversal: true,
+    reversesEntryId: original[0].id, notes: reason, createdBy: actorId,
+  });
+  await writeAudit(tx, {
+    entityType: "purchaser_ledger", entityId: bill.purchaser_id,
+    action: "bill_reverse", newData: { bill_id: bill.id, entry, reason }, actorId,
+  });
+  return entry;
+}
+
+async function recalculate(actorId) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(
+      `SELECT set_config('app.allow_purchaser_recalculate','true',true)`
+    );
+    const purchasers = await tx.$queryRawUnsafe(`SELECT id::text AS id FROM purchasers`);
+    const mismatches = [];
+    for (const p of purchasers) {
+      const entries = await tx.$queryRawUnsafe(
+        `SELECT id::text AS id,debit::text AS debit,credit::text AS credit,
+                opening_balance::text AS opening_balance,
+                closing_balance::text AS closing_balance
+           FROM purchaser_ledger_entries
+          WHERE purchaser_id=$1::bigint
+          ORDER BY entry_date,id`,
+        p.id
+      );
+      let balanceValue = new Decimal(0);
+      for (const entry of entries) {
+        const opening = balanceValue.toFixed(2);
+        balanceValue = balanceValue.plus(entry.debit).minus(entry.credit);
+        const closing = balanceValue.toFixed(2);
+        if (entry.opening_balance !== opening || entry.closing_balance !== closing) {
+          mismatches.push({ entry_id: entry.id, purchaser_id: p.id,
+            stored_opening: entry.opening_balance, rebuilt_opening: opening,
+            stored_closing: entry.closing_balance, rebuilt_closing: closing });
+        }
+        await tx.$executeRawUnsafe(
+          `UPDATE purchaser_ledger_entries
+           SET opening_balance=$2::numeric,closing_balance=$3::numeric
+           WHERE id=$1::bigint`,
+          entry.id, opening, closing
+        );
+      }
+    }
+    await writeAudit(tx, {
+      entityType: "purchaser_ledger", entityId: 0, action: "recalculate",
+      newData: { mismatch_count: mismatches.length, mismatches }, actorId,
+    });
+    return { mismatch_count: mismatches.length, mismatches };
+  }, TX_OPTIONS);
+}
+
+module.exports = {
+  create, list, get, statement, receipt, adjustment, returnRefund,
+  outstanding, postBill, reverseBill, recalculate,
+};

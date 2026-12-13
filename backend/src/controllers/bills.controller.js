@@ -42,6 +42,7 @@ const update = asyncHandler(async (req, res) => {
     "notes",
     "direction",
     "inayat_sale_enabled",
+    "purchaser_id",
   ]);
   const extra = Object.keys(req.body ?? {}).filter((key) => !allowed.has(key));
   if (extra.length > 0) {

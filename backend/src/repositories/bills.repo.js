@@ -2,6 +2,7 @@ const BILL_COLUMNS = `
   b.id::text AS id,
   b.bill_no,
   b.trader_id::text AS trader_id,
+  b.purchaser_id::text AS purchaser_id,
   b.bill_date::text AS bill_date,
   b.status,
   b.direction,
@@ -77,6 +78,7 @@ function mapBill(row) {
     id: row.id,
     bill_no: row.bill_no,
     trader_id: row.trader_id,
+    purchaser_id: row.purchaser_id ?? null,
     bill_date: row.bill_date,
     status: row.status,
     direction: row.direction,
@@ -159,6 +161,7 @@ async function findForUpdate(db, id) {
     `SELECT id::text AS id,
             bill_no,
             trader_id::text AS trader_id,
+            purchaser_id::text AS purchaser_id,
             bill_date::text AS bill_date,
             status,
             direction,
@@ -181,16 +184,17 @@ async function findForUpdate(db, id) {
 
 async function insert(
   db,
-  { trader_id, direction, bill_date, notes, created_by, inayat_sale_enabled = false }
+  { trader_id, purchaser_id = null, direction, bill_date, notes, created_by, inayat_sale_enabled = false }
 ) {
   const rows = await db.$queryRawUnsafe(
     `INSERT INTO bills
-       (trader_id, direction, bill_date, notes, created_by, inayat_sale_enabled,
+       (trader_id, purchaser_id, direction, bill_date, notes, created_by, inayat_sale_enabled,
         actual_sales_total, inayat_sale_total, displayed_sales_total)
-     VALUES ($1::bigint, $2, COALESCE($3::date, CURRENT_DATE), $4, $5::bigint, $6,
+     VALUES ($1::bigint, $2::bigint, $3, COALESCE($4::date, CURRENT_DATE), $5, $6::bigint, $7,
              0, 0, 0)
      RETURNING id::text AS id`,
     trader_id,
+    purchaser_id,
     direction,
     bill_date ?? null,
     notes ?? null,
@@ -215,6 +219,10 @@ async function update(db, id, fields) {
   if (fields.direction !== undefined) {
     params.push(fields.direction);
     set.push(`direction = $${params.length}`);
+  }
+  if (fields.purchaser_id !== undefined) {
+    params.push(fields.purchaser_id);
+    set.push(`purchaser_id = $${params.length}::bigint`);
   }
   if (fields.inayat_sale_enabled !== undefined) {
     params.push(fields.inayat_sale_enabled);

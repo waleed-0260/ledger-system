@@ -36,6 +36,7 @@ const calcMethodSchema = z.enum(["fixed", "percent"]);
 
 const createBillSchema = z.object({
   trader_id: idSchema,
+  purchaser_id: idSchema.optional(),
   direction: directionSchema.default("payable_to_trader"),
   bill_date: dateSchema.optional(),
   notes: optionalText,
@@ -43,6 +44,7 @@ const createBillSchema = z.object({
 });
 
 const updateBillSchema = z.object({
+  purchaser_id: idSchema.nullable().optional(),
   bill_date: dateSchema.optional(),
   notes: optionalText,
   direction: directionSchema.optional(),
