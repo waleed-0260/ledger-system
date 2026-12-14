@@ -128,6 +128,9 @@ async function postBillExpenses(client, bill, deductions, actorId) {
     const amount = new Decimal(String(deduction.amount ?? 0));
     if (amount.isZero()) continue;
     const code = inferCategoryCode(deduction);
+    if (code === "laaga" && new Decimal(String(bill.laaga_amount ?? 0)).gt(0)) {
+      continue;
+    }
     amounts.set(code, (amounts.get(code) ?? new Decimal(0)).plus(amount));
   }
 
@@ -157,6 +160,40 @@ async function postBillExpenses(client, bill, deductions, actorId) {
     actorId,
   });
   return posted;
+}
+
+async function postBillLaaga(client, bill, actorId) {
+  const amount = new Decimal(String(bill.laaga_amount ?? 0));
+  if (!amount.gt(0)) return null;
+
+  const category = await getCategory(client, "laaga");
+  const entry = await insertEntry(client, {
+    entryDate: bill.bill_date,
+    categoryId: category.id,
+    amount: amount.toFixed(2),
+    billId: bill.id,
+    traderId: bill.trader_id,
+    sourceType: "bill",
+    sourceId: bill.id,
+    enteredBy: "system (bill book)",
+    notes: `Laaga from bill ${bill.bill_no}`,
+    createdBy: actorId,
+  });
+
+  await writeAudit(client, {
+    entityType: "expense_ledger",
+    entityId: bill.id,
+    action: "laaga_post",
+    newData: {
+      bill_id: bill.id,
+      enabled: bill.laaga_enabled,
+      rate: bill.laaga_rate,
+      amount: amount.toFixed(2),
+      entry_id: entry.id,
+    },
+    actorId,
+  });
+  return { ...entry, category_code: "laaga", amount: amount.toFixed(2) };
 }
 
 async function reverseBillExpenses(client, bill, reason, actorId) {
@@ -234,17 +271,21 @@ async function dailySummary({ from, to, categoryId }) {
   return { from: parseDate(from), to: parseDate(to), category_id: categoryId ?? null, rows };
 }
 
-async function listEntries({ from, to, categoryId, billId, page, limit }) {
+async function listEntries({ from, to, categoryId, categoryCode, billId, page, limit }) {
   if (from && to && from > to) throw badRequest("from cannot be after to");
   const params = [];
   const where = [];
   if (from) { params.push(from); where.push(`ee.entry_date >= $${params.length}::date`); }
   if (to) { params.push(to); where.push(`ee.entry_date <= $${params.length}::date`); }
   if (categoryId) { params.push(categoryId); where.push(`ee.category_id = $${params.length}::bigint`); }
+  if (categoryCode) { params.push(categoryCode); where.push(`ec.code = $${params.length}`); }
   if (billId) { params.push(billId); where.push(`ee.bill_id = $${params.length}::bigint`); }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const countRows = await prisma.$queryRawUnsafe(
-    `SELECT COUNT(*)::int AS total FROM expense_entries ee ${whereSql}`,
+    `SELECT COUNT(*)::int AS total
+       FROM expense_entries ee
+       JOIN expense_categories ec ON ec.id = ee.category_id
+       ${whereSql}`,
     ...params
   );
   params.push(limit);
@@ -270,7 +311,17 @@ async function listEntries({ from, to, categoryId, billId, page, limit }) {
        LIMIT $${limitIndex} OFFSET $${offsetIndex}`,
     ...params
   );
-  return { from: parseDate(from), to: parseDate(to), category_id: categoryId ?? null, bill_id: billId ?? null, page, limit, total: countRows[0]?.total ?? 0, rows };
+  return {
+    from: parseDate(from),
+    to: parseDate(to),
+    category_id: categoryId ?? null,
+    category_code: categoryCode ?? null,
+    bill_id: billId ?? null,
+    page,
+    limit,
+    total: countRows[0]?.total ?? 0,
+    rows,
+  };
 }
 
 async function createManual(payload, actorId) {
@@ -377,6 +428,7 @@ async function recalculate(actorId) {
 module.exports = {
   inferCategoryCode,
   postBillExpenses,
+  postBillLaaga,
   reverseBillExpenses,
   dailySummary,
   listEntries,

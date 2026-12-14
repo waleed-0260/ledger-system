@@ -99,6 +99,25 @@ test("receivable bill posts trader receivable, discount and goods sold", () => {
   assert.equal(sold[0].credit, "100000.00");
 });
 
+test("Laaga fields do not change bill journal postings", () => {
+  const accounts = accountsByCode();
+  const bill = {
+    direction: "payable_to_trader",
+    trader_id: "7",
+    gross_amount: "1000.00",
+    net_amount: "975.00",
+  };
+  const deductions = [{ account_code: "4100", amount: "25.00" }];
+  const withoutLaaga = buildBillPostingLines(bill, deductions, accounts);
+  const withLaaga = buildBillPostingLines(
+    { ...bill, laaga_enabled: true, laaga_rate: "10.00", laaga_amount: "250.00" },
+    deductions,
+    accounts
+  );
+
+  assert.deepEqual(withLaaga, withoutLaaga);
+});
+
 test("multiple deductions with zero net omit the trader line", () => {
   const accounts = accountsByCode();
   const bill = {

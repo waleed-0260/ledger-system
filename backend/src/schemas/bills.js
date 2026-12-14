@@ -1,5 +1,6 @@
 const { z } = require("zod");
 const { idSchema, pageSchema, limitSchema, dateSchema } = require("./common");
+const { LAAGA_CONFIG } = require("../config/laagaConfig");
 
 function decimal(intDigits, fracDigits, label) {
   return z
@@ -23,6 +24,7 @@ const quantitySchema = decimal(11, 3, "quantity").refine(
   "quantity must be greater than 0"
 );
 const rateSchema = decimal(12, 2, "rate");
+const laagaRateSchema = decimal(8, 2, "laaga_rate");
 const deductionValueSchema = decimal(10, 4, "value");
 const inayatValueSchema = decimal(14, 4, "value");
 const inayatMethodSchema = z.enum(["per_unit", "percent", "fixed_total"]);
@@ -41,6 +43,9 @@ const createBillSchema = z.object({
   bill_date: dateSchema.optional(),
   notes: optionalText,
   inayat_sale_enabled: z.boolean().optional(),
+  laaga_enabled: z.boolean().optional(),
+  laaga_rate: laagaRateSchema.optional(),
+  laaga_unit: z.enum(LAAGA_CONFIG.UNIT_OPTIONS).optional(),
 });
 
 const updateBillSchema = z.object({
@@ -49,6 +54,9 @@ const updateBillSchema = z.object({
   notes: optionalText,
   direction: directionSchema.optional(),
   inayat_sale_enabled: z.boolean().optional(),
+  laaga_enabled: z.boolean().optional(),
+  laaga_rate: laagaRateSchema.optional(),
+  laaga_unit: z.enum(LAAGA_CONFIG.UNIT_OPTIONS).optional(),
 });
 
 const updateInayatSchema = z.object({

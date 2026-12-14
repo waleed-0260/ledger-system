@@ -42,11 +42,15 @@ const update = asyncHandler(async (req, res) => {
     "notes",
     "direction",
     "inayat_sale_enabled",
+    "laaga_enabled",
+    "laaga_rate",
+    "laaga_unit",
+    "laaga_amount",
     "purchaser_id",
   ]);
   const extra = Object.keys(req.body ?? {}).filter((key) => !allowed.has(key));
   if (extra.length > 0) {
-    throw conflict("Only bill_date, notes and direction can be updated", {
+    throw conflict("Only bill fields can be updated", {
       fields: extra,
     });
   }

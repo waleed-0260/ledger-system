@@ -10,12 +10,24 @@ const {
 
 const dailySummary = asyncHandler(async (req, res) => {
   const query = parse(expenseDailyQuerySchema, req.query);
-  res.json(await service.dailySummary(query));
+  res.json(await service.dailySummary({
+    from: query.from,
+    to: query.to,
+    categoryId: query.category_id,
+  }));
 });
 
 const list = asyncHandler(async (req, res) => {
   const query = parse(expenseListQuerySchema, req.query);
-  res.json(await service.listEntries(query));
+  res.json(await service.listEntries({
+    from: query.from,
+    to: query.to,
+    categoryId: query.category_id,
+    categoryCode: query.category_code,
+    billId: query.bill_id,
+    page: query.page,
+    limit: query.limit,
+  }));
 });
 
 const createManual = asyncHandler(async (req, res) => {

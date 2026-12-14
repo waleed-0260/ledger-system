@@ -28,6 +28,7 @@ export function ExpenseLedgerView() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
+  const [filterCategoryCode, setFilterCategoryCode] = useState<"all" | ExpenseCategoryCode>("all");
   const [entryDate, setEntryDate] = useState("");
   const [categoryCode, setCategoryCode] = useState<ExpenseCategoryCode>("other");
   const [amount, setAmount] = useState("");
@@ -40,11 +41,12 @@ export function ExpenseLedgerView() {
     queryFn: () => getDailyExpenseSummary({ from: from || undefined, to: to || undefined }),
   });
   const entries = useQuery({
-    queryKey: ["expense-entries", from, to, page],
+    queryKey: ["expense-entries", from, to, filterCategoryCode, page],
     queryFn: () =>
       listExpenseEntries({
         from: from || undefined,
         to: to || undefined,
+        category_code: filterCategoryCode === "all" ? undefined : filterCategoryCode,
         page,
         limit: PAGE_SIZE,
       }),
@@ -100,16 +102,30 @@ export function ExpenseLedgerView() {
           <FormField label="To" htmlFor="expense-to">
             <input id="expense-to" type="date" className={input} value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
           </FormField>
+          <FormField label="Filter ledger category" htmlFor="expense-filter-category">
+            <select
+              id="expense-filter-category"
+              className={input}
+              value={filterCategoryCode}
+              onChange={(event) => {
+                setFilterCategoryCode(event.target.value as "all" | ExpenseCategoryCode);
+                setPage(1);
+              }}
+            >
+              <option value="all">All categories</option>
+              <option value="laaga">Laaga / لاگا</option>
+            </select>
+          </FormField>
           <FormField label="Entry date" htmlFor="expense-entry-date">
             <input id="expense-entry-date" type="date" className={input} value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
           </FormField>
-          <FormField label="Category" htmlFor="expense-category">
+          <FormField label="New expense category" htmlFor="expense-category">
             <select id="expense-category" className={input} value={categoryCode} onChange={(e) => setCategoryCode(e.target.value as ExpenseCategoryCode)}>
               <option value="commission">Commission / کمیشن</option>
               <option value="munshiana">Munshiana / منشیانہ</option>
               <option value="bastoori">Bastoori / بسٹری</option>
               <option value="mazdoori">Mazdoori / مزدوری</option>
-              <option value="laaga">Laaga / لاگہ</option>
+              <option value="laaga">Laaga / لاگا</option>
               <option value="local_kiraaya">Local Kiraaya / لوکل کرایہ</option>
               <option value="other">Other / دیگر</option>
             </select>
@@ -170,7 +186,27 @@ export function ExpenseLedgerView() {
                 return (
                   <tr key={date} className="border-b">
                     <td className="px-3 py-2">{formatDate(date)}</td>
-                    {codes.map((code) => <td key={code} className="px-3 py-2">{formatPKR(values[code] ?? "0")}</td>)}
+                    {codes.map((code) => (
+                      <td key={code} className="px-3 py-2">
+                        {code === "laaga" && Number(values[code] ?? 0) !== 0 ? (
+                          <button
+                            type="button"
+                            className="text-emerald-700 underline dark:text-emerald-400"
+                            onClick={() => {
+                              setFrom(date);
+                              setTo(date);
+                              setFilterCategoryCode("laaga");
+                              setPage(1);
+                            }}
+                            title="Show Laaga bills for this date"
+                          >
+                            {formatPKR(values[code])}
+                          </button>
+                        ) : (
+                          formatPKR(values[code] ?? "0")
+                        )}
+                      </td>
+                    ))}
                     <td className="px-3 py-2 font-semibold">{formatPKR(total.toFixed(2))}</td>
                   </tr>
                 );

@@ -72,6 +72,30 @@ function sameDecimal(a: string, b: string): boolean {
   return trimDecimal(a) === trimDecimal(b);
 }
 
+const BILL_UNIT_OPTIONS = [
+  { code: "nag", label: "Nag", quantityLabel: "Nags" },
+  { code: "kg", label: "Kilogram (kg)", quantityLabel: "kg" },
+  { code: "gram", label: "Gram", quantityLabel: "grams" },
+  { code: "crate", label: "Crate", quantityLabel: "crates" },
+  { code: "bag", label: "Bag", quantityLabel: "bags" },
+] as const;
+
+const BILL_UNIT_ALIASES: Record<string, readonly string[]> = {
+  nag: ["nag", "nags"],
+  kg: ["kg", "kilogram", "kilograms"],
+  gram: ["gram", "grams", "g"],
+  crate: ["crate", "crates"],
+  bag: ["bag", "bags"],
+};
+
+function countBillUnit(items: BillItem[], unit: string): number {
+  const aliases = BILL_UNIT_ALIASES[unit] ?? [unit];
+  return items.reduce((total, item) => {
+    if (!aliases.includes((item.unit ?? "").trim().toLowerCase())) return total;
+    return total + Number(item.quantity);
+  }, 0);
+}
+
 function directionLabel(direction: BillDirection): string {
   return direction === "payable_to_trader"
     ? "We owe trader (payable)"
@@ -120,6 +144,10 @@ function applyWriteResult(
       actual_sales_total: result.bill.actual_sales_total,
       inayat_sale_total: result.bill.inayat_sale_total,
       displayed_sales_total: result.bill.displayed_sales_total,
+      laaga_enabled: result.bill.laaga_enabled,
+      laaga_rate: result.bill.laaga_rate,
+      laaga_unit: result.bill.laaga_unit,
+      laaga_amount: result.bill.laaga_amount,
       deductions: result.deductions,
     };
   });
@@ -259,6 +287,10 @@ function BillSummary({
           {formatPKR(bill.net_amount)}
         </span>
       </div>
+      <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+        <span>Laaga (internal, not printed)</span>
+        <span className="tabular-nums">{formatPKR(bill.laaga_amount)}</span>
+      </div>
       {bill.due && (
         <>
           <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
@@ -379,13 +411,24 @@ function ItemRow({
           />
         </td>
         <td className="px-2 py-1">
-          <input
+          <select
             className={input}
             value={unit}
-            disabled={!editable}
+            disabled={!editable || Boolean(item.product_id)}
             onChange={(e) => setUnit(e.target.value)}
             onBlur={save}
-          />
+          >
+            <option value="">Select unit</option>
+            {unit &&
+              !BILL_UNIT_OPTIONS.some((option) => option.code === unit) && (
+                <option value={unit}>{unit}</option>
+              )}
+            {BILL_UNIT_OPTIONS.map((option) => (
+              <option key={option.code} value={option.code}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </td>
         <td className="px-2 py-1">
           <input
@@ -474,8 +517,8 @@ function NewItemRow({
   });
 
   async function submit() {
-    if (!name.trim() || !quantity.trim() || !rate.trim()) {
-      setError("Item, quantity and rate are required");
+    if (!name.trim() || !quantity.trim() || !unit.trim() || !rate.trim()) {
+      setError("Item, quantity, unit and rate are required");
       return;
     }
     setError(null);
@@ -540,13 +583,23 @@ function NewItemRow({
           />
         </td>
         <td className="px-2 py-2">
-          <input
+          <select
             className={input}
-            placeholder="unit"
             value={unit}
             disabled={Boolean(productId)}
             onChange={(e) => setUnit(e.target.value)}
-          />
+          >
+            <option value="">Select unit</option>
+            {unit &&
+              !BILL_UNIT_OPTIONS.some((option) => option.code === unit) && (
+                <option value={unit}>{unit}</option>
+              )}
+            {BILL_UNIT_OPTIONS.map((option) => (
+              <option key={option.code} value={option.code}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </td>
         <td className="px-2 py-2">
           <input
@@ -583,6 +636,123 @@ function NewItemRow({
         </tr>
       )}
     </>
+  );
+}
+
+function LaagaSection({
+  bill,
+  editable,
+}: {
+  bill: BillDetail;
+  editable: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const [enabled, setEnabled] = useState(bill.laaga_enabled);
+  const [rate, setRate] = useState(bill.laaga_rate);
+  const [unit, setUnit] = useState(bill.laaga_unit);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = useMutation({
+    mutationFn: () =>
+      updateBill(bill.id, {
+        laaga_enabled: enabled,
+        laaga_rate: rate.trim(),
+        laaga_unit: unit,
+      }),
+    onSuccess: (updated) => {
+      setError(null);
+      queryClient.setQueryData<BillDetail>(["bill", bill.id], (old) =>
+        old ? { ...old, ...updated } : old
+      );
+      queryClient.invalidateQueries({ queryKey: ["bills"] });
+    },
+    onError: (err) => {
+      setError(err instanceof ApiError ? err.message : "Could not save Laaga");
+    },
+  });
+
+  const unitOption =
+    BILL_UNIT_OPTIONS.find((option) => option.code === unit) ??
+    BILL_UNIT_OPTIONS[0];
+  const totalQuantity = countBillUnit(bill.items, unit);
+  const numericRate = Number(rate);
+  const previewAmount =
+    enabled && Number.isFinite(numericRate)
+      ? (totalQuantity * numericRate).toFixed(2)
+      : "0.00";
+  const dirty =
+    enabled !== bill.laaga_enabled ||
+    !sameDecimal(rate, bill.laaga_rate) ||
+    unit !== bill.laaga_unit;
+
+  return (
+    <section className={`${card} p-4`}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold">Laaga</h2>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={enabled}
+              disabled={!editable || save.isPending}
+              onChange={(event) => setEnabled(event.target.checked)}
+            />
+            Include Laaga
+          </label>
+          <div className="text-sm text-zinc-600 dark:text-zinc-300">
+            {enabled
+              ? `${trimDecimal(totalQuantity.toFixed(3))} ${unitOption.quantityLabel} × Rs. ${trimDecimal(rate)} = ${formatPKR(previewAmount)}`
+              : `Excluded · ${formatPKR("0.00")}`}
+          </div>
+          {error && <p className="text-xs text-red-600">{error}</p>}
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className={label} htmlFor={`laaga-unit-${bill.id}`}>
+              Laaga basis
+            </label>
+            <select
+              id={`laaga-unit-${bill.id}`}
+              className={`${input} w-40`}
+              disabled={!editable || !enabled || save.isPending}
+              value={unit}
+              onChange={(event) => setUnit(event.target.value)}
+            >
+              {BILL_UNIT_OPTIONS.map((option) => (
+                <option key={option.code} value={option.code}>
+                  Per {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={label} htmlFor={`laaga-rate-${bill.id}`}>
+              Rate per {unitOption.label} (Rs.)
+            </label>
+            <input
+              id={`laaga-rate-${bill.id}`}
+              className={`${input} w-32 text-right tabular-nums`}
+              type="number"
+              min="0"
+              step="0.01"
+              value={rate}
+              disabled={!editable || !enabled || save.isPending}
+              onChange={(event) => setRate(event.target.value)}
+            />
+          </div>
+          {editable && (
+            <button
+              type="button"
+              className={btnSecondary}
+              disabled={!dirty || !rate.trim() || save.isPending}
+              onClick={() => save.mutate()}
+            >
+              {save.isPending ? "Saving..." : "Save Laaga"}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -1718,6 +1888,12 @@ export function BillDetailView({ billId }: { billId: string }) {
           </div>
         </div>
       </section>
+
+      <LaagaSection
+        key={`${bill.laaga_enabled}:${bill.laaga_rate}:${bill.laaga_unit}`}
+        bill={bill}
+        editable={editable}
+      />
 
       <section className={card}>
         <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">

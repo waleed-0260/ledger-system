@@ -9,6 +9,7 @@ const { badRequest, notFound, conflict } = require("../lib/errors");
 const { recalculateBill } = require("./recalculate");
 const { computeItem, computeBillTotals } = require("./inayatCalculator");
 const { INAYAT_CONFIG } = require("../config/inayatConfig");
+const { LAAGA_CONFIG } = require("../config/laagaConfig");
 const { serializeCustomerBill } = require("./customerBillSerializer");
 const { buildBillPostingLines } = require("../accounting/postingRules");
 const {
@@ -19,6 +20,7 @@ const {
 } = require("../accounting/engine");
 const {
   postBillExpenses,
+  postBillLaaga,
   reverseBillExpenses,
 } = require("./expenseLedger.service");
 const purchaserLedger = require("./purchaserLedger.service");
@@ -53,10 +55,44 @@ async function writeResult(tx, billId, item = null) {
       actual_sales_total: totals.actual_sales_total,
       inayat_sale_total: totals.inayat_sale_total,
       displayed_sales_total: totals.displayed_sales_total,
+      laaga_enabled: totals.laaga_enabled,
+      laaga_rate: totals.laaga_rate,
+      laaga_unit: totals.laaga_unit,
+      laaga_amount: totals.laaga_amount,
     },
     deductions,
     item,
   };
+}
+
+function laagaAuditSnapshot(bill) {
+  return {
+    enabled: bill.laaga_enabled,
+    rate: bill.laaga_rate,
+    unit: bill.laaga_unit,
+    amount: bill.laaga_amount,
+  };
+}
+
+async function auditLaagaRecalculation(tx, billId, oldBill, newBill, actorId) {
+  const oldLaaga = laagaAuditSnapshot(oldBill);
+  const newLaaga = laagaAuditSnapshot(newBill);
+  if (
+    oldLaaga.enabled === newLaaga.enabled &&
+    oldLaaga.rate === newLaaga.rate &&
+    oldLaaga.unit === newLaaga.unit &&
+    oldLaaga.amount === newLaaga.amount
+  ) {
+    return;
+  }
+  await writeAudit(tx, {
+    entityType: "bill",
+    entityId: billId,
+    action: "laaga_recalculate",
+    oldData: oldLaaga,
+    newData: newLaaga,
+    actorId,
+  });
 }
 
 async function list({ status, trader_id, page, limit }) {
@@ -108,8 +144,12 @@ async function create(payload, actorId) {
         notes: textOrNull(payload.notes),
         created_by: actorId,
         inayat_sale_enabled: payload.inayat_sale_enabled ?? false,
+        laaga_enabled: payload.laaga_enabled ?? false,
+        laaga_rate: payload.laaga_rate ?? LAAGA_CONFIG.DEFAULT_RATE,
+        laaga_unit: payload.laaga_unit ?? LAAGA_CONFIG.DEFAULT_UNIT,
       });
 
+      await recalculateBill(tx, id);
       const bill = await repo.findById(tx, id);
 
       await writeAudit(tx, {
@@ -150,6 +190,15 @@ async function update(id, payload, actorId) {
         if (!payload.inayat_sale_enabled) {
           await repo.applyInayatToAllItems(tx, id, { method: null, value: 0 });
         }
+      }
+      if (payload.laaga_enabled !== undefined) {
+        fields.laaga_enabled = payload.laaga_enabled;
+      }
+      if (payload.laaga_rate !== undefined) {
+        fields.laaga_rate = payload.laaga_rate;
+      }
+      if (payload.laaga_unit !== undefined) {
+        fields.laaga_unit = payload.laaga_unit;
       }
 
       if (Object.keys(fields).length === 0) {
@@ -202,7 +251,7 @@ async function cancel(id, actorId) {
 async function addItem(billId, payload, actorId) {
   return prisma.$transaction(
     async (tx) => {
-      await lockDraft(tx, billId);
+      const oldBill = await lockDraft(tx, billId);
       const product = await stockLedger.validateBillProduct(
         tx,
         payload.product_id,
@@ -230,6 +279,7 @@ async function addItem(billId, payload, actorId) {
         actorId,
       });
 
+      await auditLaagaRecalculation(tx, billId, oldBill, result.bill, actorId);
       return result;
     },
     TX_OPTIONS
@@ -239,7 +289,7 @@ async function addItem(billId, payload, actorId) {
 async function updateItem(billId, itemId, payload, actorId) {
   return prisma.$transaction(
     async (tx) => {
-      await lockDraft(tx, billId);
+      const oldBill = await lockDraft(tx, billId);
 
       const oldItem = await repo.findItem(tx, billId, itemId);
       if (!oldItem) throw notFound("item not found");
@@ -289,6 +339,7 @@ async function updateItem(billId, itemId, payload, actorId) {
         actorId,
       });
 
+      await auditLaagaRecalculation(tx, billId, oldBill, result.bill, actorId);
       return result;
     },
     TX_OPTIONS
@@ -298,7 +349,7 @@ async function updateItem(billId, itemId, payload, actorId) {
 async function deleteItem(billId, itemId, actorId) {
   return prisma.$transaction(
     async (tx) => {
-      await lockDraft(tx, billId);
+      const oldBill = await lockDraft(tx, billId);
 
       const oldItem = await repo.findItem(tx, billId, itemId);
       if (!oldItem) throw notFound("item not found");
@@ -315,6 +366,7 @@ async function deleteItem(billId, itemId, actorId) {
         actorId,
       });
 
+      await auditLaagaRecalculation(tx, billId, oldBill, result.bill, actorId);
       return result;
     },
     TX_OPTIONS
@@ -547,6 +599,7 @@ async function confirm(id, actorId) {
       await repo.setConfirmed(tx, id, actorId);
       const posting = await postBillConfirmation(tx, id, actorId);
       const expenseEntries = await postBillExpenses(tx, bill, deductions, actorId);
+      const laagaEntry = await postBillLaaga(tx, bill, actorId);
       const purchaserEntry = await purchaserLedger.postBill(tx, bill, actorId);
       const updated = await repo.findById(tx, id);
 
@@ -563,7 +616,7 @@ async function confirm(id, actorId) {
         bill: updated,
         journal_entry: posting.entry,
         due: posting.due,
-        expense_entries: expenseEntries,
+        expense_entries: [...expenseEntries, ...(laagaEntry ? [laagaEntry] : [])],
         purchaser_entry: purchaserEntry,
         stock_entries: stockEntries,
       };
@@ -603,7 +656,7 @@ async function voidBill(id, reason, actorId) {
         entityType: "bill",
         entityId: id,
         action: "void",
-        oldData: { status: "confirmed" },
+        oldData: bill,
         newData: { bill: updated, journal_entry: reversal, reason },
         actorId,
       });

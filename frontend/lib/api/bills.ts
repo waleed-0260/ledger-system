@@ -29,6 +29,9 @@ export type CreateBillInput = {
   bill_date?: string;
   notes?: string | null;
   inayat_sale_enabled?: boolean;
+  laaga_enabled?: boolean;
+  laaga_rate?: string;
+  laaga_unit?: string;
 };
 
 export type UpdateBillInput = {
@@ -36,6 +39,9 @@ export type UpdateBillInput = {
   notes?: string | null;
   direction?: BillDirection;
   inayat_sale_enabled?: boolean;
+  laaga_enabled?: boolean;
+  laaga_rate?: string;
+  laaga_unit?: string;
 };
 
 export type CreateItemInput = {

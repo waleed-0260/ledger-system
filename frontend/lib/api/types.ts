@@ -41,6 +41,10 @@ export type Bill = {
   total_deductions: string;
   net_amount: string;
   inayat_sale_enabled: boolean;
+  laaga_enabled: boolean;
+  laaga_rate: string;
+  laaga_unit: string;
+  laaga_amount: string;
   actual_sales_total: string;
   inayat_sale_total: string;
   displayed_sales_total: string;
@@ -208,6 +212,10 @@ export type BillTotals = {
   actual_sales_total: string;
   inayat_sale_total: string;
   displayed_sales_total: string;
+  laaga_enabled: boolean;
+  laaga_rate: string;
+  laaga_unit: string;
+  laaga_amount: string;
 };
 
 export type BillWriteResult = {

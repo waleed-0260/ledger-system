@@ -1,3 +1,5 @@
+const { LAAGA_CONFIG } = require("../config/laagaConfig");
+
 const BILL_COLUMNS = `
   b.id::text AS id,
   b.bill_no,
@@ -10,6 +12,10 @@ const BILL_COLUMNS = `
   b.total_deductions::text AS total_deductions,
   b.net_amount::text AS net_amount,
   b.inayat_sale_enabled,
+  b.laaga_enabled,
+  b.laaga_rate::text AS laaga_rate,
+  b.laaga_unit,
+  b.laaga_amount::text AS laaga_amount,
   b.actual_sales_total::text AS actual_sales_total,
   b.inayat_sale_total::text AS inayat_sale_total,
   b.displayed_sales_total::text AS displayed_sales_total,
@@ -87,6 +93,10 @@ function mapBill(row) {
     total_deductions: row.total_deductions,
     net_amount: row.net_amount,
     inayat_sale_enabled: row.inayat_sale_enabled,
+    laaga_enabled: row.laaga_enabled,
+    laaga_rate: row.laaga_rate,
+    laaga_unit: row.laaga_unit,
+    laaga_amount: row.laaga_amount,
     actual_sales_total: row.actual_sales_total,
     inayat_sale_total: row.inayat_sale_total,
     displayed_sales_total: row.displayed_sales_total,
@@ -170,6 +180,10 @@ async function findForUpdate(db, id) {
             total_deductions::text AS total_deductions,
             net_amount::text AS net_amount,
             inayat_sale_enabled,
+            laaga_enabled,
+            laaga_rate::text AS laaga_rate,
+            laaga_unit,
+            laaga_amount::text AS laaga_amount,
             actual_sales_total::text AS actual_sales_total,
             inayat_sale_total::text AS inayat_sale_total,
             displayed_sales_total::text AS displayed_sales_total,
@@ -185,14 +199,25 @@ async function findForUpdate(db, id) {
 
 async function insert(
   db,
-  { trader_id, purchaser_id = null, direction, bill_date, notes, created_by, inayat_sale_enabled = false }
+  {
+    trader_id,
+    purchaser_id = null,
+    direction,
+    bill_date,
+    notes,
+    created_by,
+    inayat_sale_enabled = false,
+    laaga_enabled = false,
+    laaga_rate,
+    laaga_unit = LAAGA_CONFIG.DEFAULT_UNIT,
+  }
 ) {
   const rows = await db.$queryRawUnsafe(
     `INSERT INTO bills
        (trader_id, purchaser_id, direction, bill_date, notes, created_by, inayat_sale_enabled,
-        actual_sales_total, inayat_sale_total, displayed_sales_total)
+        laaga_enabled, laaga_rate, laaga_unit, actual_sales_total, inayat_sale_total, displayed_sales_total)
      VALUES ($1::bigint, $2::bigint, $3, COALESCE($4::date, CURRENT_DATE), $5, $6::bigint, $7,
-             0, 0, 0)
+             $8, $9::numeric, $10, 0, 0, 0)
      RETURNING id::text AS id`,
     trader_id,
     purchaser_id,
@@ -200,7 +225,10 @@ async function insert(
     bill_date ?? null,
     notes ?? null,
     created_by ?? null,
-    inayat_sale_enabled
+    inayat_sale_enabled,
+    laaga_enabled,
+    laaga_rate,
+    laaga_unit
   );
   return rows[0].id;
 }
@@ -228,6 +256,19 @@ async function update(db, id, fields) {
   if (fields.inayat_sale_enabled !== undefined) {
     params.push(fields.inayat_sale_enabled);
     set.push(`inayat_sale_enabled = $${params.length}`);
+  }
+  if (fields.laaga_enabled !== undefined) {
+    params.push(fields.laaga_enabled);
+    set.push(`laaga_enabled = $${params.length}`);
+    if (!fields.laaga_enabled) set.push("laaga_amount = 0");
+  }
+  if (fields.laaga_rate !== undefined) {
+    params.push(fields.laaga_rate);
+    set.push(`laaga_rate = $${params.length}::numeric`);
+  }
+  if (fields.laaga_unit !== undefined) {
+    params.push(fields.laaga_unit);
+    set.push(`laaga_unit = $${params.length}`);
   }
 
   set.push("updated_at = now()");

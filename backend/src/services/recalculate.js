@@ -1,19 +1,22 @@
 const Decimal = require("decimal.js");
 const { badRequest } = require("../lib/errors");
 const { INAYAT_CONFIG } = require("../config/inayatConfig");
+const { LAAGA_CONFIG } = require("../config/laagaConfig");
+const { calculateLaaga } = require("./laagaCalculator");
 const {
   computeItem,
   computeBillTotals,
   commissionBase,
 } = require("./inayatCalculator");
 
-// Shared bill recalculation (Boxes 6 and 7 + Inayat Sale).
+// Shared bill recalculation (Boxes 6 and 7, Inayat Sale, and internal Laaga).
 // The caller must already hold the bill row lock (SELECT ... FOR UPDATE) inside
-// its transaction. Amounts are computed by the single inayatCalculator module;
-// SQL numeric is used only for storage and deduction rounding.
+// its transaction. Sales totals use inayatCalculator; Laaga is calculated
+// separately and is never included in the bill's financial totals.
 async function recalculateBill(client, billId) {
   const billRows = await client.$queryRawUnsafe(
-    `SELECT id::text AS id, inayat_sale_enabled
+    `SELECT id::text AS id, inayat_sale_enabled, laaga_enabled,
+            laaga_rate::text AS laaga_rate, laaga_unit
        FROM bills
       WHERE id = $1::bigint`,
     billId
@@ -26,6 +29,7 @@ async function recalculateBill(client, billId) {
   const items = await client.$queryRawUnsafe(
     `SELECT id::text AS id,
             quantity::text AS quantity,
+            unit,
             rate::text AS rate,
             inayat_sale_method,
             inayat_sale_value::text AS inayat_sale_value
@@ -34,6 +38,21 @@ async function recalculateBill(client, billId) {
       ORDER BY id ASC`,
     billId
   );
+  const laagaUnitAliases = new Set(
+    LAAGA_CONFIG.UNIT_ALIASES[bill.laaga_unit] ?? [bill.laaga_unit]
+  );
+  const totalQuantity = items.reduce(
+    (total, item) =>
+      laagaUnitAliases.has(String(item.unit ?? "").trim().toLowerCase())
+        ? total.plus(item.quantity)
+        : total,
+    new Decimal(0)
+  );
+  const laagaAmount = calculateLaaga({
+    enabled: Boolean(bill.laaga_enabled),
+    totalQuantity: totalQuantity.toString(),
+    rate: bill.laaga_rate,
+  });
 
   const computed = [];
   for (const item of items) {
@@ -80,12 +99,14 @@ async function recalculateBill(client, billId) {
             inayat_sale_total     = $3::numeric,
             displayed_sales_total = $4::numeric,
             gross_amount          = $4::numeric,
+            laaga_amount          = $5::numeric,
             updated_at = now()
       WHERE id = $1::bigint`,
     billId,
     totals.actual_sales_total,
     totals.inayat_sale_total,
-    totals.displayed_sales_total
+    totals.displayed_sales_total,
+    laagaAmount
   );
 
   const deductionBase = commissionBase(
@@ -120,6 +141,10 @@ async function recalculateBill(client, billId) {
                 actual_sales_total::text AS actual_sales_total,
                 inayat_sale_total::text AS inayat_sale_total,
                 displayed_sales_total::text AS displayed_sales_total,
+                laaga_enabled,
+                laaga_rate::text AS laaga_rate,
+                laaga_unit,
+                laaga_amount::text AS laaga_amount,
                 total_deductions::text AS total_deductions,
                 net_amount::text AS net_amount`,
     billId

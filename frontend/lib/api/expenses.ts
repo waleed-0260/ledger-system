@@ -38,6 +38,7 @@ export function listExpenseEntries(params: {
   from?: string;
   to?: string;
   category_id?: string;
+  category_code?: string;
   bill_id?: string;
   page?: number;
   limit?: number;
@@ -46,6 +47,7 @@ export function listExpenseEntries(params: {
     from: params.from,
     to: params.to,
     category_id: params.category_id,
+    category_code: params.category_code,
     bill_id: params.bill_id,
     page: params.page ?? 1,
     limit: params.limit ?? 20,
