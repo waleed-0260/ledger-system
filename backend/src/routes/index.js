@@ -9,6 +9,7 @@ const paymentsRoutes = require("./payments.routes");
 const cashbookRoutes = require("./cashbook.routes");
 const expenseLedgerRoutes = require("./expenseLedger.routes");
 const purchaserRoutes = require("./purchasers.routes");
+const stockRoutes = require("./stock.routes");
 
 const router = express.Router();
 
@@ -22,5 +23,6 @@ router.use("/", paymentsRoutes);
 router.use("/", cashbookRoutes);
 router.use("/", expenseLedgerRoutes);
 router.use("/ledgers/purchasers", purchaserRoutes);
+router.use("/stock", stockRoutes);
 
 module.exports = router;

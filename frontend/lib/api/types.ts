@@ -57,6 +57,7 @@ export type Bill = {
 export type BillItem = {
   id: string;
   bill_id: string;
+  product_id: string | null;
   item_name: string;
   quantity: string;
   unit: string | null;

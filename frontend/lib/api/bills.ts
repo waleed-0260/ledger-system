@@ -43,11 +43,13 @@ export type CreateItemInput = {
   quantity: string;
   unit?: string | null;
   rate: string;
+  product_id?: string;
   inayat_sale_method?: InayatMethod;
   inayat_sale_value?: string;
 };
 
 export type UpdateItemInput = {
+  product_id?: string | null;
   item_name?: string;
   quantity?: string;
   unit?: string | null;

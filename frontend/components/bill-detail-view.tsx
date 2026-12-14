@@ -27,6 +27,7 @@ import {
   type UpdateItemInput,
 } from "@/lib/api/bills";
 import { listDeductionTypes } from "@/lib/api/deductions";
+import { listStockProducts } from "@/lib/api/stock";
 import { ApiError } from "@/lib/api/client";
 import { reversePayment, setDueDate } from "@/lib/api/payments";
 import type {
@@ -444,7 +445,12 @@ function NewItemRow({
   const [quantity, setQuantity] = useState("");
   const [unit, setUnit] = useState("");
   const [rate, setRate] = useState("");
+  const [productId, setProductId] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const stockProducts = useQuery({
+    queryKey: ["stock-products", "bill-item-selector"],
+    queryFn: () => listStockProducts({ page: 1, limit: 100 }),
+  });
 
   const create = useMutation({
     mutationFn: () =>
@@ -453,6 +459,7 @@ function NewItemRow({
         quantity: quantity.trim(),
         unit: unit.trim() || null,
         rate: rate.trim(),
+        ...(productId ? { product_id: productId } : {}),
       }),
     onSuccess: (result) => {
       onAdded(result);
@@ -460,6 +467,7 @@ function NewItemRow({
       setQuantity("");
       setUnit("");
       setRate("");
+      setProductId("");
       setError(null);
       nameRef.current?.focus();
     },
@@ -482,6 +490,25 @@ function NewItemRow({
     <>
       <tr className="bg-zinc-50/60 dark:bg-zinc-950/40">
         <td className="px-2 py-2">
+          <select
+            className={`${input} mb-1`}
+            aria-label="Stock product (optional)"
+            value={productId}
+            onChange={(event) => {
+              const selectedId = event.target.value;
+              setProductId(selectedId);
+              const product = stockProducts.data?.rows.find((row) => row.id === selectedId);
+              if (product) {
+                setName(product.name_en);
+                setUnit(product.unit_code);
+              }
+            }}
+          >
+            <option value="">Manual non-stock item</option>
+            {stockProducts.data?.rows.map((product) => (
+              <option key={product.id} value={product.id}>{product.code} · {product.name_en}</option>
+            ))}
+          </select>
           <input
             ref={nameRef}
             className={input}
@@ -495,6 +522,7 @@ function NewItemRow({
               }
             }}
           />
+          {stockProducts.isError && <p className="mt-1 text-xs text-amber-700">Product lookup unavailable; manual item entry still works.</p>}
         </td>
         <td className="px-2 py-2">
           <input
@@ -516,6 +544,7 @@ function NewItemRow({
             className={input}
             placeholder="unit"
             value={unit}
+            disabled={Boolean(productId)}
             onChange={(e) => setUnit(e.target.value)}
           />
         </td>

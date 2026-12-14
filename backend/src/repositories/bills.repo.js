@@ -31,6 +31,7 @@ const BILL_COLUMNS = `
 const ITEM_COLUMNS = `
   id::text AS id,
   bill_id::text AS bill_id,
+  product_id::text AS product_id,
   item_name,
   quantity::text AS quantity,
   unit,
@@ -299,6 +300,7 @@ async function insertItem(
   db,
   {
     bill_id,
+    product_id = null,
     item_name,
     quantity,
     unit,
@@ -309,14 +311,15 @@ async function insertItem(
 ) {
   const rows = await db.$queryRawUnsafe(
     `INSERT INTO bill_items
-       (bill_id, item_name, quantity, unit, rate,
+       (bill_id, product_id, item_name, quantity, unit, rate,
         actual_sales_rate, inayat_sale_method, inayat_sale_value,
         rate_with_inayat, actual_sales_amount, displayed_sales_amount)
-     VALUES ($1::bigint, $2, $3::numeric, $4, $5::numeric,
-             $5::numeric, $6, $7::numeric,
-             $5::numeric, round($3::numeric * $5::numeric, 2), round($3::numeric * $5::numeric, 2))
+     VALUES ($1::bigint, $2::bigint, $3, $4::numeric, $5, $6::numeric,
+             $6::numeric, $7, $8::numeric,
+             $6::numeric, round($4::numeric * $6::numeric, 2), round($4::numeric * $6::numeric, 2))
      RETURNING ${ITEM_COLUMNS}`,
     bill_id,
+    product_id,
     item_name,
     quantity,
     unit,
@@ -334,6 +337,10 @@ async function updateItem(db, { bill_id, item_id, fields }) {
   if (fields.item_name !== undefined) {
     params.push(fields.item_name);
     set.push(`item_name = $${params.length}`);
+  }
+  if (fields.product_id !== undefined) {
+    params.push(fields.product_id);
+    set.push(`product_id = $${params.length}::bigint`);
   }
   if (fields.quantity !== undefined) {
     params.push(fields.quantity);

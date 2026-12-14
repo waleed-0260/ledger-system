@@ -91,6 +91,7 @@ const listBillsQuerySchema = z.object({
 
 const createItemSchema = z.object({
   item_name: z.string().trim().min(1, "item_name is required"),
+  product_id: idSchema.nullable().optional(),
   quantity: quantitySchema,
   unit: optionalText,
   rate: rateSchema,
@@ -100,6 +101,7 @@ const createItemSchema = z.object({
 
 const updateItemSchema = z.object({
   item_name: z.string().trim().min(1, "item_name is required").optional(),
+  product_id: idSchema.nullable().optional(),
   quantity: quantitySchema.optional(),
   unit: optionalText,
   rate: rateSchema.optional(),

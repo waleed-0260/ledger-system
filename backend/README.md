@@ -14,11 +14,11 @@ Fill in `.env` with your Neon connection strings:
 - `DATABASE_URL`: pooled connection string (for app queries)
 - `DIRECT_URL`: direct (non-pooled) connection string (for migrations)
 
-Then generate the Prisma client and run migrations:
+Then generate the Prisma client and apply the SQL migrations:
 
 ```bash
 npm run prisma:generate
-npm run prisma:migrate -- --name init
+npm run db:migrate
 npm run dev
 ```
 

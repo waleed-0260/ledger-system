@@ -22,6 +22,7 @@ const {
   reverseBillExpenses,
 } = require("./expenseLedger.service");
 const purchaserLedger = require("./purchaserLedger.service");
+const stockLedger = require("./stock.service");
 
 const TX_OPTIONS = { maxWait: 10000, timeout: 30000 };
 
@@ -202,12 +203,18 @@ async function addItem(billId, payload, actorId) {
   return prisma.$transaction(
     async (tx) => {
       await lockDraft(tx, billId);
+      const product = await stockLedger.validateBillProduct(
+        tx,
+        payload.product_id,
+        payload.unit
+      );
 
       const item = await repo.insertItem(tx, {
         bill_id: billId,
+        product_id: product.product_id,
         item_name: payload.item_name.trim(),
         quantity: payload.quantity,
-        unit: textOrNull(payload.unit),
+        unit: product.unit,
         rate: payload.rate,
         inayat_sale_method: payload.inayat_sale_method ?? null,
         inayat_sale_value: payload.inayat_sale_value ?? 0,
@@ -237,7 +244,16 @@ async function updateItem(billId, itemId, payload, actorId) {
       const oldItem = await repo.findItem(tx, billId, itemId);
       if (!oldItem) throw notFound("item not found");
 
+      const product = await stockLedger.validateBillProduct(
+        tx,
+        payload.product_id === undefined ? oldItem.product_id : payload.product_id,
+        payload.unit === undefined ? oldItem.unit : payload.unit
+      );
       const fields = {};
+      if (payload.product_id !== undefined) fields.product_id = product.product_id;
+      if (payload.product_id !== undefined || payload.unit !== undefined) {
+        fields.unit = product.unit;
+      }
       if (payload.item_name !== undefined) {
         fields.item_name = payload.item_name.trim();
       }
@@ -523,6 +539,11 @@ async function confirm(id, actorId) {
         }
       }
 
+      const stockEntries = await stockLedger.applyBillSale(tx, {
+        bill,
+        items,
+        actorId,
+      });
       await repo.setConfirmed(tx, id, actorId);
       const posting = await postBillConfirmation(tx, id, actorId);
       const expenseEntries = await postBillExpenses(tx, bill, deductions, actorId);
@@ -544,6 +565,7 @@ async function confirm(id, actorId) {
         due: posting.due,
         expense_entries: expenseEntries,
         purchaser_entry: purchaserEntry,
+        stock_entries: stockEntries,
       };
     },
     TX_OPTIONS
@@ -567,6 +589,11 @@ async function voidBill(id, reason, actorId) {
       const reversal = await reverseBillPosting(tx, id, reason, actorId);
       const expenseReversals = await reverseBillExpenses(tx, bill, reason, actorId);
       const purchaserReversal = await purchaserLedger.reverseBill(tx, bill, reason, actorId);
+      const stockReversals = await stockLedger.reverseBillSale(tx, {
+        bill,
+        actorId,
+        reason,
+      });
       await repo.setVoided(tx, id, reason);
       if (due) await repo.voidDue(tx, id);
 
@@ -586,6 +613,7 @@ async function voidBill(id, reason, actorId) {
         journal_entry: reversal,
         expense_reversals: expenseReversals,
         purchaser_reversal: purchaserReversal,
+        stock_reversals: stockReversals,
         due: due ? { ...due, status: "void" } : null,
       };
     },

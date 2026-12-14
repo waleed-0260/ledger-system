@@ -7,6 +7,13 @@ The accounting/billing domain schema is managed by **raw SQL migration files** i
 - `002_deductions_net_engine.sql` - accounts, deduction types, journal, dues, posting/immutability/freeze triggers, ledger views
 - `003_accounting_modules.sql` - read indexes and `v_bill_dues`
 - `004_bill_net_constraints.sql` - conditional net-amount constraints for non-draft bills
+- `005_payments.sql` - bill payments, cash journal posting, and payment reversals
+- `006_inayat_sale.sql` - Inayat item totals and accounting support
+- `007_inayat_total_defaults.sql` - Inayat total defaults
+- `008_trader_marka.sql` - trader marka field
+- `009_expense_ledger.sql` - expense categories and bill-linked expense entries
+- `010_purchaser_ledger.sql` - purchasers and append-only purchaser ledger
+- `011_stock_ledger.sql` - products, units, receiving batches, stock ledger, and stock settings
 
 ## Running migrations
 From `backend/` with `DATABASE_URL` (or `DIRECT_URL`/test URL as appropriate) set:
