@@ -364,6 +364,75 @@ async function postBill(tx, bill, actorId) {
   return entry;
 }
 
+async function postBillPayment(tx, { bill, payment }, actorId) {
+  if (!bill.purchaser_id) return null;
+  const purchaser = await lockPurchaser(tx, bill.purchaser_id);
+  if (!purchaser) throw badRequest("purchaser does not exist");
+  const amount = new Decimal(String(payment.amount));
+  if (!amount.gt(0)) return null;
+
+  const existing = await tx.$queryRawUnsafe(
+    `SELECT id::text AS id
+       FROM purchaser_ledger_entries
+      WHERE source_type='bill_payment' AND source_id=$1::bigint
+        AND purchaser_id=$2::bigint AND is_reversal=FALSE
+      LIMIT 1`,
+    payment.id, bill.purchaser_id
+  );
+  if (existing[0]) return existing[0];
+
+  const opening = new Decimal(await balance(tx, bill.purchaser_id));
+  const entry = await insertEntry(tx, {
+    entryDate: payment.payment_date, purchaserId: bill.purchaser_id,
+    billId: bill.id, billNo: bill.bill_no,
+    entryType: amount.gte(opening) ? "cash_received" : "partial_payment",
+    description: `Payment ${payment.payment_no ?? ""} for bill ${bill.bill_no}`.trim(),
+    credit: amount.toFixed(2), sourceType: "bill_payment", sourceId: payment.id,
+    notes: `Auto-posted from bill payment ${payment.payment_no ?? payment.id}`,
+    createdBy: actorId,
+  });
+  await writeAudit(tx, {
+    entityType: "purchaser_ledger", entityId: bill.purchaser_id,
+    action: "bill_payment_post", newData: { bill_id: bill.id, payment_id: payment.id, entry }, actorId,
+  });
+  return entry;
+}
+
+async function reverseBillPayment(tx, { bill, payment, reason }, actorId) {
+  if (!bill.purchaser_id) return null;
+  const original = await tx.$queryRawUnsafe(
+    `SELECT id::text AS id, credit::text AS credit
+       FROM purchaser_ledger_entries
+      WHERE source_type='bill_payment' AND source_id=$1::bigint
+        AND purchaser_id=$2::bigint AND is_reversal=FALSE
+      LIMIT 1`,
+    payment.id, bill.purchaser_id
+  );
+  if (!original[0]) return null;
+  const already = await tx.$queryRawUnsafe(
+    `SELECT id::text AS id FROM purchaser_ledger_entries
+      WHERE source_type='bill_payment_reversal' AND source_id=$1::bigint
+        AND purchaser_id=$2::bigint LIMIT 1`,
+    payment.id, bill.purchaser_id
+  );
+  if (already[0]) return already[0];
+
+  const entry = await insertEntry(tx, {
+    entryDate: payment.payment_date, purchaserId: bill.purchaser_id,
+    billId: bill.id, billNo: bill.bill_no,
+    entryType: "adjustment",
+    description: `Reversal of payment ${payment.payment_no ?? ""} for bill ${bill.bill_no}`.trim(),
+    debit: original[0].credit, sourceType: "bill_payment_reversal",
+    sourceId: payment.id, isReversal: true,
+    reversesEntryId: original[0].id, notes: reason, createdBy: actorId,
+  });
+  await writeAudit(tx, {
+    entityType: "purchaser_ledger", entityId: bill.purchaser_id,
+    action: "bill_payment_reverse", newData: { bill_id: bill.id, payment_id: payment.id, entry, reason }, actorId,
+  });
+  return entry;
+}
+
 async function reverseBill(tx, bill, reason, actorId) {
   if (!bill.purchaser_id) return null;
   const original = await tx.$queryRawUnsafe(
@@ -433,6 +502,6 @@ async function recalculate(actorId) {
 }
 
 module.exports = {
-  create, list, get, statement, billCollection, receipt, adjustment, returnRefund,
-  outstanding, postBill, reverseBill, recalculate,
+  create, list, get, statement, receipt, adjustment, returnRefund,
+  outstanding, postBill, postBillPayment, reverseBillPayment, reverseBill, recalculate,
 };

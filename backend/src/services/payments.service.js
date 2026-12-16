@@ -10,6 +10,7 @@ const {
   reversePayment,
   loadEntryWithLines,
 } = require("../accounting/engine");
+const purchaserLedger = require("./purchaserLedger.service");
 
 const TX_OPTIONS = { maxWait: 10000, timeout: 30000 };
 
@@ -96,11 +97,13 @@ async function record(billId, payload, actorId) {
       const updatedDue = await repo.addToDues(tx, billId, amountText);
       const posting = await postPayment(tx, paymentId, actorId);
       const payment = await repo.findById(tx, paymentId);
+      const purchaserEntry = await purchaserLedger.postBillPayment(tx, { bill, payment }, actorId);
 
       return {
         payment,
         due: updatedDue,
         journal_entry: posting.entry,
+        purchaser_entry: purchaserEntry,
         idempotent_replay: false,
       };
     }, TX_OPTIONS);
@@ -161,11 +164,13 @@ async function reverse(paymentId, reason, actorId) {
       payment.amount
     );
     const updatedPayment = await repo.findById(tx, paymentId);
+    const purchaserReversal = await purchaserLedger.reverseBillPayment(tx, { bill, payment: updatedPayment, reason }, actorId);
 
     return {
       payment: updatedPayment,
       due: updatedDue,
       journal_entry: entry,
+      purchaser_reversal: purchaserReversal,
     };
   }, TX_OPTIONS);
 }
