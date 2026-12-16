@@ -34,6 +34,9 @@ export type Bill = {
   id: string;
   bill_no: string;
   trader_id: string;
+  purchaser_id: string | null;
+  purchaser_name: string | null;
+  purchaser_code: string | null;
   bill_date: string;
   status: BillStatus;
   direction: BillDirection;

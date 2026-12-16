@@ -4,9 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createBill } from "@/lib/api/bills";
+import type { Purchaser } from "@/lib/api/purchasers";
 import type { BillDirection, TraderSummary } from "@/lib/api/types";
 import { ApiError } from "@/lib/api/client";
 import { TraderCombobox } from "./trader-combobox";
+import { PurchaserCombobox } from "./purchaser-combobox";
 import { ResumeDrafts } from "./resume-drafts";
 import { btnPrimary, btnSecondary, card, input, label } from "./ui";
 
@@ -65,6 +67,7 @@ export function NewTransactionWizard() {
 
   const [step, setStep] = useState(1);
   const [trader, setTrader] = useState<TraderSummary | null>(null);
+  const [purchaser, setPurchaser] = useState<Purchaser | null>(null);
   const [direction, setDirection] = useState<BillDirection>("payable_to_trader");
   const [billDate, setBillDate] = useState(todayISO);
   const [notes, setNotes] = useState("");
@@ -89,6 +92,7 @@ export function NewTransactionWizard() {
     try {
       await create.mutateAsync({
         trader_id: trader.id,
+        ...(purchaser ? { purchaser_id: purchaser.id } : {}),
         direction,
         bill_date: billDate,
         notes: notes.trim() || null,
@@ -154,6 +158,13 @@ export function NewTransactionWizard() {
                 >
                   Change trader
                 </button>
+              </div>
+
+              <div className="mb-4">
+                <PurchaserCombobox
+                  value={purchaser}
+                  onChange={setPurchaser}
+                />
               </div>
 
               {error && (

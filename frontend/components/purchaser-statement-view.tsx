@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getPurchaserStatement,
   receivePurchaserReceipt,
 } from "@/lib/api/purchasers";
+import { ApiError } from "@/lib/api/client";
 import { formatDate, formatPKR } from "@/lib/format";
 import { btnPrimary, btnSecondary, card, input } from "./ui";
 import { FormField, PageHeader, TableMessage } from "./primitives";
@@ -21,19 +22,45 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
   const [receiptDate,setReceiptDate]=useState("");
   const [amount,setAmount]=useState("");
   const [notes,setNotes]=useState("");
+  const receiptKey=useRef<string|null>(null);
+  const [receiptFailed,setReceiptFailed]=useState(false);
+  const [receiptError,setReceiptError]=useState<string|null>(null);
 
   const statement = useQuery({
     queryKey:["purchaser-statement",purchaserId,from,to,page],
     queryFn:()=>getPurchaserStatement(purchaserId,{from:from||undefined,to:to||undefined,page,limit:PAGE_SIZE}),
   });
   const receipt = useMutation({
-    mutationFn:(input:{receipt_date:string;amount:string;notes:string|null})=>receivePurchaserReceipt(purchaserId,input),
+    mutationFn:(input:{receipt_date:string;amount:string;idempotency_key:string;notes:string|null})=>receivePurchaserReceipt(purchaserId,input),
     onSuccess:()=> {
       setAmount(""); setNotes("");
+      receiptKey.current=crypto.randomUUID();
+      setReceiptFailed(false);
+      setReceiptError(null);
       queryClient.invalidateQueries({queryKey:["purchaser-statement",purchaserId]});
       queryClient.invalidateQueries({queryKey:["purchasers"]});
     },
+    onError:(error)=>{
+      setReceiptFailed(true);
+      setReceiptError(error instanceof ApiError ? error.message : "Could not receive payment");
+    },
   });
+  function receiptInputChanged() {
+    if (!receiptFailed) return;
+    receiptKey.current=crypto.randomUUID();
+    setReceiptFailed(false);
+    setReceiptError(null);
+  }
+  function submitReceipt() {
+    const idempotencyKey=receiptKey.current??crypto.randomUUID();
+    receiptKey.current=idempotencyKey;
+    receipt.mutate({
+      receipt_date:receiptDate,
+      amount,
+      notes:notes||null,
+      idempotency_key:idempotencyKey,
+    });
+  }
   const totalPages=Math.max(1,Math.ceil((statement.data?.total??0)/PAGE_SIZE));
   const exporter=()=>{
     const lines=["date,bill_no,type,description,debit,credit,opening,closing"];
@@ -59,11 +86,12 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
           <FormField label="From" htmlFor="p-from"><input id="p-from" type="date" className={input} value={from} onChange={e=>{setFrom(e.target.value);setPage(1)}} /></FormField>
           <FormField label="To" htmlFor="p-to"><input id="p-to" type="date" className={input} value={to} onChange={e=>{setTo(e.target.value);setPage(1)}} /></FormField>
           <FormField label="Receipt date" htmlFor="p-receipt-date"><input id="p-receipt-date" type="date" className={input} value={receiptDate} onChange={e=>setReceiptDate(e.target.value)} /></FormField>
-          <FormField label="Amount" htmlFor="p-amount"><input id="p-amount" className={input} value={amount} onChange={e=>setAmount(e.target.value)} /></FormField>
-          <FormField label="Notes" htmlFor="p-notes"><input id="p-notes" className={input} value={notes} onChange={e=>setNotes(e.target.value)} /></FormField>
+          <FormField label="Amount" htmlFor="p-amount"><input id="p-amount" className={input} value={amount} onChange={e=>{receiptInputChanged();setAmount(e.target.value)}} /></FormField>
+          <FormField label="Notes" htmlFor="p-notes"><input id="p-notes" className={input} value={notes} onChange={e=>{receiptInputChanged();setNotes(e.target.value)}} /></FormField>
         </div>
+        {receiptError&&<p className="mt-2 text-sm text-red-600">{receiptError}</p>}
         <div className="mt-3 flex gap-2">
-          <button type="button" className={btnPrimary} disabled={!receiptDate||!amount||receipt.isPending} onClick={()=>receipt.mutate({receipt_date:receiptDate,amount,notes:notes||null})}>Receive payment</button>
+          <button type="button" className={btnPrimary} disabled={!receiptDate||!amount||receipt.isPending} onClick={submitReceipt}>{receipt.isPending?"Receiving...":"Receive payment"}</button>
           <button type="button" className={btnSecondary} onClick={exporter}>Export CSV</button>
           <button type="button" className={btnSecondary} onClick={()=>window.print()}>Print</button>
         </div>

@@ -137,8 +137,19 @@ async function create(payload, actorId) {
         throw conflict("Trader not found or inactive");
       }
 
+      if (payload.purchaser_id !== undefined) {
+        const purchasers = await tx.$queryRawUnsafe(
+          `SELECT id::text AS id, is_active FROM purchasers WHERE id = $1::bigint`,
+          payload.purchaser_id
+        );
+        if (!purchasers[0]?.is_active) {
+          throw badRequest("Purchaser not found or inactive");
+        }
+      }
+
       const id = await repo.insert(tx, {
         trader_id: payload.trader_id,
+        purchaser_id: payload.purchaser_id,
         direction: payload.direction,
         bill_date: payload.bill_date ?? businessToday(),
         notes: textOrNull(payload.notes),
@@ -169,11 +180,33 @@ async function create(payload, actorId) {
 async function update(id, payload, actorId) {
   return prisma.$transaction(
     async (tx) => {
-      const locked = await lockDraft(tx, id);
+      const locked = await repo.findForUpdate(tx, id);
+      if (!locked) throw notFound("bill not found");
+      if (locked.status !== "draft") {
+        if (
+          payload.purchaser_id !== undefined &&
+          String(payload.purchaser_id ?? "") !== String(locked.purchaser_id ?? "")
+        ) {
+          throw conflict("Purchaser can only be changed while the bill is a draft");
+        }
+        throw conflict("Bill is not editable");
+      }
 
       const fields = {};
       if (payload.bill_date !== undefined) fields.bill_date = payload.bill_date;
       if (payload.notes !== undefined) fields.notes = textOrNull(payload.notes);
+      if (payload.purchaser_id !== undefined) {
+        if (payload.purchaser_id !== null) {
+          const purchasers = await tx.$queryRawUnsafe(
+            `SELECT id::text AS id, is_active FROM purchasers WHERE id = $1::bigint`,
+            payload.purchaser_id
+          );
+          if (!purchasers[0]?.is_active) {
+            throw badRequest("Purchaser not found or inactive");
+          }
+        }
+        fields.purchaser_id = payload.purchaser_id;
+      }
       if (payload.direction !== undefined) {
         if (payload.direction !== locked.direction) {
           const deductionCount = await repo.countDeductions(tx, id);

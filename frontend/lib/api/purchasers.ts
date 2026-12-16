@@ -43,8 +43,8 @@ export function getPurchaserStatement(id: string, params: { from?: string; to?: 
   const query = buildQuery({ from: params.from, to: params.to, page: params.page ?? 1, limit: params.limit ?? 20 });
   return apiRequest<{ purchaser: Purchaser; balance: string; rows: PurchaserEntry[]; total: number; page: number; limit: number }>(`/api/ledgers/purchasers/${id}/statement${query}`);
 }
-export function receivePurchaserReceipt(id: string, input: { receipt_date: string; amount: string; idempotency_key?: string; notes?: string | null }) {
-  return apiRequest<{ entry: PurchaserEntry; cash_book_entry_id: string; idempotent_replay: boolean }>(`/api/ledgers/purchasers/${id}/receipt`, { method: "POST", body: input });
+export function receivePurchaserReceipt(id: string, input: { receipt_date: string; amount: string; idempotency_key: string; notes?: string | null }) {
+  return apiRequest<{ entry?: PurchaserEntry; entry_id?: string; cash_book_entry_id: string; idempotent_replay: boolean }>(`/api/ledgers/purchasers/${id}/receipt`, { method: "POST", body: input });
 }
 export function getPurchaserOutstanding() {
   return apiRequest<{ rows: (Purchaser & { bucket_0_7: string; bucket_8_30: string; bucket_31_60: string; bucket_60_plus: string })[] }>("/api/ledgers/purchasers/outstanding");

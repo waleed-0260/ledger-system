@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   useMutation,
@@ -27,6 +28,7 @@ import {
   type UpdateItemInput,
 } from "@/lib/api/bills";
 import { listDeductionTypes } from "@/lib/api/deductions";
+import type { Purchaser } from "@/lib/api/purchasers";
 import { listStockProducts } from "@/lib/api/stock";
 import { ApiError } from "@/lib/api/client";
 import { reversePayment, setDueDate } from "@/lib/api/payments";
@@ -49,6 +51,7 @@ import { StatusBadge } from "./status-badge";
 import { Modal } from "./modal";
 import { Pill } from "./primitives";
 import { RecordPaymentModal } from "./record-payment-modal";
+import { PurchaserCombobox } from "./purchaser-combobox";
 import {
   btnDanger,
   btnPrimary,
@@ -1680,6 +1683,8 @@ export function BillDetailView({ billId }: { billId: string }) {
   );
   const [directionError, setDirectionError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [purchaserError, setPurchaserError] = useState<string | null>(null);
+  const [ledgerMessage, setLedgerMessage] = useState<string | null>(null);
 
   const [recordOpen, setRecordOpen] = useState(false);
   const [reverseTarget, setReverseTarget] = useState<Payment | null>(null);
@@ -1733,11 +1738,33 @@ export function BillDetailView({ billId }: { billId: string }) {
     },
   });
 
+  const changePurchaser = useMutation({
+    mutationFn: (purchaser: Purchaser | null) =>
+      updateBill(id as string, { purchaser_id: purchaser?.id ?? null }),
+    onSuccess: (updated) => {
+      setPurchaserError(null);
+      queryClient.setQueryData<BillDetail>(["bill", id], (old) =>
+        old ? { ...old, ...updated } : old
+      );
+      queryClient.invalidateQueries({ queryKey: ["bills"] });
+    },
+    onError: (err) => {
+      setPurchaserError(
+        err instanceof ApiError ? err.message : "Could not change purchaser"
+      );
+    },
+  });
+
   const confirm = useMutation({
     mutationFn: () => confirmBill(id as string),
-    onSuccess: () => {
+    onSuccess: (result) => {
       setConfirmOpen(false);
       setActionError(null);
+      setLedgerMessage(
+        result.purchaser_entry
+          ? `Added to ${result.bill.purchaser_name ?? bill?.purchaser_name ?? "purchaser"}'s ledger: ${formatPKR(result.purchaser_entry.debit)}`
+          : null
+      );
       queryClient.invalidateQueries({ queryKey: ["bill", id] });
       queryClient.invalidateQueries({ queryKey: ["bills"] });
       setTab("accounting");
@@ -1749,10 +1776,15 @@ export function BillDetailView({ billId }: { billId: string }) {
 
   const voidMutation = useMutation({
     mutationFn: () => voidBill(id as string, voidReason.trim()),
-    onSuccess: () => {
+    onSuccess: (result) => {
       setVoidOpen(false);
       setVoidReason("");
       setVoidError(null);
+      setLedgerMessage(
+        result.purchaser_reversal
+          ? `Reversal posted to ${result.bill.purchaser_name ?? bill?.purchaser_name ?? "purchaser"}'s ledger`
+          : null
+      );
       queryClient.invalidateQueries({ queryKey: ["bill", id] });
       queryClient.invalidateQueries({ queryKey: ["bills"] });
     },
@@ -1799,6 +1831,11 @@ export function BillDetailView({ billId }: { billId: string }) {
 
   return (
     <div className="space-y-4">
+      {ledgerMessage && (
+        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {ledgerMessage}
+        </div>
+      )}
       <section className={card}>
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -1825,6 +1862,46 @@ export function BillDetailView({ billId }: { billId: string }) {
                 {bill.trader.trader_code}
                 {bill.trader.phone ? ` · ${bill.trader.phone}` : ""}
               </span>
+            </div>
+            <div className="mt-4 max-w-xl">
+              {editable ? (
+                <>
+                  <PurchaserCombobox
+                    value={
+                      bill.purchaser_id
+                        ? {
+                            id: bill.purchaser_id,
+                            code: bill.purchaser_code ?? "",
+                            name: bill.purchaser_name ?? "Purchaser",
+                          }
+                        : null
+                    }
+                    onChange={(purchaser) => changePurchaser.mutate(purchaser)}
+                    disabled={changePurchaser.isPending}
+                  />
+                  {purchaserError && (
+                    <p className="mt-1 text-xs text-red-600">
+                      {purchaserError}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <div>
+                  <div className="text-xs font-medium text-zinc-500">
+                    Purchaser / خریدار
+                  </div>
+                  {bill.purchaser_id ? (
+                    <Link
+                      className="text-sm font-medium text-emerald-700 underline dark:text-emerald-400"
+                      href={`/ledgers/purchasers/${bill.purchaser_id}`}
+                    >
+                      {bill.purchaser_code} · {bill.purchaser_name}
+                    </Link>
+                  ) : (
+                    <div className="text-sm text-zinc-500">—</div>
+                  )}
+                </div>
+              )}
             </div>
             {bill.notes && (
               <p className="mt-1 text-sm text-zinc-500">{bill.notes}</p>

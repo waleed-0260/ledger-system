@@ -30,9 +30,8 @@ function loadTestModules() {
   const { prisma } = require("../../src/db");
   const bills = require("../../src/services/bills.service");
   const accounting = require("../../src/services/accounting.service");
-  const purchaserLedger = require("../../src/services/purchaserLedger.service");
   const { resetTransactionalTables, assertInvariants } = require("./helpers");
-  return { prisma, bills, accounting, purchaserLedger, resetTransactionalTables, assertInvariants };
+  return { prisma, bills, accounting, resetTransactionalTables, assertInvariants };
 }
 
 async function seed(prisma) {
@@ -77,70 +76,237 @@ async function createDraftBill(prisma, { traderId, direction, gross, billDate = 
 }
 
 test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) => {
-  const { prisma, bills, accounting, purchaserLedger, resetTransactionalTables, assertInvariants } = loadTestModules();
+  const { prisma, bills, accounting, resetTransactionalTables, assertInvariants } = loadTestModules();
   t.after(async () => { await prisma.$disconnect(); });
 
   await resetTransactionalTables(prisma);
   const fx = await seed(prisma);
 
-  await t.test("PUR1 purchaser bill, receipt, return, and reverse", async () => {
-    const purchaser = await purchaserLedger.create({
-      name: "Buyer One",
-      phone: "0300-100",
-      address: "Market",
-      is_active: true,
-      credit_limit: "50000.00",
-    }, null);
+  await t.test("PUR1 purchaser bill wiring and receipt idempotency through API", async () => {
+    const app = require("../../index");
+    const server = app.listen(0);
+    await new Promise((resolve) => server.once("listening", resolve));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const request = async (method, path, body) => {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method,
+        headers: body === undefined ? undefined : { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        body: text ? JSON.parse(text) : null,
+      };
+    };
+    const expectStatus = (response, status) => {
+      assert.equal(response.status, status, JSON.stringify(response.body));
+      return response.body;
+    };
 
-    const billId = await createDraftBill(prisma, {
-      traderId: fx.t1,
-      direction: "receivable_from_trader",
-      gross: "1000.00",
-      billDate: "2026-01-10",
-    });
-    await prisma.$executeRawUnsafe(
-      `UPDATE bills SET purchaser_id=$2::bigint WHERE id=$1::bigint`,
-      billId,
-      purchaser.id
-    );
-    const billOut = await bills.confirm(billId, null);
-    assert.ok(billOut.purchaser_entry);
+    try {
+      const purchaser = expectStatus(await request("POST", "/api/ledgers/purchasers", {
+        name: "Buyer One",
+        phone: "0300-100",
+        address: "Market",
+        is_active: true,
+        credit_limit: "50000.00",
+      }), 201);
+      const secondPurchaser = expectStatus(await request("POST", "/api/ledgers/purchasers", {
+        name: "Buyer Two",
+        is_active: true,
+      }), 201);
+      const inactivePurchaser = expectStatus(await request("POST", "/api/ledgers/purchasers", {
+        name: "Inactive Buyer",
+        is_active: false,
+      }), 201);
 
-    const receipt = await purchaserLedger.receipt(purchaser.id, {
-      receipt_date: "2026-01-11",
-      amount: "400.00",
-      idempotency_key: "PUR-TEST-1",
-      notes: "test receipt",
-    }, null);
-    assert.equal(receipt.entry.credit, "400.00");
-    assert.ok(receipt.cash_book_entry_id);
+      const bill = expectStatus(await request("POST", "/api/bills", {
+        trader_id: fx.t1,
+        purchaser_id: purchaser.id,
+        direction: "receivable_from_trader",
+        bill_date: "2026-01-10",
+      }), 201);
+      assert.equal(bill.purchaser_id, purchaser.id);
+      assert.equal(bill.purchaser_name, purchaser.name);
+      assert.equal(bill.purchaser_code, purchaser.code);
 
-    const replay = await purchaserLedger.receipt(purchaser.id, {
-      receipt_date: "2026-01-11",
-      amount: "400.00",
-      idempotency_key: "PUR-TEST-1",
-    }, null);
-    assert.equal(replay.idempotent_replay, true);
+      expectStatus(await request("POST", `/api/bills/${bill.id}/items`, {
+        item_name: "Wheat",
+        quantity: "1",
+        unit: "kg",
+        rate: "1000.00",
+      }), 201);
 
-    const statement = await purchaserLedger.statement(purchaser.id, {
-      page: 1,
-      limit: 20,
-    });
-    assert.equal(statement.balance, "600.00");
+      const listed = expectStatus(await request("GET", "/api/bills?page=1&limit=20"), 200);
+      const listBill = listed.data.find((row) => row.id === bill.id);
+      assert.equal(listBill.purchaser_name, purchaser.name);
+      assert.equal(listBill.purchaser_code, purchaser.code);
+      const fetched = expectStatus(await request("GET", `/api/bills/${bill.id}`), 200);
+      assert.equal(fetched.purchaser_id, purchaser.id);
+      assert.equal(fetched.purchaser_name, purchaser.name);
+      assert.equal(fetched.purchaser_code, purchaser.code);
 
-    const returned = await purchaserLedger.returnRefund(purchaser.id, {
-      entry_date: "2026-01-12",
-      amount: "100.00",
-      reason: "buyer return",
-      bill_id: billId,
-    }, null);
-    assert.equal(returned.credit, "100.00");
+      const confirmed = expectStatus(await request("POST", `/api/bills/${bill.id}/confirm`), 200);
+      assert.equal(confirmed.purchaser_entry.entry_type, "sale");
+      assert.equal(confirmed.purchaser_entry.debit, "1000.00");
+      const postedRows = await prisma.$queryRawUnsafe(
+        `SELECT entry_type,debit::text AS debit,credit::text AS credit
+           FROM purchaser_ledger_entries
+          WHERE purchaser_id=$1::bigint AND source_type='bill' AND source_id=$2::bigint`,
+        purchaser.id,
+        bill.id
+      );
+      assert.equal(postedRows.length, 1);
+      assert.equal(postedRows[0].entry_type, "sale");
+      assert.equal(postedRows[0].debit, "1000.00");
+      const afterConfirm = expectStatus(await request(
+        "GET",
+        `/api/ledgers/purchasers/${purchaser.id}/statement?page=1&limit=20`
+      ), 200);
+      assert.equal(afterConfirm.balance, "1000.00");
 
-    const finalStatement = await purchaserLedger.statement(purchaser.id, {
-      page: 1,
-      limit: 20,
-    });
-    assert.equal(finalStatement.balance, "500.00");
+      const voided = expectStatus(await request("POST", `/api/bills/${bill.id}/void`, {
+        reason: "integration reversal",
+      }), 200);
+      assert.equal(voided.purchaser_reversal.entry_type, "return_refund");
+      assert.equal(voided.purchaser_reversal.credit, "1000.00");
+      const afterVoid = expectStatus(await request(
+        "GET",
+        `/api/ledgers/purchasers/${purchaser.id}/statement?page=1&limit=20`
+      ), 200);
+      assert.equal(afterVoid.balance, "0.00");
+      const reversedRows = await prisma.$queryRawUnsafe(
+        `SELECT entry_type,debit::text AS debit,credit::text AS credit,is_reversal
+           FROM purchaser_ledger_entries
+          WHERE purchaser_id=$1::bigint AND source_id=$2::bigint
+            AND source_type IN ('bill','bill_reversal')
+          ORDER BY id`,
+        purchaser.id,
+        bill.id
+      );
+      assert.deepEqual(reversedRows.map((row) => row.entry_type), ["sale", "return_refund"]);
+      assert.equal(reversedRows[1].credit, "1000.00");
+      assert.equal(reversedRows[1].is_reversal, true);
+
+      const receiptKey = "PUR-API-RECEIPT-1";
+      const receiptPayload = {
+        receipt_date: "2026-01-11",
+        amount: "100.00",
+        idempotency_key: receiptKey,
+        notes: "test receipt",
+      };
+      const receipt = expectStatus(await request(
+        "POST",
+        `/api/ledgers/purchasers/${purchaser.id}/receipt`,
+        receiptPayload
+      ), 200);
+      assert.equal(receipt.idempotent_replay, false);
+      const replay = expectStatus(await request(
+        "POST",
+        `/api/ledgers/purchasers/${purchaser.id}/receipt`,
+        receiptPayload
+      ), 200);
+      assert.equal(replay.idempotent_replay, true);
+      const receiptEntries = await prisma.$queryRawUnsafe(
+        `SELECT id::text AS id,source_id::text AS source_id
+           FROM purchaser_ledger_entries
+          WHERE purchaser_id=$1::bigint AND source_type='receipt'
+            AND notes=$2`,
+        purchaser.id,
+        `idempotency:${receiptKey}`
+      );
+      assert.equal(receiptEntries.length, 1);
+      const receiptJournals = await prisma.$queryRawUnsafe(
+        `SELECT id::text AS id
+           FROM journal_entries
+          WHERE source_type='purchaser_receipt' AND source_id=$1::bigint`,
+        receiptEntries[0].source_id
+      );
+      assert.equal(receiptJournals.length, 1);
+
+      const noPurchaserBill = expectStatus(await request("POST", "/api/bills", {
+        trader_id: fx.t1,
+        direction: "receivable_from_trader",
+        bill_date: "2026-01-12",
+      }), 201);
+      expectStatus(await request("POST", `/api/bills/${noPurchaserBill.id}/items`, {
+        item_name: "Corn",
+        quantity: "1",
+        unit: "kg",
+        rate: "250.00",
+      }), 201);
+      const noPurchaserConfirm = expectStatus(await request(
+        "POST",
+        `/api/bills/${noPurchaserBill.id}/confirm`
+      ), 200);
+      assert.equal(noPurchaserConfirm.purchaser_entry, null);
+      const noPurchaserRows = await prisma.$queryRawUnsafe(
+        `SELECT COUNT(*)::int AS count
+           FROM purchaser_ledger_entries
+          WHERE source_type='bill' AND source_id=$1::bigint`,
+        noPurchaserBill.id
+      );
+      assert.equal(noPurchaserRows[0].count, 0);
+      const noPurchaserVoid = expectStatus(await request(
+        "POST",
+        `/api/bills/${noPurchaserBill.id}/void`,
+        { reason: "no purchaser reversal" }
+      ), 200);
+      assert.equal(noPurchaserVoid.purchaser_reversal, null);
+
+      const changedPurchaser = await request("PATCH", `/api/bills/${bill.id}`, {
+        purchaser_id: secondPurchaser.id,
+      });
+      expectStatus(changedPurchaser, 409);
+      assert.match(changedPurchaser.body.error, /Purchaser can only be changed while the bill is a draft/i);
+      const clearedPurchaser = await request("PATCH", `/api/bills/${bill.id}`, {
+        purchaser_id: null,
+      });
+      expectStatus(clearedPurchaser, 409);
+      assert.match(clearedPurchaser.body.error, /Purchaser can only be changed while the bill is a draft/i);
+
+      const draftForUpdate = expectStatus(await request("POST", "/api/bills", {
+        trader_id: fx.t1,
+        direction: "receivable_from_trader",
+        bill_date: "2026-01-13",
+      }), 201);
+      const attached = expectStatus(await request("PATCH", `/api/bills/${draftForUpdate.id}`, {
+        purchaser_id: purchaser.id,
+      }), 200);
+      assert.equal(attached.purchaser_id, purchaser.id);
+      const cleared = expectStatus(await request("PATCH", `/api/bills/${draftForUpdate.id}`, {
+        purchaser_id: null,
+      }), 200);
+      assert.equal(cleared.purchaser_id, null);
+      const inactiveUpdate = await request("PATCH", `/api/bills/${draftForUpdate.id}`, {
+        purchaser_id: inactivePurchaser.id,
+      });
+      expectStatus(inactiveUpdate, 400);
+      assert.equal(inactiveUpdate.body.error, "Purchaser not found or inactive");
+      const missingUpdate = await request("PATCH", `/api/bills/${draftForUpdate.id}`, {
+        purchaser_id: "999999999",
+      });
+      expectStatus(missingUpdate, 400);
+      assert.equal(missingUpdate.body.error, "Purchaser not found or inactive");
+
+      const inactiveBill = await request("POST", "/api/bills", {
+        trader_id: fx.t1,
+        purchaser_id: inactivePurchaser.id,
+      });
+      expectStatus(inactiveBill, 400);
+      assert.equal(inactiveBill.body.error, "Purchaser not found or inactive");
+      const missingBill = await request("POST", "/api/bills", {
+        trader_id: fx.t1,
+        purchaser_id: "999999999",
+      });
+      expectStatus(missingBill, 400);
+      assert.equal(missingBill.body.error, "Purchaser not found or inactive");
+    } finally {
+      await new Promise((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve()))
+      );
+    }
   });
 
   await t.test("S1/S7 confirm payable + zero-net behavior", async () => {

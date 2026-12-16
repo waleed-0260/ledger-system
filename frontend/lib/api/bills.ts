@@ -25,6 +25,7 @@ export type ListBillsParams = {
 
 export type CreateBillInput = {
   trader_id: string;
+  purchaser_id?: string;
   direction?: BillDirection;
   bill_date?: string;
   notes?: string | null;
@@ -35,6 +36,7 @@ export type CreateBillInput = {
 };
 
 export type UpdateBillInput = {
+  purchaser_id?: string | null;
   bill_date?: string;
   notes?: string | null;
   direction?: BillDirection;
@@ -81,6 +83,8 @@ export type BillConfirmationResult = {
   bill: Bill;
   journal_entry: JournalEntry;
   due: BillDue | null;
+  purchaser_entry?: { debit: string } | null;
+  purchaser_reversal?: { credit: string } | null;
 };
 
 export type InayatWriteResult = {

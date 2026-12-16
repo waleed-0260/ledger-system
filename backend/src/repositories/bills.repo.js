@@ -5,6 +5,8 @@ const BILL_COLUMNS = `
   b.bill_no,
   b.trader_id::text AS trader_id,
   b.purchaser_id::text AS purchaser_id,
+  p.name AS purchaser_name,
+  p.code AS purchaser_code,
   b.bill_date::text AS bill_date,
   b.status,
   b.direction,
@@ -86,6 +88,8 @@ function mapBill(row) {
     bill_no: row.bill_no,
     trader_id: row.trader_id,
     purchaser_id: row.purchaser_id ?? null,
+    purchaser_name: row.purchaser_name ?? null,
+    purchaser_code: row.purchaser_code ?? null,
     bill_date: row.bill_date,
     status: row.status,
     direction: row.direction,
@@ -147,6 +151,7 @@ async function list(db, { status, trader_id, page, limit }) {
     `SELECT ${BILL_COLUMNS}
        FROM bills b
        JOIN traders t ON t.id = b.trader_id
+       LEFT JOIN purchasers p ON p.id = b.purchaser_id
        ${whereSql}
        ORDER BY b.created_at DESC, b.id DESC
        LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
@@ -161,6 +166,7 @@ async function findById(db, id) {
     `SELECT ${BILL_COLUMNS}
        FROM bills b
        JOIN traders t ON t.id = b.trader_id
+       LEFT JOIN purchasers p ON p.id = b.purchaser_id
        WHERE b.id = $1::bigint`,
     id
   );
