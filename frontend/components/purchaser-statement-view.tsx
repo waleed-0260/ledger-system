@@ -110,6 +110,7 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
                 <th className="px-3 py-2">Details</th>
                 <th className="px-3 py-2">بنام رقم (Debit)</th>
                 <th className="px-3 py-2">جمع رقم (Credit)</th>
+                <th className="px-3 py-2">Bill credit applied</th>
                 <th className="px-3 py-2">Opening</th>
                 <th className="px-3 py-2">Closing</th>
               </tr>
@@ -122,11 +123,21 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
                   <td className="px-3 py-2">{row.description ?? row.entry_type}{row.is_reversal ? " (Reversal)" : ""}</td>
                   <td className="px-3 py-2">{formatPKR(row.debit)}</td>
                   <td className="px-3 py-2">{formatPKR(row.credit)}</td>
+                  <td className="px-3 py-2">
+                    {row.bill_collection ? (
+                      <div className="min-w-40">
+                        <div>Applied: {formatPKR(row.bill_collection.paid_amount)}</div>
+                        <div className="text-xs text-zinc-500">
+                          Outstanding: {formatPKR(row.bill_collection.outstanding_amount)}
+                        </div>
+                      </div>
+                    ) : "-"}
+                  </td>
                   <td className="px-3 py-2">{formatPKR(row.opening_balance)}</td>
                   <td className="px-3 py-2 font-semibold">{formatPKR(row.closing_balance)}</td>
                 </tr>
               ))}
-              {((statement.data?.rows.length ?? 0) === 0) && <TableMessage colSpan={7}>No ledger entries.</TableMessage>}
+              {((statement.data?.rows.length ?? 0) === 0) && <TableMessage colSpan={8}>No ledger entries.</TableMessage>}
             </tbody>
           </table>
         </div>

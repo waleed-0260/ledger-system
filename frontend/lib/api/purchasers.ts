@@ -30,6 +30,11 @@ export type PurchaserEntry = {
   is_reversal: boolean;
   notes: string | null;
   created_at: string;
+  bill_collection?: {
+    billed_amount: string;
+    paid_amount: string;
+    outstanding_amount: string;
+  } | null;
 };
 
 export function listPurchasers(params: { search?: string; page?: number; limit?: number } = {}) {

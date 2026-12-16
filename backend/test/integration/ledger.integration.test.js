@@ -235,6 +235,18 @@ test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) =>
         paid_amount: "2000.00",
         outstanding_amount: "5000.00",
       });
+      const purchaserStatement = expectStatus(await request(
+        "GET",
+        `/api/ledgers/purchasers/${secondPurchaser.id}/statement?page=1&limit=20`
+      ), 200);
+      const saleRow = purchaserStatement.rows.find(
+        (row) => row.bill_id === collectionBill.id && row.entry_type === "sale"
+      );
+      assert.deepEqual(saleRow.bill_collection, {
+        billed_amount: "7000.00",
+        paid_amount: "2000.00",
+        outstanding_amount: "5000.00",
+      });
       const receiptEntries = await prisma.$queryRawUnsafe(
         `SELECT id::text AS id,source_id::text AS source_id,credit::text AS credit
            FROM purchaser_ledger_entries

@@ -132,6 +132,19 @@ async function get(id) {
   return rows[0];
 }
 
+async function loadBillCollections(db, purchaserId) {
+  const entries = await db.$queryRawUnsafe(
+    `SELECT id::text AS id,entry_date::text AS entry_date,
+            bill_id::text AS bill_id,entry_type,source_type,
+            debit::text AS debit,credit::text AS credit
+       FROM purchaser_ledger_entries
+      WHERE purchaser_id=$1::bigint
+      ORDER BY entry_date ASC,id ASC`,
+    purchaserId
+  );
+  return calculateBillCollections(entries);
+}
+
 async function statement(id, { from, to, page, limit }) {
   const purchaser = await get(id);
   if (from && to && from > to) throw badRequest("from cannot be after to");
@@ -160,23 +173,23 @@ async function statement(id, { from, to, page, limit }) {
        ORDER BY entry_date DESC,id DESC LIMIT $${li} OFFSET $${oi}`,
     ...params
   );
+  const billCollections = await loadBillCollections(prisma, id);
+  const rowsWithBillCollections = rows.map((row) => ({
+    ...row,
+    bill_collection:
+      row.entry_type === "sale" && row.bill_id
+        ? billCollections.get(String(row.bill_id)) ?? null
+        : null,
+  }));
   return {
     purchaser, page, limit, total: count[0]?.total ?? 0,
-    balance: await balance(prisma, id), rows,
+    balance: await balance(prisma, id), rows: rowsWithBillCollections,
   };
 }
 
 async function billCollection(db, purchaserId, billId) {
-  const entries = await db.$queryRawUnsafe(
-    `SELECT id::text AS id,entry_date::text AS entry_date,
-            bill_id::text AS bill_id,entry_type,source_type,
-            debit::text AS debit,credit::text AS credit
-       FROM purchaser_ledger_entries
-      WHERE purchaser_id=$1::bigint
-      ORDER BY entry_date ASC,id ASC`,
-    purchaserId
-  );
-  return calculateBillCollections(entries).get(String(billId)) ?? null;
+  const billCollections = await loadBillCollections(db, purchaserId);
+  return billCollections.get(String(billId)) ?? null;
 }
 
 async function receipt(id, payload, actorId) {
