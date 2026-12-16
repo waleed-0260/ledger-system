@@ -502,6 +502,6 @@ async function recalculate(actorId) {
 }
 
 module.exports = {
-  create, list, get, statement, receipt, adjustment, returnRefund,
+  create, list, get, statement, billCollection, receipt, adjustment, returnRefund,
   outstanding, postBill, postBillPayment, reverseBillPayment, reverseBill, recalculate,
 };
