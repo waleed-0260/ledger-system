@@ -1,8 +1,9 @@
 import { apiRequest, buildQuery } from "./client";
 import type {
   DailyCashResponse,
-  DailySalesKhasraResponse,
+  DailySalesReportResponse,
   ReportDateRange,
+  ReportSettings,
   VehicleExpenseSaafiResponse,
 } from "./types";
 
@@ -15,10 +16,27 @@ function reportQuery(params: ReportParams) {
   return buildQuery({ from: params.from, to: params.to });
 }
 
-export function getDailySalesKhasra(
-  params: ReportParams = {}
-): Promise<DailySalesKhasraResponse> {
-  return apiRequest(`/api/reports/daily-sales${reportQuery(params)}`);
+export function getReportSettings(): Promise<ReportSettings> {
+  return apiRequest("/api/reports/settings");
+}
+
+export function updateReportSettings(
+  cycleStartWeekday: number
+): Promise<ReportSettings> {
+  return apiRequest("/api/reports/settings", {
+    method: "PATCH",
+    body: { cycle_start_weekday: cycleStartWeekday },
+  });
+}
+
+export function getDailySalesReport(
+  range: { from: string; to: string }
+): Promise<DailySalesReportResponse> {
+  const query =
+    range.from === range.to
+      ? buildQuery({ date: range.from })
+      : buildQuery({ from: range.from, to: range.to });
+  return apiRequest(`/api/reports/daily-sales${query}`);
 }
 
 export function getVehicleExpenseSaafi(

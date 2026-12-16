@@ -6,14 +6,13 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   getDailyCashReport,
-  getDailySalesKhasra,
   getVehicleExpenseSaafi,
 } from "@/lib/api/reports";
 import type {
   DailyCashResponse,
-  DailySalesKhasraResponse,
   VehicleExpenseSaafiResponse,
 } from "@/lib/api/types";
+import { DailySalesReportView } from "./daily-sales-report";
 import { formatDate, formatPKR } from "@/lib/format";
 import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
 import { btnSecondary, card, cn, input } from "./ui";
@@ -145,170 +144,8 @@ function ReconciliationPill({ reconciled }: { reconciled: boolean }) {
   );
 }
 
-function DailySalesTotals({
-  data,
-}: {
-  data: DailySalesKhasraResponse;
-}) {
-  return (
-    <section className={`${card} overflow-x-auto`}>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-            <th className="px-3 py-2">Date</th>
-            <th className="px-3 py-2 text-right">Bills</th>
-            <th className="px-3 py-2 text-right">Nags</th>
-            <th className="px-3 py-2 text-right">Cash</th>
-            <th className="px-3 py-2 text-right">Credit</th>
-            <th className="px-3 py-2 text-right">Khasra total (gross)</th>
-            <th className="px-3 py-2 text-right">Sales lines</th>
-            <th className="px-3 py-2">Check</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-          {data.daily.length === 0 && (
-            <TableMessage colSpan={8}>No confirmed vehicle sales.</TableMessage>
-          )}
-          {data.daily.map((day) => (
-            <tr key={day.entry_date}>
-              <td className="whitespace-nowrap px-3 py-2">
-                {formatDate(day.entry_date)}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">
-                {day.bill_count}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">
-                {day.nags_total}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">
-                {formatPKR(day.cash_total)}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">
-                {formatPKR(day.credit_total)}
-              </td>
-              <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                {formatPKR(day.khasra_total)}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">
-                {formatPKR(day.sales_lines_total)}
-              </td>
-              <td className="px-3 py-2">
-                <ReconciliationPill reconciled={day.reconciled} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-}
-
-function DailySalesLines({ data }: { data: DailySalesKhasraResponse }) {
-  return (
-    <section className={card}>
-      <div className="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold">Date → vehicle → purchaser</h2>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-              <th className="px-3 py-2">Date</th>
-              <th className="px-3 py-2">Vehicle / bill</th>
-              <th className="px-3 py-2">Trader</th>
-              <th className="px-3 py-2">Purchaser</th>
-              <th className="px-3 py-2">Type</th>
-              <th className="px-3 py-2 text-right">Nags</th>
-              <th className="px-3 py-2 text-right">Sales total</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {data.rows.length === 0 && (
-              <TableMessage colSpan={7}>No purchaser sales lines.</TableMessage>
-            )}
-            {data.rows.map((row) => (
-              <tr key={`${row.bill_id}:${row.payment_type}:${row.purchaser_id ?? "cash"}`}>
-                <td className="whitespace-nowrap px-3 py-2">
-                  {formatDate(row.entry_date)}
-                </td>
-                <td className="px-3 py-2">
-                  <div className="font-medium">{row.vehicle_number}</div>
-                  <Link
-                    className="text-xs text-emerald-700 hover:underline dark:text-emerald-400"
-                    href={`/bills/${row.bill_id}`}
-                  >
-                    {row.bill_no}
-                  </Link>
-                </td>
-                <td className="px-3 py-2">{row.trader_name}</td>
-                <td className="px-3 py-2">
-                  {row.purchaser_id ? (
-                    <span>
-                      {row.purchaser_code ? `${row.purchaser_code} · ` : ""}
-                      {row.purchaser_name}
-                    </span>
-                  ) : (
-                    "Naqad"
-                  )}
-                </td>
-                <td className="px-3 py-2">
-                  {row.payment_type === "cash" ? "Cash" : "Credit"}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {row.nags}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {formatPKR(row.displayed_amount)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
 export function DailySalesKhasraReportView() {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const query = useQuery({
-    queryKey: ["report-daily-sales", from, to],
-    queryFn: () =>
-      getDailySalesKhasra({
-        from: from || undefined,
-        to: to || undefined,
-      }),
-  });
-
-  return (
-    <ReportFrame
-      title="Daily Sales (Khasra)"
-      description="Confirmed, non-void vehicle sales grouped by date, vehicle, purchaser, and cash or credit."
-    >
-      <DateRangeControls
-        from={from}
-        to={to}
-        onFromChange={setFrom}
-        onToChange={setTo}
-      />
-      {query.data && (
-        <>
-          <DailySalesTotals data={query.data} />
-          <DailySalesLines data={query.data} />
-        </>
-      )}
-      {!query.data && (
-        <section className={card}>
-          <ReportState
-            isPending={query.isPending}
-            isError={query.isError}
-            label="daily sales report"
-          />
-        </section>
-      )}
-    </ReportFrame>
-  );
+  return <DailySalesReportView />;
 }
 
 function Metric({

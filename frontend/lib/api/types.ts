@@ -549,38 +549,101 @@ export type ReportDateRange = {
   to: string | null;
 };
 
-export type DailySalesKhasraRow = {
-  entry_date: string;
-  bill_id: string;
-  bill_no: string;
-  vehicle_id: string;
-  vehicle_number: string;
-  vehicle_marka: string | null;
-  trader_id: string;
-  trader_name: string;
-  payment_type: BillPaymentType;
+export type ReportSettings = {
+  cycle_start_weekday: number;
+};
+
+export type DailySalesLine = {
+  id: string;
+  product_id: string | null;
+  product_name: string;
+  quantity: string;
+  unit: string | null;
+  nags: string;
+  rate: string;
+  amount: string;
+  payment_type: "cash" | "credit";
+};
+
+export type DailySalesPurchaserGroup = {
   purchaser_id: string | null;
   purchaser_name: string;
-  purchaser_code: string | null;
+  payment_type: "cash" | "credit";
   nags: string;
-  displayed_amount: string;
-  bill_gross: string;
+  amount: string;
+  lines: DailySalesLine[];
 };
 
-export type DailySalesKhasraDay = {
-  entry_date: string;
+export type DailySalesVehicleBill = {
+  type: "vehicle";
+  bill_id: string;
+  bill_no: string;
+  date: string;
+  trader_id: string;
+  trader_name: string;
+  vehicle_id: string;
+  vehicle_number: string;
+  marka: string | null;
+  total_nags: string;
+  cash_sales: string;
+  credit_sales: string;
+  gross: string;
+  purchaser_groups: DailySalesPurchaserGroup[];
+};
+
+export type DailySalesLegacyBill = {
+  type: "unclassified";
+  bill_id: string;
+  bill_no: string;
+  date: string;
+  trader_id: string;
+  trader_name: string;
+  total_nags: string;
+  amount: string;
+  gross: string;
+};
+
+export type DailySalesBill = DailySalesVehicleBill | DailySalesLegacyBill;
+
+export type DailySalesTotals = {
   bill_count: number;
-  khasra_total: string;
-  sales_lines_total: string;
-  cash_total: string;
-  credit_total: string;
-  nags_total: string;
-  reconciled: boolean;
+  total_nags: string;
+  cash_sales: string;
+  credit_sales: string;
+  total_sales: string;
 };
 
-export type DailySalesKhasraResponse = ReportDateRange & {
-  daily: DailySalesKhasraDay[];
-  rows: DailySalesKhasraRow[];
+export type DailySalesSummaryCheck = {
+  name: string;
+  expected: string;
+  actual: string;
+  ok: boolean;
+};
+
+export type DailySalesReportResponse = {
+  meta: { from: string; to: string; timezone: string };
+  rows: Array<{
+    date: string;
+    bills: DailySalesBill[];
+    totals: DailySalesTotals;
+  }>;
+  totals: DailySalesTotals;
+  checks: DailySalesSummaryCheck[];
+  summaries: {
+    by_purchaser: Array<{
+      purchaser_id: string | null;
+      purchaser_name: string;
+      payment_type: "cash" | "credit" | "unclassified";
+      amount: string;
+      nags: string;
+    }>;
+    by_product: Array<{
+      product_id: string | null;
+      product_name: string;
+      amount: string;
+      nags: string;
+    }>;
+  };
 };
 
 export type VehicleExpenseSaafiRow = {

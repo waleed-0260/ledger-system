@@ -96,108 +96,49 @@ function rangeFilter(column) {
 }
 
 async function dailySales(db, { from, to }) {
-  const params = rangeParams({ from, to });
-  const rows = await db.$queryRawUnsafe(
-    `WITH active_bills AS (
-       SELECT b.id AS bill_id, b.bill_no, b.bill_date, b.purchaser_id AS bill_purchaser_id,
-              b.gross_amount, b.vehicle_id, b.trader_id,
-              b.cash_sales_total, b.credit_sales_total, b.nags_sold_total,
-              v.vehicle_number, v.marka AS vehicle_marka, t.name AS trader_name
-         FROM bills b
-         JOIN vehicles v ON v.id = b.vehicle_id
-         JOIN traders t ON t.id = b.trader_id
-        WHERE b.status = 'confirmed'
-          AND b.vehicle_id IS NOT NULL
-          AND ${rangeFilter("b.bill_date")}
-     ),
-     classified_sales AS (
-       SELECT b.*,
-              CASE
-                WHEN bi.payment_type::text IN ('cash', 'credit')
-                  THEN bi.payment_type::text
-                WHEN COALESCE(bi.purchaser_id, b.bill_purchaser_id) IS NOT NULL
-                  THEN 'credit'
-                ELSE 'cash'
-              END AS payment_type,
-              CASE
-                WHEN bi.payment_type::text = 'cash' THEN NULL
-                WHEN bi.payment_type::text = 'credit'
-                  THEN COALESCE(bi.purchaser_id, b.bill_purchaser_id)
-                ELSE COALESCE(bi.purchaser_id, b.bill_purchaser_id)
-              END AS purchaser_id,
-              bi.quantity,
-              bi.unit,
-              bi.displayed_sales_amount
-         FROM active_bills b
-         JOIN bill_items bi ON bi.bill_id = b.bill_id
-     )
-     SELECT s.bill_date::text AS entry_date,
-            s.bill_id::text AS bill_id,
-            s.bill_no,
-            s.vehicle_id::text AS vehicle_id,
-            s.vehicle_number,
-            s.vehicle_marka,
-            s.trader_id::text AS trader_id,
-            s.trader_name,
-            s.payment_type,
-            s.purchaser_id::text AS purchaser_id,
-            CASE WHEN s.payment_type = 'cash'
-                 THEN 'Naqad'
-                 ELSE COALESCE(p.name, 'Unknown purchaser')
-            END AS purchaser_name,
-            p.code AS purchaser_code,
-            COALESCE(SUM(
-              CASE WHEN lower(btrim(s.unit)) IN ('nag', 'nags')
-                   THEN s.quantity ELSE 0 END
-            ), 0)::text AS nags,
-            COALESCE(SUM(s.displayed_sales_amount), 0)::text AS displayed_amount,
-            s.gross_amount::text AS bill_gross
-       FROM classified_sales s
-       LEFT JOIN purchasers p ON p.id = s.purchaser_id
-      GROUP BY s.bill_date, s.bill_id, s.bill_no, s.vehicle_id,
-               s.vehicle_number, s.vehicle_marka, s.trader_id, s.trader_name,
-               s.payment_type, s.purchaser_id, p.name, p.code, s.gross_amount
-      ORDER BY s.bill_date, s.vehicle_number, s.bill_no,
-               s.payment_type, purchaser_name, s.purchaser_id`,
-    ...params
+  return db.$queryRawUnsafe(
+    `SELECT b.id::text AS bill_id,
+            b.bill_no,
+            b.bill_date::text AS bill_date,
+            b.status,
+            b.gross_amount::text AS gross_amount,
+            b.displayed_sales_total::text AS displayed_sales_total,
+            b.cash_sales_total::text AS cash_sales_total,
+            b.credit_sales_total::text AS credit_sales_total,
+            b.nags_sold_total::text AS nags_sold_total,
+            b.trader_id::text AS trader_id,
+            t.name AS trader_name,
+            b.vehicle_id::text AS vehicle_id,
+            v.vehicle_number,
+            v.marka AS vehicle_marka,
+            bi.id::text AS item_id,
+            bi.product_id::text AS product_id,
+            bi.item_name,
+            bi.unit,
+            bi.quantity::text AS quantity,
+            bi.displayed_sales_amount::text AS displayed_sales_amount,
+            CASE
+              WHEN bi.payment_type::text IN ('cash', 'credit')
+                THEN bi.payment_type::text
+              WHEN COALESCE(bi.purchaser_id, b.purchaser_id) IS NOT NULL
+                THEN 'credit'
+              ELSE 'cash'
+            END AS payment_type,
+            COALESCE(bi.purchaser_id, b.purchaser_id)::text AS purchaser_id,
+            p.name AS purchaser_name
+       FROM bills b
+       JOIN traders t ON t.id = b.trader_id
+       LEFT JOIN vehicles v ON v.id = b.vehicle_id
+       LEFT JOIN bill_items bi ON bi.bill_id = b.id
+       LEFT JOIN purchasers p
+         ON p.id = COALESCE(bi.purchaser_id, b.purchaser_id)
+      WHERE b.status = 'confirmed'
+        AND b.bill_date >= $1::date
+        AND b.bill_date <= $2::date
+      ORDER BY b.bill_date, v.vehicle_number NULLS LAST, b.bill_no, bi.id`,
+    from,
+    to
   );
-
-  const daily = await db.$queryRawUnsafe(
-    `WITH active_bills AS (
-       SELECT b.id, b.bill_date, b.gross_amount,
-              b.cash_sales_total, b.credit_sales_total, b.nags_sold_total
-         FROM bills b
-        WHERE b.status = 'confirmed'
-          AND b.vehicle_id IS NOT NULL
-          AND ${rangeFilter("b.bill_date")}
-     ),
-     item_totals AS (
-       SELECT bi.bill_id,
-              SUM(bi.displayed_sales_amount) AS displayed_total
-         FROM bill_items bi
-         JOIN active_bills b ON b.id = bi.bill_id
-        GROUP BY bi.bill_id
-     )
-     SELECT b.bill_date::text AS entry_date,
-            COUNT(*)::int AS bill_count,
-            round(SUM(b.gross_amount), 2)::text AS khasra_total,
-            round(SUM(COALESCE(i.displayed_total, 0)), 2)::text AS sales_lines_total,
-            round(SUM(b.cash_sales_total), 2)::text AS cash_total,
-            round(SUM(b.credit_sales_total), 2)::text AS credit_total,
-            round(SUM(b.nags_sold_total), 3)::text AS nags_total,
-            (round(SUM(b.gross_amount), 2) =
-             round(SUM(COALESCE(i.displayed_total, 0)), 2)
-             AND round(SUM(b.gross_amount), 2) =
-                 round(SUM(b.cash_sales_total + b.credit_sales_total), 2))
-              AS reconciled
-       FROM active_bills b
-       LEFT JOIN item_totals i ON i.bill_id = b.id
-      GROUP BY b.bill_date
-      ORDER BY b.bill_date`,
-    ...params
-  );
-
-  return { from: from ?? null, to: to ?? null, daily, rows };
 }
 
 const VEHICLE_SAAFII_CTES = `
@@ -359,4 +300,32 @@ async function dailyCash(db, { from, to }) {
   };
 }
 
-module.exports = { dailySales, vehicleExpenseSaafi, dailyCash };
+async function getSettings(db) {
+  const rows = await db.$queryRawUnsafe(
+    `SELECT cycle_start_weekday::int AS cycle_start_weekday
+       FROM stock_settings
+      WHERE id = TRUE`
+  );
+  if (!rows[0]) throw new Error("report settings row is missing");
+  return rows[0];
+}
+
+async function updateCycleStartWeekday(db, weekday) {
+  const rows = await db.$queryRawUnsafe(
+    `UPDATE stock_settings
+        SET cycle_start_weekday = $1, updated_at = now()
+      WHERE id = TRUE
+      RETURNING cycle_start_weekday::int AS cycle_start_weekday`,
+    weekday
+  );
+  if (!rows[0]) throw new Error("report settings row is missing");
+  return rows[0];
+}
+
+module.exports = {
+  dailySales,
+  vehicleExpenseSaafi,
+  dailyCash,
+  getSettings,
+  updateCycleStartWeekday,
+};

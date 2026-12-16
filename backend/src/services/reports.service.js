@@ -1,6 +1,9 @@
 const { prisma } = require("../db");
 const repo = require("../repositories/reports.repo");
 const { badRequest } = require("../lib/errors");
+const { writeAudit } = require("../lib/audit");
+const { parseDateRange } = require("./reports/dateRange");
+const { buildDailySalesReport } = require("./reports/dailySalesReport");
 
 const READ_OPTIONS = {
   isolationLevel: "RepeatableRead",
@@ -15,11 +18,15 @@ function validateRange({ from, to }) {
 }
 
 async function dailySales(query) {
-  validateRange(query);
-  return prisma.$transaction(
-    (tx) => repo.dailySales(tx, query),
-    READ_OPTIONS
+  const range = parseDateRange(
+    query.date
+      ? { from: query.date, to: query.date }
+      : { from: query.from, to: query.to }
   );
+  return prisma.$transaction(async (tx) => {
+    const records = await repo.dailySales(tx, range);
+    return buildDailySalesReport(records, range);
+  }, READ_OPTIONS);
 }
 
 async function vehicleExpenseSaafi(query) {
@@ -38,4 +45,30 @@ async function dailyCash(query) {
   );
 }
 
-module.exports = { dailySales, vehicleExpenseSaafi, dailyCash };
+async function getSettings() {
+  return repo.getSettings(prisma);
+}
+
+async function updateSettings({ cycle_start_weekday }, actorId) {
+  return prisma.$transaction(async (tx) => {
+    const previous = await repo.getSettings(tx);
+    const updated = await repo.updateCycleStartWeekday(tx, cycle_start_weekday);
+    await writeAudit(tx, {
+      entityType: "report_setting",
+      entityId: 1,
+      action: "update",
+      oldData: previous,
+      newData: updated,
+      actorId,
+    });
+    return updated;
+  }, READ_OPTIONS);
+}
+
+module.exports = {
+  dailySales,
+  vehicleExpenseSaafi,
+  dailyCash,
+  getSettings,
+  updateSettings,
+};
