@@ -6,6 +6,7 @@ const router = express.Router();
 router.get("/reports/inayat-sale", controller.inayatReport);
 router.get("/", controller.list);
 router.post("/", controller.create);
+router.get("/:id/purchaser-summary", controller.purchaserSummary);
 router.get("/:id", controller.get);
 router.patch("/:id", controller.update);
 router.post("/:id/cancel", controller.cancel);

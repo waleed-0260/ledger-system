@@ -1,6 +1,7 @@
 export type BillStatus = "draft" | "confirmed" | "cancelled" | "void";
 
 export type BillDirection = "payable_to_trader" | "receivable_from_trader";
+export type BillPaymentType = "cash" | "credit";
 
 export type CalcMethod = "fixed" | "percent";
 export type InayatMethod = "per_unit" | "percent" | "fixed_total";
@@ -37,6 +38,11 @@ export type Bill = {
   purchaser_id: string | null;
   purchaser_name: string | null;
   purchaser_code: string | null;
+  vehicle_id: string | null;
+  vehicle: VehicleSummary | null;
+  cash_sales_total: string;
+  credit_sales_total: string;
+  nags_sold_total: string;
   bill_date: string;
   status: BillStatus;
   direction: BillDirection;
@@ -61,11 +67,38 @@ export type Bill = {
   trader: TraderSummary;
 };
 
+export type VehicleSummary = {
+  id: string;
+  vehicle_number: string;
+  marka: string | null;
+  arrival_date: string;
+};
+
+export type VehicleIncomingItem = {
+  id: string;
+  bill_id: string;
+  vehicle_id: string;
+  product_id: string | null;
+  item_name: string;
+  unit: string;
+  quantity: string;
+  created_at: string;
+};
+
+export type VehicleBillWarning = {
+  product_id: string;
+  product_name: string;
+  incoming_nags: string;
+  sold_nags: string;
+};
+
 export type BillItem = {
   id: string;
   bill_id: string;
   product_id: string | null;
   item_name: string;
+  purchaser_id: string | null;
+  payment_type: BillPaymentType | null;
   quantity: string;
   unit: string | null;
   rate: string;
@@ -202,6 +235,8 @@ export type PaymentDetail = Payment & {
 export type BillDetail = Bill & {
   items: BillItem[];
   deductions: BillDeduction[];
+  vehicle_incoming_items: VehicleIncomingItem[];
+  warnings: VehicleBillWarning[];
   journal_entry: JournalEntry | null;
   due: BillDue | null;
   payments: Payment[];
@@ -217,6 +252,9 @@ export type BillTotals = {
   gross_amount: string;
   total_deductions: string;
   net_amount: string;
+  cash_sales_total: string;
+  credit_sales_total: string;
+  nags_sold_total: string;
   actual_sales_total: string;
   inayat_sale_total: string;
   displayed_sales_total: string;
@@ -230,6 +268,21 @@ export type BillWriteResult = {
   bill: BillTotals;
   deductions: BillDeduction[];
   item: BillItem | null;
+  warnings?: VehicleBillWarning[];
+};
+
+export type BillPurchaserSummaryRow = {
+  payment_type: BillPaymentType;
+  purchaser_id: string | null;
+  purchaser_name: string;
+  purchaser_code: string | null;
+  nags: string;
+  displayed_amount: string;
+};
+
+export type BillPurchaserSummary = {
+  bill_id: string;
+  rows: BillPurchaserSummaryRow[];
 };
 
 export type PostingPreviewLine = {
@@ -490,6 +543,103 @@ export type CashBookLinesResponse = CashBookBase & {
 };
 
 export type CashBookResponse = CashBookDailyResponse | CashBookLinesResponse;
+
+export type ReportDateRange = {
+  from: string | null;
+  to: string | null;
+};
+
+export type DailySalesKhasraRow = {
+  entry_date: string;
+  bill_id: string;
+  bill_no: string;
+  vehicle_id: string;
+  vehicle_number: string;
+  vehicle_marka: string | null;
+  trader_id: string;
+  trader_name: string;
+  payment_type: BillPaymentType;
+  purchaser_id: string | null;
+  purchaser_name: string;
+  purchaser_code: string | null;
+  nags: string;
+  displayed_amount: string;
+  bill_gross: string;
+};
+
+export type DailySalesKhasraDay = {
+  entry_date: string;
+  bill_count: number;
+  khasra_total: string;
+  sales_lines_total: string;
+  cash_total: string;
+  credit_total: string;
+  nags_total: string;
+  reconciled: boolean;
+};
+
+export type DailySalesKhasraResponse = ReportDateRange & {
+  daily: DailySalesKhasraDay[];
+  rows: DailySalesKhasraRow[];
+};
+
+export type VehicleExpenseSaafiRow = {
+  entry_date: string;
+  bill_id: string;
+  bill_no: string;
+  vehicle_id: string;
+  vehicle_number: string;
+  vehicle_marka: string | null;
+  trader_id: string;
+  trader_name: string;
+  gross: string;
+  commission: string;
+  other_deductions: string;
+  vehicle_expenses: string;
+  total_deductions: string;
+  saafi: string;
+};
+
+export type VehicleExpenseSaafiResponse = ReportDateRange & {
+  totals: Omit<VehicleExpenseSaafiRow, "entry_date" | "bill_id" | "bill_no" | "vehicle_id" | "vehicle_number" | "vehicle_marka" | "trader_id" | "trader_name"> & {
+    bill_count: number;
+  };
+  rows: VehicleExpenseSaafiRow[];
+};
+
+export type DailyCashRow = {
+  entry_date: string;
+  naqad_receipts: string;
+  other_receipts: string;
+  payments: string;
+  expenses: string;
+  cash_in: string;
+  cash_out: string;
+  net_movement: string;
+  cash_sales_lines: string;
+  naqad_reconciled: boolean;
+  opening_balance: string;
+  closing_balance: string;
+};
+
+export type DailyCashResponse = ReportDateRange & {
+  opening_balance: string;
+  closing_balance: string;
+  totals: {
+    naqad_receipts: string;
+    other_receipts: string;
+    payments: string;
+    expenses: string;
+    cash_in: string;
+    cash_out: string;
+    net_movement: string;
+    cash_sales_lines: string;
+    opening_balance: string;
+    closing_balance: string;
+    naqad_reconciled: boolean;
+  };
+  rows: DailyCashRow[];
+};
 
 export type Paginated<T> = {
   data: T[];

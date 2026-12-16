@@ -35,6 +35,7 @@ export function PurchaserCombobox({ value, onChange, disabled = false }: Props) 
   const [createError, setCreateError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const listId = useId();
+  const inputId = useId();
   const term = useDebouncedValue(open ? query : value?.code ?? query, 300).trim();
 
   const { data, isFetching } = useQuery({
@@ -52,6 +53,8 @@ export function PurchaserCombobox({ value, onChange, disabled = false }: Props) 
     onSuccess: (purchaser) => {
       queryClient.invalidateQueries({ queryKey: ["purchasers"] });
       onChange({ ...purchaser, balance: "0.00" });
+      setQuery(purchaser.code);
+      setOpen(false);
       setModalOpen(false);
       setName("");
       setPhone("");
@@ -88,7 +91,7 @@ export function PurchaserCombobox({ value, onChange, disabled = false }: Props) 
 
   return (
     <div>
-      <FormField label="Purchaser / خریدار" htmlFor="bill-purchaser">
+      <FormField label="Purchaser / خریدار" htmlFor={inputId}>
         <div ref={containerRef} className="relative">
           {value && !open ? (
             <div className="flex items-center justify-between gap-3 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 dark:border-emerald-800 dark:bg-emerald-950/40">
@@ -136,7 +139,7 @@ export function PurchaserCombobox({ value, onChange, disabled = false }: Props) 
           ) : (
             <>
               <input
-                id="bill-purchaser"
+                id={inputId}
                 className={input}
                 value={query}
                 disabled={disabled}

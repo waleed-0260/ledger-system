@@ -120,3 +120,37 @@ test("bill-linked returns reduce outstanding without counting as receipts", () =
     outstanding_amount: "4000.00",
   });
 });
+
+test("vehicle bill collections are allocated from purchaser receipts, not bill payments", () => {
+  const collections = calculateBillCollections([
+    entry({
+      id: 1,
+      date: "2026-01-01",
+      billId: "vehicle-bill",
+      entryType: "sale",
+      sourceType: "bill",
+      debit: "800.00",
+    }),
+    entry({
+      id: 2,
+      date: "2026-01-02",
+      billId: "vehicle-bill",
+      entryType: "partial_payment",
+      sourceType: "bill_payment",
+      credit: "300.00",
+    }),
+    entry({
+      id: 3,
+      date: "2026-01-03",
+      entryType: "partial_payment",
+      sourceType: "receipt",
+      credit: "200.00",
+    }),
+  ]);
+
+  assert.deepEqual(collections.get("vehicle-bill"), {
+    billed_amount: "800.00",
+    paid_amount: "200.00",
+    outstanding_amount: "600.00",
+  });
+});

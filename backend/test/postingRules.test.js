@@ -11,6 +11,7 @@ function accountsByCode() {
   const defs = [
     ["1000", "Cash in Hand"],
     ["1100", "Trader Receivable"],
+    ["1200", "Purchaser Receivable"],
     ["2000", "Trader Payable"],
     ["2100", "Labor Charges Payable"],
     ["2200", "Freight Payable"],
@@ -97,6 +98,53 @@ test("receivable bill posts trader receivable, discount and goods sold", () => {
 
   const sold = find(lines, ACCOUNT_CODES.GOODS_SOLD);
   assert.equal(sold[0].credit, "100000.00");
+});
+
+test("vehicle bill debits Naqad cash and purchaser receivables", () => {
+  const accounts = accountsByCode();
+  const bill = {
+    id: "72",
+    vehicle_id: "14",
+    direction: "payable_to_trader",
+    trader_id: "7",
+    gross_amount: "1000000.00",
+    displayed_sales_total: "1000000.00",
+    cash_sales_total: "200000.00",
+    credit_sales_total: "800000.00",
+    net_amount: "975000.00",
+  };
+  const deductions = [
+    { account_code: "4100", amount: "25000.00", type_name: "Commission" },
+  ];
+
+  const lines = buildBillPostingLines(bill, deductions, accounts);
+  assertBalanced(lines);
+  assert.equal(find(lines, "1200")[0].debit, "800000.00");
+  assert.equal(find(lines, "1000")[0].debit, "200000.00");
+  assert.equal(find(lines, "2000")[0].credit, "975000.00");
+  assert.equal(find(lines, "4100")[0].credit, "25000.00");
+  assert.equal(find(lines, "5000").length, 0);
+  assert.equal(find(lines, "1100").length, 0);
+});
+
+test("vehicle bill posting rejects mismatched cash and credit totals", () => {
+  assert.throws(
+    () =>
+      buildBillPostingLines(
+        {
+          vehicle_id: "14",
+          direction: "payable_to_trader",
+          gross_amount: "100.00",
+          displayed_sales_total: "100.00",
+          cash_sales_total: "40.00",
+          credit_sales_total: "50.00",
+          net_amount: "100.00",
+        },
+        [],
+        accountsByCode()
+      ),
+    /cash and credit sales totals/
+  );
 });
 
 test("Laaga fields do not change bill journal postings", () => {

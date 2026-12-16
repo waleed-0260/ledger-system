@@ -1,0 +1,952 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  addItem,
+  deleteItem,
+  getPurchaserSummary,
+  updateItem,
+  type CreateItemInput,
+  type UpdateItemInput,
+} from "@/lib/api/bills";
+import { ApiError } from "@/lib/api/client";
+import type {
+  BillDetail,
+  BillItem,
+  BillPaymentType,
+  BillPurchaserSummaryRow,
+  BillWriteResult,
+} from "@/lib/api/types";
+import { listStockProducts, type StockProduct } from "@/lib/api/stock";
+import type { Purchaser } from "@/lib/api/purchasers";
+import { formatPKR } from "@/lib/format";
+import { PurchaserCombobox } from "./purchaser-combobox";
+import { btnDanger, btnSecondary, card, input } from "./ui";
+
+type Props = {
+  bill: BillDetail;
+  editable: boolean;
+  onChanged: (result: BillWriteResult, removedId?: string) => void;
+};
+
+type SalesGroup = {
+  key: string;
+  paymentType: BillPaymentType;
+  purchaserId: string | null;
+  items: BillItem[];
+};
+
+type PendingPurchaserGroup = {
+  key: number;
+  purchaser: Purchaser | null;
+  error: string | null;
+};
+
+function isNagUnit(unit: string | null | undefined): boolean {
+  return ["nag", "nags"].includes((unit ?? "").trim().toLowerCase());
+}
+
+function formatQuantity(value: number): string {
+  if (!Number.isFinite(value)) return "0";
+  return value.toFixed(3).replace(/\.?0+$/, "") || "0";
+}
+
+function groupSales(items: BillItem[]): SalesGroup[] {
+  const grouped = new Map<string, SalesGroup>();
+  for (const item of items) {
+    const paymentType =
+      item.payment_type ?? (item.purchaser_id ? "credit" : "cash");
+    const purchaserId = paymentType === "credit" ? item.purchaser_id : null;
+    const key =
+      paymentType === "cash"
+        ? "cash"
+        : `credit:${purchaserId ?? `missing:${item.id}`}`;
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.items.push(item);
+    } else {
+      grouped.set(key, { key, paymentType, purchaserId, items: [item] });
+    }
+  }
+  return [...grouped.values()];
+}
+
+function purchaserValue(
+  purchaserId: string,
+  rows: BillPurchaserSummaryRow[]
+) {
+  const summary = rows.find((row) => row.purchaser_id === purchaserId);
+  return {
+    id: purchaserId,
+    code: summary?.purchaser_code ?? purchaserId,
+    name: summary?.purchaser_name ?? "Loading purchaser...",
+  };
+}
+
+function NumericSummary({
+  labelText,
+  value,
+  money = false,
+}: {
+  labelText: string;
+  value: string;
+  money?: boolean;
+}) {
+  return (
+    <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-700">
+      <dt className="text-xs text-zinc-500">{labelText}</dt>
+      <dd className="mt-1 text-sm font-semibold tabular-nums">
+        {money ? formatPKR(value) : value}
+      </dd>
+    </div>
+  );
+}
+
+function VehicleSaleRow({
+  billId,
+  item,
+  products,
+  editable,
+  onChanged,
+}: {
+  billId: string;
+  item: BillItem;
+  products: StockProduct[];
+  editable: boolean;
+  onChanged: (result: BillWriteResult, removedId?: string) => void;
+}) {
+  const [productId, setProductId] = useState(item.product_id ?? "");
+  const [name, setName] = useState(item.item_name);
+  const [quantity, setQuantity] = useState(item.quantity);
+  const [rate, setRate] = useState(item.rate);
+  const [error, setError] = useState<string | null>(null);
+
+  const update = useMutation({
+    mutationFn: (fields: UpdateItemInput) => updateItem(billId, item.id, fields),
+    onSuccess: (result) => onChanged(result),
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteItem(billId, item.id),
+    onSuccess: (result) => onChanged(result, item.id),
+  });
+
+  const dirty =
+    productId !== (item.product_id ?? "") ||
+    name.trim() !== item.item_name ||
+    quantity.trim() !== item.quantity ||
+    rate.trim() !== item.rate;
+
+  async function save() {
+    if (!editable || !dirty) return;
+    const fields: UpdateItemInput = {};
+    if (productId !== (item.product_id ?? "")) {
+      const product = products.find((candidate) => candidate.id === productId);
+      if (!product) {
+        setError("Choose a valid nags product");
+        return;
+      }
+      fields.product_id = product.id;
+      fields.unit = product.unit_code;
+      if (name.trim() === item.item_name) fields.item_name = product.name_en;
+    }
+    if (name.trim() !== item.item_name) fields.item_name = name.trim();
+    if (quantity.trim() !== item.quantity) fields.quantity = quantity.trim();
+    if (rate.trim() !== item.rate) fields.rate = rate.trim();
+
+    setError(null);
+    try {
+      await update.mutateAsync(fields);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not save sales row");
+    }
+  }
+
+  async function removeItem() {
+    if (!window.confirm(`Remove "${item.item_name}" from this bill?`)) return;
+    setError(null);
+    try {
+      await remove.mutateAsync();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not remove sales row");
+    }
+  }
+
+  const selectedProduct = products.find((product) => product.id === productId);
+  const numericTotal = Number(quantity) * Number(rate);
+  const total =
+    quantity.trim() &&
+    rate.trim() &&
+    Number.isFinite(numericTotal) &&
+    numericTotal >= 0
+      ? numericTotal.toFixed(2)
+      : item.displayed_sales_amount;
+  const saving = update.isPending || remove.isPending;
+
+  return (
+    <>
+      <tr className={saving ? "opacity-60" : undefined}>
+        <td className="min-w-52 px-2 py-2">
+          {editable ? (
+            <>
+              <select
+                className={`${input} mb-1`}
+                aria-label={`Product for ${item.item_name}`}
+                value={productId}
+                onChange={(event) => {
+                  const nextId = event.target.value;
+                  const nextProduct = products.find(
+                    (product) => product.id === nextId
+                  );
+                  setProductId(nextId);
+                  if (nextProduct) setName(nextProduct.name_en);
+                }}
+                onBlur={save}
+              >
+                <option value="">Select product...</option>
+                {productId && !selectedProduct && (
+                  <option value={productId}>{item.item_name}</option>
+                )}
+                {products.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.code} · {product.name_en}
+                  </option>
+                ))}
+              </select>
+              <input
+                className={input}
+                aria-label={`Sales item name for ${item.item_name}`}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                onBlur={save}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    save();
+                  }
+                }}
+              />
+            </>
+          ) : (
+            <div className="font-medium">{item.item_name}</div>
+          )}
+        </td>
+        <td className="w-28 px-2 py-2">
+          {editable ? (
+            <input
+              className={`${input} text-right tabular-nums`}
+              type="number"
+              min="0.001"
+              step="0.001"
+              aria-label={`Nags sold for ${item.item_name}`}
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+              onBlur={save}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  save();
+                }
+              }}
+            />
+          ) : (
+            <div className="text-right tabular-nums">{item.quantity}</div>
+          )}
+          <div className="mt-1 text-right text-xs text-zinc-500">
+            {item.unit ?? "nag"}
+          </div>
+        </td>
+        <td className="w-32 px-2 py-2">
+          {editable ? (
+            <input
+              className={`${input} text-right tabular-nums`}
+              type="number"
+              min="0"
+              step="0.01"
+              aria-label={`Rate for ${item.item_name}`}
+              value={rate}
+              onChange={(event) => setRate(event.target.value)}
+              onBlur={save}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  save();
+                }
+              }}
+            />
+          ) : (
+            <div className="text-right tabular-nums">{formatPKR(item.rate)}</div>
+          )}
+        </td>
+        <td className="whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums">
+          {formatPKR(total)}
+        </td>
+        <td className="px-2 py-2 text-right">
+          {editable && (
+            <button
+              type="button"
+              className={btnDanger}
+              disabled={saving}
+              onClick={removeItem}
+            >
+              Remove
+            </button>
+          )}
+        </td>
+      </tr>
+      {(error || dirty) && (
+        <tr>
+          <td colSpan={5} className="px-2 pb-2 text-xs">
+            {error ? (
+              <span className="text-red-600">{error}</span>
+            ) : (
+              <span className="text-amber-600">Unsaved changes</span>
+            )}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+function NewVehicleSaleRow({
+  billId,
+  products,
+  paymentType,
+  purchaserId,
+  disabled,
+  onAdded,
+}: {
+  billId: string;
+  products: StockProduct[];
+  paymentType: BillPaymentType;
+  purchaserId: string | null;
+  disabled: boolean;
+  onAdded: (result: BillWriteResult) => void;
+}) {
+  const [productId, setProductId] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [rate, setRate] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const product = products.find((candidate) => candidate.id === productId);
+  const numericTotal = Number(quantity) * Number(rate);
+  const total =
+    quantity.trim() &&
+    rate.trim() &&
+    Number.isFinite(numericTotal) &&
+    numericTotal >= 0
+      ? numericTotal.toFixed(2)
+      : "0.00";
+
+  const create = useMutation({
+    mutationFn: (payload: CreateItemInput) => addItem(billId, payload),
+    onSuccess: (result) => {
+      onAdded(result);
+      setProductId("");
+      setQuantity("");
+      setRate("");
+      setError(null);
+    },
+  });
+
+  async function submit() {
+    if (!product || !quantity.trim() || !rate.trim()) {
+      setError("Choose a product and enter nags and rate");
+      return;
+    }
+    const qty = Number(quantity);
+    const unitRate = Number(rate);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setError("Nags must be greater than zero");
+      return;
+    }
+    if (!Number.isFinite(unitRate) || unitRate < 0) {
+      setError("Rate must be zero or greater");
+      return;
+    }
+    if (paymentType === "credit" && !purchaserId) {
+      setError("Select an active purchaser for credit sales");
+      return;
+    }
+
+    setError(null);
+    try {
+      await create.mutateAsync({
+        product_id: product.id,
+        item_name: product.name_en,
+        unit: product.unit_code,
+        quantity: quantity.trim(),
+        rate: rate.trim(),
+        payment_type: paymentType,
+        purchaser_id: purchaserId,
+      });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not add sales row");
+    }
+  }
+
+  return (
+    <>
+      <tr className="bg-zinc-50/60 dark:bg-zinc-950/40">
+        <td className="min-w-52 px-2 py-2">
+          <select
+            className={input}
+            aria-label="New sales product"
+            value={productId}
+            disabled={disabled || create.isPending}
+            onChange={(event) => setProductId(event.target.value)}
+          >
+            <option value="">Select product...</option>
+            {products.map((candidate) => (
+              <option key={candidate.id} value={candidate.id}>
+                {candidate.code} · {candidate.name_en}
+              </option>
+            ))}
+          </select>
+        </td>
+        <td className="w-28 px-2 py-2">
+          <input
+            className={`${input} text-right tabular-nums`}
+            type="number"
+            min="0.001"
+            step="0.001"
+            aria-label="Nags sold"
+            placeholder="0"
+            value={quantity}
+            disabled={disabled || create.isPending}
+            onChange={(event) => setQuantity(event.target.value)}
+          />
+          <div className="mt-1 text-right text-xs text-zinc-500">
+            {product?.unit_code ?? "nag"}
+          </div>
+        </td>
+        <td className="w-32 px-2 py-2">
+          <input
+            className={`${input} text-right tabular-nums`}
+            type="number"
+            min="0"
+            step="0.01"
+            aria-label="Sale rate"
+            placeholder="0.00"
+            value={rate}
+            disabled={disabled || create.isPending}
+            onChange={(event) => setRate(event.target.value)}
+          />
+        </td>
+        <td className="px-2 py-2 text-right text-xs tabular-nums">
+          {formatPKR(total)}
+        </td>
+        <td className="px-2 py-2 text-right">
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={disabled || create.isPending}
+            onClick={submit}
+          >
+            {create.isPending ? "Adding..." : "Add row"}
+          </button>
+        </td>
+      </tr>
+      {error && (
+        <tr>
+          <td colSpan={5} className="px-2 pb-2 text-xs text-red-600">
+            {error}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+export function VehicleBillSalesSection({
+  bill,
+  editable,
+  onChanged,
+}: Props) {
+  const queryClient = useQueryClient();
+  const [pendingPurchasers, setPendingPurchasers] = useState<
+    PendingPurchaserGroup[]
+  >([]);
+  const [groupErrors, setGroupErrors] = useState<Record<string, string>>({});
+  const [nextGroupKey, setNextGroupKey] = useState(1);
+  const [showNaqad, setShowNaqad] = useState(false);
+
+  const productsQuery = useQuery({
+    queryKey: ["stock-products", "vehicle-bill-sales"],
+    queryFn: () => listStockProducts({ page: 1, limit: 100 }),
+    enabled: Boolean(bill.vehicle_id),
+  });
+  const purchaserSummary = useQuery({
+    queryKey: ["bill-purchaser-summary", bill.id],
+    queryFn: () => getPurchaserSummary(bill.id),
+    enabled: Boolean(bill.vehicle_id),
+  });
+
+  const products = (productsQuery.data?.rows ?? []).filter(
+    (product) => product.unit_code.toLowerCase() === "nag"
+  );
+  const summaryRows = purchaserSummary.data?.rows ?? [];
+  const groups = groupSales(bill.items);
+  const creditGroups = groups.filter((group) => group.paymentType === "credit");
+  const cashGroup = groups.find((group) => group.paymentType === "cash");
+  const showCashGroup = Boolean(cashGroup || showNaqad);
+
+  const existingPurchaserIds = new Set(
+    creditGroups.flatMap((group) => (group.purchaserId ? [group.purchaserId] : []))
+  );
+
+  function invalidatePurchaserSummary() {
+    queryClient.invalidateQueries({
+      queryKey: ["bill-purchaser-summary", bill.id],
+    });
+  }
+
+  async function updatePurchaserGroup(
+    group: SalesGroup,
+    purchaser: Purchaser | null
+  ) {
+    if (!editable || group.paymentType !== "credit") return;
+    if (
+      purchaser &&
+      group.items.every((item) => item.purchaser_id === purchaser.id)
+    ) {
+      return;
+    }
+
+    try {
+      for (const item of group.items) {
+        const result = await updateItem(bill.id, item.id, {
+          purchaser_id: purchaser?.id ?? null,
+          payment_type: purchaser ? "credit" : "cash",
+        });
+        onChanged(result);
+      }
+      setGroupErrors((errors) => {
+        const next = { ...errors };
+        delete next[group.key];
+        return next;
+      });
+      invalidatePurchaserSummary();
+    } catch (err) {
+      queryClient.invalidateQueries({ queryKey: ["bill", bill.id] });
+      invalidatePurchaserSummary();
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : "Could not update purchaser sales group";
+      setGroupErrors((errors) => ({ ...errors, [group.key]: message }));
+    }
+  }
+
+  function setPendingPurchaser(key: number, purchaser: Purchaser | null) {
+    if (
+      purchaser &&
+      (existingPurchaserIds.has(purchaser.id) ||
+        pendingPurchasers.some(
+          (group) => group.key !== key && group.purchaser?.id === purchaser.id
+        ))
+    ) {
+      setPendingPurchasers((rows) =>
+        rows.map((row) =>
+          row.key === key
+            ? {
+                ...row,
+                error: "This purchaser already has a sales group. Add rows there.",
+              }
+            : row
+        )
+      );
+      return;
+    }
+    setPendingPurchasers((rows) =>
+      rows.map((row) =>
+        row.key === key ? { ...row, purchaser, error: null } : row
+      )
+    );
+  }
+
+  const incomingByProduct = new Map<
+    string,
+    { name: string; quantity: number }
+  >();
+  for (const incoming of bill.vehicle_incoming_items ?? []) {
+    if (!incoming.product_id || !isNagUnit(incoming.unit)) continue;
+    const current = incomingByProduct.get(incoming.product_id);
+    incomingByProduct.set(incoming.product_id, {
+      name: current?.name ?? incoming.item_name,
+      quantity: (current?.quantity ?? 0) + Number(incoming.quantity),
+    });
+  }
+  const soldByProduct = new Map<string, number>();
+  for (const item of bill.items) {
+    if (!item.product_id || !isNagUnit(item.unit)) continue;
+    soldByProduct.set(
+      item.product_id,
+      (soldByProduct.get(item.product_id) ?? 0) + Number(item.quantity)
+    );
+  }
+  const allProductIds = new Set([
+    ...incomingByProduct.keys(),
+    ...soldByProduct.keys(),
+  ]);
+  const totalIncomingNags = [...incomingByProduct.values()].reduce(
+    (total, row) => total + row.quantity,
+    0
+  );
+  const totalSoldNags = Number(bill.nags_sold_total ?? "0");
+  const remainingNags = totalIncomingNags - totalSoldNags;
+
+  function renderGroupRows(group: SalesGroup) {
+    return group.items.map((item) => (
+      <VehicleSaleRow
+        key={`${item.id}:${item.updated_at}`}
+        billId={bill.id}
+        item={item}
+        products={products}
+        editable={editable}
+        onChanged={(result, removedId) => {
+          onChanged(result, removedId);
+          invalidatePurchaserSummary();
+        }}
+      />
+    ));
+  }
+
+  function renderGroupTable(
+    paymentType: BillPaymentType,
+    purchaserId: string | null,
+    items: BillItem[],
+    groupKey: string,
+    onFirstAdd?: () => void
+  ) {
+    const total = items.reduce(
+      (amount, item) => amount + Number(item.displayed_sales_amount),
+      0
+    );
+    const summary = purchaserId
+      ? summaryRows.find((row) => row.purchaser_id === purchaserId)
+      : null;
+    const purchaser = purchaserId
+      ? purchaserValue(purchaserId, summaryRows)
+      : null;
+    const group = groups.find((candidate) => candidate.key === groupKey);
+
+    return (
+      <section
+        key={groupKey}
+        className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-700"
+      >
+        <div className="mb-3 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0 flex-1">
+            {paymentType === "cash" ? (
+              <div>
+                <h3 className="font-medium">Naqad sales</h3>
+                <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                  Cash
+                </span>
+              </div>
+            ) : (
+              <>
+                <h3 className="mb-1 font-medium">
+                  {summary?.purchaser_name ?? purchaser?.name ?? "Purchaser sales"}
+                </h3>
+                <span className="mb-2 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
+                  Credit
+                </span>
+                {editable ? (
+                  <PurchaserCombobox
+                    value={purchaser}
+                    onChange={(value) => {
+                      if (group) void updatePurchaserGroup(group, value);
+                    }}
+                  />
+                ) : (
+                  <div className="text-sm">
+                    {purchaserId ? (
+                      <Link
+                        className="text-emerald-700 underline dark:text-emerald-400"
+                        href={`/ledgers/purchasers/${purchaserId}`}
+                      >
+                        {summary?.purchaser_code ?? purchaser?.code} ·{" "}
+                        {summary?.purchaser_name ?? purchaser?.name}
+                      </Link>
+                    ) : (
+                      <span className="text-red-600">
+                        Credit sales need a purchaser
+                      </span>
+                    )}
+                  </div>
+                )}
+                {groupErrors[groupKey] && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {groupErrors[groupKey]}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+          <div className="text-sm md:text-right">
+            <div className="text-xs text-zinc-500">Displayed amount</div>
+            <div className="font-semibold tabular-nums">
+              {formatPKR(total.toFixed(2))}
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+                <th className="px-2 py-2 font-medium">Product</th>
+                <th className="w-28 px-2 py-2 text-right font-medium">Nags</th>
+                <th className="w-32 px-2 py-2 text-right font-medium">Rate</th>
+                <th className="w-36 px-2 py-2 text-right font-medium">Total</th>
+                <th className="w-24 px-2 py-2 text-right font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              {items.length === 0 && !editable && (
+                <tr>
+                  <td colSpan={5} className="px-2 py-4 text-zinc-500">
+                    No sales rows in this group.
+                  </td>
+                </tr>
+              )}
+              {group && renderGroupRows(group)}
+              {editable && (
+                <NewVehicleSaleRow
+                  billId={bill.id}
+                  products={products}
+                  paymentType={paymentType}
+                  purchaserId={purchaserId}
+                  disabled={
+                    productsQuery.isPending ||
+                    productsQuery.isError ||
+                    products.length === 0 ||
+                    (paymentType === "credit" && !purchaserId)
+                  }
+                  onAdded={(result) => {
+                    onChanged(result);
+                    invalidatePurchaserSummary();
+                    onFirstAdd?.();
+                  }}
+                />
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className={`${card} p-4`}>
+      <div className="flex flex-col gap-3 border-b border-zinc-200 pb-3 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
+        <div>
+          <h2 className="text-base font-semibold">
+            Purchaser-Wise Sales Details
+          </h2>
+          <p className="mt-1 text-xs text-zinc-500">
+            Credit sales are grouped by purchaser; Naqad sales are recorded as cash.
+          </p>
+        </div>
+        {editable && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={btnSecondary}
+              onClick={() => {
+                setPendingPurchasers((rows) => [
+                  ...rows,
+                  { key: nextGroupKey, purchaser: null, error: null },
+                ]);
+                setNextGroupKey((key) => key + 1);
+              }}
+            >
+              Add purchaser group
+            </button>
+            <button
+              type="button"
+              className={btnSecondary}
+              onClick={() => setShowNaqad(true)}
+            >
+              Add Naqad
+            </button>
+          </div>
+        )}
+      </div>
+
+      {productsQuery.isPending && (
+        <p className="mt-3 text-sm text-zinc-500">Loading nags products...</p>
+      )}
+      {productsQuery.isError && (
+        <p className="mt-3 text-sm text-red-600">
+          Could not load stock products. Sales rows cannot be added until the product list is available.
+        </p>
+      )}
+      {purchaserSummary.isError && (
+        <p className="mt-3 text-sm text-red-600">
+          Could not load purchaser summary. Purchaser names may be incomplete.
+        </p>
+      )}
+      {productsQuery.isSuccess && products.length === 0 && editable && (
+        <p className="mt-3 text-sm text-amber-700">
+          No active stock products measured in nags are available.
+        </p>
+      )}
+
+      <div className="mt-4 space-y-3">
+        {creditGroups.map((group) =>
+          renderGroupTable(
+            "credit",
+            group.purchaserId,
+            group.items,
+            group.key
+          )
+        )}
+        {editable && pendingPurchasers.map((pending) => (
+          <section
+            key={`pending-${pending.key}`}
+            className="rounded-lg border border-dashed border-zinc-300 p-3 dark:border-zinc-700"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="font-medium">New purchaser sales</h3>
+              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
+                Credit
+              </span>
+            </div>
+            <PurchaserCombobox
+              value={pending.purchaser}
+              onChange={(value) => setPendingPurchaser(pending.key, value)}
+            />
+            {pending.error && (
+              <p className="mt-1 text-xs text-red-600">{pending.error}</p>
+            )}
+            {pending.purchaser &&
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+                      <th className="px-2 py-2 font-medium">Product</th>
+                      <th className="w-28 px-2 py-2 text-right font-medium">Nags</th>
+                      <th className="w-32 px-2 py-2 text-right font-medium">Rate</th>
+                      <th className="w-36 px-2 py-2 text-right font-medium">Total</th>
+                      <th className="w-24 px-2 py-2 text-right font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                    <NewVehicleSaleRow
+                      billId={bill.id}
+                      products={products}
+                      paymentType="credit"
+                      purchaserId={pending.purchaser.id}
+                      disabled={
+                        !editable ||
+                        productsQuery.isPending ||
+                        productsQuery.isError ||
+                        products.length === 0
+                      }
+                      onAdded={(result) => {
+                        onChanged(result);
+                        invalidatePurchaserSummary();
+                        setPendingPurchasers((rows) =>
+                          rows.filter((row) => row.key !== pending.key)
+                        );
+                      }}
+                    />
+                  </tbody>
+                </table>
+              </div>}
+          </section>
+        ))}
+        {showCashGroup &&
+          renderGroupTable(
+            "cash",
+            null,
+            cashGroup?.items ?? [],
+            "cash"
+          )}
+        {creditGroups.length === 0 &&
+          pendingPurchasers.length === 0 &&
+          !showCashGroup && (
+            <p className="rounded-md border border-dashed border-zinc-300 px-3 py-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
+              Add a purchaser group for credit sales or add Naqad for cash sales.
+            </p>
+          )}
+      </div>
+
+      <div className="mt-5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+        <h3 className="mb-3 text-sm font-semibold">Live bill summary</h3>
+        <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <NumericSummary
+            labelText="Total nags sold"
+            value={formatQuantity(totalSoldNags)}
+          />
+          <NumericSummary
+            labelText="Cash sales"
+            value={bill.cash_sales_total ?? "0.00"}
+            money
+          />
+          <NumericSummary
+            labelText="Credit sales"
+            value={bill.credit_sales_total ?? "0.00"}
+            money
+          />
+          <NumericSummary labelText="Gross" value={bill.gross_amount} money />
+          <NumericSummary
+            labelText="Deductions"
+            value={bill.total_deductions}
+            money
+          />
+          <NumericSummary labelText="Net" value={bill.net_amount} money />
+        </dl>
+
+        <div className="mt-4 rounded-md border border-zinc-200 p-3 text-sm dark:border-zinc-700">
+          <div className="flex flex-wrap justify-between gap-2">
+            <span className="font-medium">Incoming stock remaining</span>
+            <span
+              className={
+                remainingNags < 0
+                  ? "font-semibold text-red-600"
+                  : "font-semibold tabular-nums"
+              }
+            >
+              {formatQuantity(remainingNags)} nags remaining of{" "}
+              {formatQuantity(totalIncomingNags)}
+            </span>
+          </div>
+          {allProductIds.size > 0 ? (
+            <ul className="mt-2 space-y-1 text-xs text-zinc-600 dark:text-zinc-300">
+              {[...allProductIds].map((productId) => {
+                const incoming = incomingByProduct.get(productId);
+                const sold = soldByProduct.get(productId) ?? 0;
+                const remaining = (incoming?.quantity ?? 0) - sold;
+                return (
+                  <li
+                    key={productId}
+                    className="flex justify-between gap-3"
+                  >
+                    <span>{incoming?.name ?? "Product"}</span>
+                    <span
+                      className={
+                        remaining < 0 ? "font-medium text-red-600" : "tabular-nums"
+                      }
+                    >
+                      {formatQuantity(sold)} sold ·{" "}
+                      {formatQuantity(remaining)} remaining
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-1 text-xs text-zinc-500">
+              No incoming nags have been recorded for this vehicle.
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

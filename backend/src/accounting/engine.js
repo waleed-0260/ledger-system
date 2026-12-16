@@ -48,6 +48,9 @@ async function loadBill(client, billId) {
             b.actual_sales_total::text AS actual_sales_total,
             b.inayat_sale_total::text AS inayat_sale_total,
             b.displayed_sales_total::text AS displayed_sales_total,
+            b.vehicle_id::text AS vehicle_id,
+            b.cash_sales_total::text AS cash_sales_total,
+            b.credit_sales_total::text AS credit_sales_total,
             b.trader_id::text AS trader_id,
             t.name AS trader_name
        FROM bills b

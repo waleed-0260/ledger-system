@@ -17,6 +17,7 @@ import {
   getBill,
   getBillHistory,
   getPostingPreview,
+  getPurchaserSummary,
   recalculate,
   updateBill,
   updateDeduction,
@@ -39,6 +40,7 @@ import type {
   BillDue,
   BillItem,
   BillWriteResult,
+  BillPurchaserSummaryRow,
   CalcMethod,
   DeductionType,
   Payment,
@@ -52,6 +54,7 @@ import { Modal } from "./modal";
 import { Pill } from "./primitives";
 import { RecordPaymentModal } from "./record-payment-modal";
 import { PurchaserCombobox } from "./purchaser-combobox";
+import { VehicleBillSalesSection } from "./vehicle-bill-sales-section";
 import {
   btnDanger,
   btnPrimary,
@@ -144,6 +147,9 @@ function applyWriteResult(
       gross_amount: result.bill.gross_amount,
       total_deductions: result.bill.total_deductions,
       net_amount: result.bill.net_amount,
+      cash_sales_total: result.bill.cash_sales_total,
+      credit_sales_total: result.bill.credit_sales_total,
+      nags_sold_total: result.bill.nags_sold_total,
       actual_sales_total: result.bill.actual_sales_total,
       inayat_sale_total: result.bill.inayat_sale_total,
       displayed_sales_total: result.bill.displayed_sales_total,
@@ -152,6 +158,7 @@ function applyWriteResult(
       laaga_unit: result.bill.laaga_unit,
       laaga_amount: result.bill.laaga_amount,
       deductions: result.deductions,
+      warnings: result.warnings ?? old.warnings,
     };
   });
   queryClient.invalidateQueries({ queryKey: ["bills"] });
@@ -1707,6 +1714,9 @@ export function BillDetailView({ billId }: { billId: string }) {
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [preview, setPreview] = useState<PostingPreview | null>(null);
+  const [purchaserPreviewRows, setPurchaserPreviewRows] = useState<
+    BillPurchaserSummaryRow[]
+  >([]);
   const [previewLoading, setPreviewLoading] = useState(false);
 
   const [voidOpen, setVoidOpen] = useState(false);
@@ -1777,9 +1787,11 @@ export function BillDetailView({ billId }: { billId: string }) {
       setConfirmOpen(false);
       setActionError(null);
       setLedgerMessage(
-        result.purchaser_entry
-          ? `Added to ${result.bill.purchaser_name ?? bill?.purchaser_name ?? "purchaser"}'s ledger: ${formatPKR(result.purchaser_entry.debit)}`
-          : null
+        result.purchaser_entries?.length
+          ? `Posted sales to ${result.purchaser_entries.length} purchaser ledgers.`
+          : result.purchaser_entry
+            ? `Added to ${result.bill.purchaser_name ?? bill?.purchaser_name ?? "purchaser"}'s ledger: ${formatPKR(result.purchaser_entry.debit)}`
+            : null
       );
       queryClient.invalidateQueries({ queryKey: ["bill", id] });
       queryClient.invalidateQueries({ queryKey: ["bills"] });
@@ -1812,6 +1824,7 @@ export function BillDetailView({ billId }: { billId: string }) {
   async function openConfirm() {
     setActionError(null);
     setPreview(null);
+    setPurchaserPreviewRows([]);
     setConfirmOpen(true);
     setPreviewLoading(true);
     try {
@@ -1819,8 +1832,14 @@ export function BillDetailView({ billId }: { billId: string }) {
       queryClient.setQueryData<BillDetail>(["bill", id], (old) =>
         old ? { ...old, ...updated } : old
       );
-      const result = await getPostingPreview(id as string);
-      setPreview(result);
+      const [postingResult, purchaserResult] = await Promise.all([
+        getPostingPreview(id as string),
+        bill?.vehicle_id
+          ? getPurchaserSummary(id as string)
+          : Promise.resolve(null),
+      ]);
+      setPreview(postingResult);
+      setPurchaserPreviewRows(purchaserResult?.rows ?? []);
     } catch (err) {
       setActionError(
         err instanceof ApiError ? err.message : "Could not load posting preview"
@@ -1879,46 +1898,73 @@ export function BillDetailView({ billId }: { billId: string }) {
                 {bill.trader.phone ? ` · ${bill.trader.phone}` : ""}
               </span>
             </div>
-            <div className="mt-4 max-w-xl">
-              {editable ? (
-                <>
-                  <PurchaserCombobox
-                    value={
-                      bill.purchaser_id
-                        ? {
-                            id: bill.purchaser_id,
-                            code: bill.purchaser_code ?? "",
-                            name: bill.purchaser_name ?? "Purchaser",
-                          }
-                        : null
-                    }
-                    onChange={(purchaser) => changePurchaser.mutate(purchaser)}
-                    disabled={changePurchaser.isPending}
-                  />
-                  {purchaserError && (
-                    <p className="mt-1 text-xs text-red-600">
-                      {purchaserError}
-                    </p>
-                  )}
-                </>
-              ) : (
+            {bill.vehicle_id ? (
+              <div className="mt-4 grid max-w-xl gap-2 text-sm sm:grid-cols-3">
                 <div>
                   <div className="text-xs font-medium text-zinc-500">
-                    Purchaser / خریدار
+                    Vehicle number
                   </div>
-                  {bill.purchaser_id ? (
-                    <Link
-                      className="text-sm font-medium text-emerald-700 underline dark:text-emerald-400"
-                      href={`/ledgers/purchasers/${bill.purchaser_id}`}
-                    >
-                      {bill.purchaser_code} · {bill.purchaser_name}
-                    </Link>
-                  ) : (
-                    <div className="text-sm text-zinc-500">—</div>
-                  )}
+                  <div>{bill.vehicle?.vehicle_number ?? "—"}</div>
                 </div>
-              )}
-            </div>
+                <div>
+                  <div className="text-xs font-medium text-zinc-500">Marka</div>
+                  <div>{bill.vehicle?.marka || "—"}</div>
+                </div>
+                <div>
+                  <div className="text-xs font-medium text-zinc-500">
+                    Arrival date
+                  </div>
+                  <div>
+                    {bill.vehicle?.arrival_date
+                      ? formatDate(bill.vehicle.arrival_date)
+                      : "—"}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 max-w-xl">
+                {editable ? (
+                  <>
+                    <PurchaserCombobox
+                      value={
+                        bill.purchaser_id
+                          ? {
+                              id: bill.purchaser_id,
+                              code: bill.purchaser_code ?? "",
+                              name: bill.purchaser_name ?? "Purchaser",
+                            }
+                          : null
+                      }
+                      onChange={(purchaser) =>
+                        changePurchaser.mutate(purchaser)
+                      }
+                      disabled={changePurchaser.isPending}
+                    />
+                    {purchaserError && (
+                      <p className="mt-1 text-xs text-red-600">
+                        {purchaserError}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <div>
+                    <div className="text-xs font-medium text-zinc-500">
+                      Purchaser / خریدار
+                    </div>
+                    {bill.purchaser_id ? (
+                      <Link
+                        className="text-sm font-medium text-emerald-700 underline dark:text-emerald-400"
+                        href={`/ledgers/purchasers/${bill.purchaser_id}`}
+                      >
+                        {bill.purchaser_code} · {bill.purchaser_name}
+                      </Link>
+                    ) : (
+                      <div className="text-sm text-zinc-500">—</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             {bill.notes && (
               <p className="mt-1 text-sm text-zinc-500">{bill.notes}</p>
             )}
@@ -1988,6 +2034,13 @@ export function BillDetailView({ billId }: { billId: string }) {
         editable={editable}
       />
 
+      {bill.vehicle_id ? (
+        <VehicleBillSalesSection
+          bill={bill}
+          editable={Boolean(editable)}
+          onChanged={onItemChanged}
+        />
+      ) : (
       <section className={card}>
         <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
           <h2 className="text-sm font-semibold">Bill items</h2>
@@ -2035,6 +2088,7 @@ export function BillDetailView({ billId }: { billId: string }) {
           </table>
         </div>
       </section>
+      )}
 
       <section className={card}>
         <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
@@ -2204,6 +2258,52 @@ export function BillDetailView({ billId }: { billId: string }) {
             </div>
             <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
               <BillSummary bill={bill} />
+
+              {bill.vehicle_id && (
+                <div>
+                  <div className={label}>Purchaser-wise posting lines</div>
+                  {purchaserPreviewRows.length > 0 ? (
+                    <div className="overflow-x-auto rounded border border-zinc-200 dark:border-zinc-800">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+                            <th className="px-2 py-2 font-medium">Purchaser</th>
+                            <th className="px-2 py-2 font-medium">Type</th>
+                            <th className="px-2 py-2 text-right font-medium">Nags</th>
+                            <th className="px-2 py-2 text-right font-medium">Displayed amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                          {purchaserPreviewRows.map((row) => (
+                            <tr
+                              key={`${row.payment_type}:${row.purchaser_id ?? "naqad"}`}
+                            >
+                              <td className="px-2 py-2">
+                                {row.purchaser_id
+                                  ? `${row.purchaser_code ?? ""} · ${row.purchaser_name}`
+                                  : "Naqad"}
+                              </td>
+                              <td className="px-2 py-2">
+                                {row.payment_type === "cash" ? "Cash" : "Credit"}
+                              </td>
+                              <td className="px-2 py-2 text-right tabular-nums">
+                                {row.nags}
+                              </td>
+                              <td className="px-2 py-2 text-right tabular-nums">
+                                {formatPKR(row.displayed_amount)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-zinc-500">
+                      No purchaser or Naqad sales lines have been added.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div>
                 <div className={label}>Posting preview</div>

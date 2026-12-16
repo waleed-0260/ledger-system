@@ -300,12 +300,33 @@ async function consumeQuantity(tx, {
   notes = null,
   createdBy = null,
   allowNegativeStock,
+  receivingId = null,
 }) {
-  const balance = new Decimal(await repo.getBalance(tx, productId, entryDate));
   const requested = new Decimal(String(quantity));
-  if (!allowNegativeStock && balance.minus(requested).isNegative()) {
+  let batches;
+  let balance;
+  if (receivingId != null) {
+    batches = await repo.listBatchesForUpdate(
+      tx,
+      productId,
+      entryDate,
+      receivingId
+    );
+    balance = batches.reduce(
+      (total, batch) => total.plus(batch.qty_remaining),
+      new Decimal(0)
+    );
+  } else {
+    balance = new Decimal(await repo.getBalance(tx, productId, entryDate));
+    batches = await repo.listBatchesForUpdate(tx, productId, entryDate);
+  }
+
+  if (
+    (receivingId != null || !allowNegativeStock) &&
+    balance.minus(requested).isNegative()
+  ) {
     throw conflict(
-      `Insufficient stock for ${product.name_en}: ${balance.toFixed(3)} ${product.unit_code} available, ${requested.toFixed(3)} required`,
+      `${receivingId != null ? "Insufficient vehicle stock" : "Insufficient stock"} for ${product.name_en}: ${balance.toFixed(3)} ${product.unit_code} available, ${requested.toFixed(3)} required`,
       {
         product_id: String(productId),
         available: balance.toFixed(3),
@@ -315,19 +336,26 @@ async function consumeQuantity(tx, {
     );
   }
 
-  const batches = await repo.listBatchesForUpdate(tx, productId, entryDate);
   const { allocations, remainder } = allocateFromBatches(requested, batches);
   let unallocated = new Decimal(remainder);
   const batchTotal = batches.reduce(
     (sum, batch) => sum.plus(batch.qty_remaining),
     new Decimal(0)
   );
-  const unallocatedAvailable = Decimal.max(balance.minus(batchTotal), 0);
+  const unallocatedAvailable =
+    receivingId != null
+      ? new Decimal(0)
+      : Decimal.max(balance.minus(batchTotal), 0);
   const unallocatedUsed = Decimal.min(unallocated, unallocatedAvailable);
   unallocated = unallocated.minus(unallocatedUsed);
 
-  if (!allowNegativeStock && hasPositiveQuantity(unallocated)) {
-    throw conflict(`Insufficient stock for ${product.name_en}`);
+  if (
+    (receivingId != null || !allowNegativeStock) &&
+    hasPositiveQuantity(unallocated)
+  ) {
+    throw conflict(
+      `${receivingId != null ? "Insufficient vehicle stock" : "Insufficient stock"} for ${product.name_en}`
+    );
   }
 
   const entries = [];
@@ -449,9 +477,102 @@ async function validateBillProduct(tx, productId, unit) {
   return { product_id: product.id, unit: product.unit_code };
 }
 
-async function applyBillSale(tx, { bill, items, actorId }) {
+async function receiveVehicleBillItems(tx, { bill, actorId }) {
+  const incoming = await tx.$queryRawUnsafe(
+    `SELECT vii.id::text AS id,
+            vii.product_id::text AS product_id,
+            vii.item_name,
+            vii.unit,
+            vii.quantity::text AS quantity,
+            v.arrival_date::text AS arrival_date
+       FROM vehicle_incoming_items vii
+       JOIN vehicles v ON v.id = vii.vehicle_id
+      WHERE vii.bill_id = $1::bigint
+        AND vii.product_id IS NOT NULL
+      ORDER BY vii.id ASC`,
+    bill.id
+  );
+  if (incoming.length === 0) return null;
+
+  const products = await loadLockedProducts(
+    tx,
+    incoming.map((item) => item.product_id)
+  );
+  for (const item of incoming) {
+    const product = products.get(String(item.product_id));
+    if (!product.is_active) throw badRequest(`${product.name_en} is inactive`);
+    ensureProductUnit(product, null, item.unit);
+  }
+
+  const numberRows = await tx.$queryRawUnsafe(
+    `SELECT 'GR-' || lpad(nextval('stock_receiving_no_seq')::text, 6, '0') AS receiving_no`
+  );
+  const receivedDate =
+    incoming[0].arrival_date ?? bill.bill_date ?? businessToday();
+  const receiving = await repo.insertReceiving(tx, {
+    receivingNo: numberRows[0].receiving_no,
+    traderId: bill.trader_id,
+    vehicleId: bill.vehicle_id,
+    receivedDate,
+    notes: `Vehicle bill ${bill.bill_no}`,
+    createdBy: actorId,
+  });
+
+  const batches = [];
+  const entries = [];
+  for (const item of incoming) {
+    const product = products.get(String(item.product_id));
+    const batch = await repo.insertBatch(tx, {
+      productId: item.product_id,
+      traderId: bill.trader_id,
+      vehicleId: bill.vehicle_id,
+      receivingId: receiving.id,
+      receivingNo: receiving.receiving_no,
+      receivedDate,
+      unitId: product.default_unit_id,
+      quantity: item.quantity,
+    });
+    batches.push(batch);
+    entries.push(await insertEntry(tx, {
+      entryDate: receivedDate,
+      productId: item.product_id,
+      batchId: batch.id,
+      traderId: bill.trader_id,
+      vehicleId: bill.vehicle_id,
+      receivingNo: receiving.receiving_no,
+      unitId: product.default_unit_id,
+      entryType: "receive",
+      stockIn: item.quantity,
+      billId: bill.id,
+      sourceType: "vehicle_bill_receive",
+      sourceId: bill.id,
+      notes: `Vehicle bill ${bill.bill_no}: ${item.item_name}`,
+      createdBy: actorId,
+    }));
+  }
+
+  await writeAudit(tx, {
+    entityType: "stock_receiving",
+    entityId: receiving.id,
+    action: "create",
+    newData: {
+      ...receiving,
+      bill_id: bill.id,
+      vehicle_id: bill.vehicle_id,
+      batches,
+      entries,
+    },
+    actorId,
+  });
+  return { ...receiving, receiving_id: receiving.id, batches, entries };
+}
+
+async function applyBillSale(tx, { bill, items, actorId, receivingId = null }) {
   const stockItems = items.filter((item) => item.product_id);
   if (stockItems.length === 0) return [];
+  if (bill.vehicle_id && receivingId == null) {
+    throw badRequest("Vehicle bill has no stock-in batch for its sale items");
+  }
 
   const products = await loadLockedProducts(
     tx,
@@ -476,6 +597,7 @@ async function applyBillSale(tx, { bill, items, actorId }) {
       notes: `Sale on bill ${bill.bill_no}`,
       createdBy: actorId,
       allowNegativeStock,
+      receivingId: bill.vehicle_id ? receivingId : null,
     }));
   }
   return entries;
@@ -528,6 +650,7 @@ module.exports = {
   createReceiving,
   createAdjustment,
   validateBillProduct,
+  receiveVehicleBillItems,
   applyBillSale,
   reverseBillSale,
 };

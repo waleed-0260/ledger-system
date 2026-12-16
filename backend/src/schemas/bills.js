@@ -36,6 +36,13 @@ const directionSchema = z.enum([
 ]);
 const calcMethodSchema = z.enum(["fixed", "percent"]);
 
+const vehicleIncomingItemSchema = z.object({
+  product_id: idSchema.nullable().optional(),
+  item_name: z.string().trim().min(1, "item_name is required"),
+  unit: z.string().trim().min(1, "unit is required"),
+  quantity: quantitySchema,
+});
+
 const createBillSchema = z.object({
   trader_id: idSchema,
   purchaser_id: idSchema.optional(),
@@ -46,6 +53,12 @@ const createBillSchema = z.object({
   laaga_enabled: z.boolean().optional(),
   laaga_rate: laagaRateSchema.optional(),
   laaga_unit: z.enum(LAAGA_CONFIG.UNIT_OPTIONS).optional(),
+  vehicle: z.object({
+    vehicle_number: z.string().trim().min(1).max(40),
+    marka: z.string().trim().max(120).nullable().optional(),
+    arrival_date: dateSchema.optional(),
+    incoming_items: z.array(vehicleIncomingItemSchema).max(100).optional(),
+  }).optional(),
 });
 
 const updateBillSchema = z.object({
@@ -105,6 +118,23 @@ const createItemSchema = z.object({
   rate: rateSchema,
   inayat_sale_method: inayatMethodSchema.optional(),
   inayat_sale_value: inayatValueSchema.optional(),
+  purchaser_id: idSchema.nullable().optional(),
+  payment_type: z.enum(["cash", "credit"]).optional(),
+}).superRefine((item, ctx) => {
+  if (item.payment_type === "credit" && !item.purchaser_id) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["purchaser_id"],
+      message: "purchaser_id is required for credit sales",
+    });
+  }
+  if (item.payment_type === "cash" && item.purchaser_id != null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["purchaser_id"],
+      message: "purchaser_id must be null for cash sales (Naqad)",
+    });
+  }
 });
 
 const updateItemSchema = z.object({
@@ -115,6 +145,23 @@ const updateItemSchema = z.object({
   rate: rateSchema.optional(),
   inayat_sale_method: inayatMethodSchema.optional(),
   inayat_sale_value: inayatValueSchema.optional(),
+  purchaser_id: idSchema.nullable().optional(),
+  payment_type: z.enum(["cash", "credit"]).optional(),
+}).superRefine((item, ctx) => {
+  if (item.payment_type === "credit" && item.purchaser_id === null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["purchaser_id"],
+      message: "purchaser_id is required for credit sales",
+    });
+  }
+  if (item.payment_type === "cash" && item.purchaser_id != null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["purchaser_id"],
+      message: "purchaser_id must be null for cash sales (Naqad)",
+    });
+  }
 });
 
 module.exports = {

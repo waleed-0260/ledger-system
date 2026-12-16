@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "./ui";
 
-const TABS = [
+const TABS: { href: string; label: string; activePrefix?: string }[] = [
   { href: "/accounting/trader-ledger", label: "Trader ledger" },
   { href: "/accounting/general-ledger", label: "Account book" },
   { href: "/accounting/dues", label: "Credit / payable" },
@@ -12,6 +12,11 @@ const TABS = [
   { href: "/accounting/history", label: "History" },
   { href: "/accounting/trial-balance", label: "Trial balance" },
   { href: "/accounting/inayat-sale", label: "Inayat Sale" },
+  {
+    href: "/accounting/reports/daily-sales",
+    label: "Reports",
+    activePrefix: "/accounting/reports",
+  },
 ];
 
 export function AccountingTabs() {
@@ -19,8 +24,10 @@ export function AccountingTabs() {
 
   return (
     <div className="flex flex-wrap gap-1 border-b border-zinc-200 print:hidden dark:border-zinc-800">
-      {TABS.map(({ href, label }) => {
-        const active = pathname === href;
+      {TABS.map(({ href, label, activePrefix }) => {
+        const active =
+          pathname === href ||
+          (activePrefix !== undefined && pathname.startsWith(activePrefix));
         return (
           <Link
             key={href}

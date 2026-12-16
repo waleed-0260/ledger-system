@@ -97,7 +97,9 @@ async function record(billId, payload, actorId) {
       const updatedDue = await repo.addToDues(tx, billId, amountText);
       const posting = await postPayment(tx, paymentId, actorId);
       const payment = await repo.findById(tx, paymentId);
-      const purchaserEntry = await purchaserLedger.postBillPayment(tx, { bill, payment }, actorId);
+      const purchaserEntry = bill.vehicle_id
+        ? null
+        : await purchaserLedger.postBillPayment(tx, { bill, payment }, actorId);
 
       return {
         payment,
@@ -164,7 +166,13 @@ async function reverse(paymentId, reason, actorId) {
       payment.amount
     );
     const updatedPayment = await repo.findById(tx, paymentId);
-    const purchaserReversal = await purchaserLedger.reverseBillPayment(tx, { bill, payment: updatedPayment, reason }, actorId);
+    const purchaserReversal = bill.vehicle_id
+      ? null
+      : await purchaserLedger.reverseBillPayment(
+          tx,
+          { bill, payment: updatedPayment, reason },
+          actorId
+        );
 
     return {
       payment: updatedPayment,

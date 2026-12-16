@@ -651,6 +651,339 @@ test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) =>
     assert.equal(cancelled[0].status, "cancelled");
     await assertInvariants(prisma);
   });
+
+  await t.test("vehicle bill posts mixed sales once and reverses on void", async () => {
+    const { randomUUID } = require("node:crypto");
+    const { businessToday } = require("../../src/lib/businessDate");
+    const payments = require("../../src/services/payments.service");
+    const expenses = require("../../src/services/expenseLedger.service");
+    const reports = require("../../src/services/reports.service");
+    const today = businessToday();
+    const unitRows = await prisma.$queryRawUnsafe(
+      `SELECT id::text AS id FROM units WHERE code = 'nag'`
+    );
+    assert.ok(unitRows[0], "nag unit must be seeded");
+    const productRows = await prisma.$queryRawUnsafe(
+      `INSERT INTO products (code, name_en, default_unit_id)
+       VALUES ($1, $2, $3::bigint)
+       RETURNING id::text AS id`,
+      `VBT-${randomUUID()}`,
+      "Vehicle Bill Test Product",
+      unitRows[0].id
+    );
+    const purchaserRows = await prisma.$queryRawUnsafe(
+      `INSERT INTO purchasers (name, is_active)
+       VALUES ('Vehicle Purchaser A', TRUE), ('Vehicle Purchaser B', TRUE)
+       RETURNING id::text AS id, name`
+    );
+    const purchaserA = purchaserRows.find(
+      (row) => row.name === "Vehicle Purchaser A"
+    );
+    const purchaserB = purchaserRows.find(
+      (row) => row.name === "Vehicle Purchaser B"
+    );
+    assert.ok(purchaserA && purchaserB);
+
+    const vehicleNumber = `VB-${randomUUID()}`;
+    const bill = await bills.create(
+      {
+        trader_id: fx.t3,
+        direction: "payable_to_trader",
+        bill_date: today,
+        vehicle: {
+          vehicle_number: vehicleNumber,
+          arrival_date: today,
+          incoming_items: [
+            {
+              product_id: productRows[0].id,
+              item_name: "Test Nags",
+              unit: "nag",
+              quantity: "5",
+            },
+          ],
+        },
+      },
+      null
+    );
+    const sales = [
+      { payment_type: "cash", purchaser_id: null, rate: "200000.00" },
+      { payment_type: "credit", purchaser_id: purchaserA.id, rate: "250000.00" },
+      { payment_type: "credit", purchaser_id: purchaserB.id, rate: "200000.00" },
+      { payment_type: "credit", purchaser_id: purchaserA.id, rate: "150000.00" },
+      { payment_type: "credit", purchaser_id: purchaserB.id, rate: "200000.00" },
+    ];
+    for (const sale of sales) {
+      await bills.addItem(
+        bill.id,
+        {
+          item_name: "Test Nags",
+          product_id: productRows[0].id,
+          quantity: "1",
+          unit: "nag",
+          rate: sale.rate,
+          purchaser_id: sale.purchaser_id,
+          payment_type: sale.payment_type,
+        },
+        null
+      );
+    }
+    await bills.addDeduction(
+      bill.id,
+      {
+        deduction_type_id: fx.type("Mazdoori", "payable_to_trader"),
+        calc_method: "fixed",
+        value: "10000.00",
+        note: "vehicle bill expense reversal coverage",
+      },
+      null
+    );
+
+    const confirmed = await bills.confirm(bill.id, null);
+    assert.equal(confirmed.bill.cash_sales_total, "200000.00");
+    assert.equal(confirmed.bill.credit_sales_total, "800000.00");
+    assert.equal(confirmed.bill.gross_amount, "1000000.00");
+    assert.equal(confirmed.purchaser_entries.length, 2);
+
+    const purchaserSaleRows = await prisma.$queryRawUnsafe(
+      `SELECT purchaser_id::text AS purchaser_id, debit::text AS debit
+         FROM purchaser_ledger_entries
+        WHERE source_type = 'bill' AND source_id = $1::bigint
+          AND entry_type = 'sale'
+        ORDER BY purchaser_id`,
+      bill.id
+    );
+    assert.deepEqual(
+      purchaserSaleRows.map((row) => [row.purchaser_id, row.debit]),
+      [
+        [purchaserA.id, "400000.00"],
+        [purchaserB.id, "400000.00"],
+      ]
+    );
+
+    const postLines = await prisma.$queryRawUnsafe(
+      `SELECT a.code AS account_code,
+              SUM(jl.debit)::text AS debit,
+              SUM(jl.credit)::text AS credit
+         FROM journal_entries je
+         JOIN journal_lines jl ON jl.entry_id = je.id
+         JOIN accounts a ON a.id = jl.account_id
+        WHERE je.source_type = 'bill' AND je.source_id = $1::bigint
+          AND je.kind = 'post'
+        GROUP BY a.code`,
+      bill.id
+    );
+    const lineByCode = new Map(postLines.map((row) => [row.account_code, row]));
+    assert.equal(lineByCode.get("1200").debit, "800000.00");
+    assert.equal(lineByCode.get("1000").debit, "200000.00");
+    assert.equal(lineByCode.get("2000").credit, "990000.00");
+    assert.equal(lineByCode.get("2100").credit, "10000.00");
+
+    const cashBook = require("../../src/services/cashbook.service");
+    const cashRows = await cashBook.cashBook({
+      from: today,
+      to: today,
+      view: "lines",
+      page: 1,
+      limit: 100,
+    });
+    const cashLine = cashRows.rows.find(
+      (row) => row.entry_id === confirmed.journal_entry.id
+    );
+    assert.equal(cashLine.cash_in, "200000.00");
+
+    const khasra = await reports.dailySales({ from: today, to: today });
+    const khasraBillRows = khasra.rows.filter((row) => row.bill_id === bill.id);
+    assert.deepEqual(
+      khasraBillRows.map((row) => [
+        row.payment_type,
+        row.purchaser_id,
+        row.displayed_amount,
+      ]),
+      [
+        ["cash", null, "200000.00"],
+        ["credit", purchaserA.id, "400000.00"],
+        ["credit", purchaserB.id, "400000.00"],
+      ]
+    );
+    assert.ok(khasra.daily.find((row) => row.entry_date === today).reconciled);
+
+    await expenses.createManual(
+      {
+        entry_date: today,
+        category_code: "other",
+        amount: "123.45",
+        payment_method: "cash",
+        vehicle_id: bill.vehicle_id,
+        notes: "vehicle report integration test",
+      },
+      null
+    );
+    const saafiReport = await reports.vehicleExpenseSaafi({
+      from: today,
+      to: today,
+    });
+    const saafiBill = saafiReport.rows.find((row) => row.bill_id === bill.id);
+    assert.ok(saafiBill);
+    assert.equal(saafiBill.gross, "1000000.00");
+    assert.equal(saafiBill.other_deductions, "10000.00");
+    assert.equal(saafiBill.vehicle_expenses, "123.45");
+    assert.equal(saafiBill.total_deductions, "10000.00");
+    assert.equal(saafiBill.saafi, "990000.00");
+
+    const dailyCash = await reports.dailyCash({ from: today, to: today });
+    const dailyCashRow = dailyCash.rows.find((row) => row.entry_date === today);
+    assert.ok(dailyCashRow);
+    assert.equal(dailyCashRow.naqad_receipts, dailyCashRow.cash_sales_lines);
+    assert.equal(dailyCashRow.expenses, "123.45");
+    assert.equal(dailyCashRow.naqad_reconciled, true);
+
+    await assert.rejects(
+      () => bills.confirm(bill.id, null),
+      (error) => error.status === 409
+    );
+    const postCount = await prisma.$queryRawUnsafe(
+      `SELECT COUNT(*)::int AS count FROM journal_entries
+        WHERE source_type = 'bill' AND source_id = $1::bigint AND kind = 'post'`,
+      bill.id
+    );
+    assert.equal(postCount[0].count, 1);
+
+    const payment = await payments.record(
+      bill.id,
+      {
+        amount: "1000.00",
+        payment_date: today,
+        idempotency_key: randomUUID(),
+      },
+      null
+    );
+    assert.equal(payment.purchaser_entry, null);
+    const paymentLedgerRows = await prisma.$queryRawUnsafe(
+      `SELECT COUNT(*)::int AS count FROM purchaser_ledger_entries
+        WHERE source_type = 'bill_payment' AND bill_id = $1::bigint`,
+      bill.id
+    );
+    assert.equal(paymentLedgerRows[0].count, 0);
+    await payments.reverse(payment.payment.id, "restore vehicle due", null);
+
+    const voided = await bills.voidBill(bill.id, "vehicle bill test void", null);
+    assert.equal(voided.bill.status, "void");
+    const afterVoid = await reports.vehicleExpenseSaafi({
+      from: today,
+      to: today,
+    });
+    assert.equal(
+      afterVoid.rows.some((row) => row.bill_id === bill.id),
+      false
+    );
+    assert.equal(voided.purchaser_reversals.length, 2);
+    assert.equal(voided.expense_reversals.length, 1);
+    assert.equal(voided.due.status, "void");
+    assert.equal(voided.due.paid_amount, "0.00");
+    const journalNetRows = await prisma.$queryRawUnsafe(
+      `SELECT SUM(jl.debit - jl.credit)::text AS balance
+         FROM journal_entries je
+         JOIN journal_lines jl ON jl.entry_id = je.id
+        WHERE je.source_type = 'bill' AND je.source_id = $1::bigint
+          AND je.kind IN ('post', 'reversal')
+        GROUP BY jl.account_id`,
+      bill.id
+    );
+    assert.ok(journalNetRows.every((row) => row.balance === "0.00"));
+    const expenseNetRows = await prisma.$queryRawUnsafe(
+      `SELECT COUNT(*) FILTER (WHERE is_reversal = FALSE)::int AS posted,
+              COUNT(*) FILTER (WHERE is_reversal = TRUE)::int AS reversed,
+              SUM(CASE WHEN is_reversal THEN -amount ELSE amount END)::text AS balance
+         FROM expense_entries
+        WHERE source_type IN ('bill', 'bill_reversal') AND source_id = $1::bigint`,
+      bill.id
+    );
+    assert.equal(expenseNetRows[0].posted, 1);
+    assert.equal(expenseNetRows[0].reversed, 1);
+    assert.equal(expenseNetRows[0].balance, "0.00");
+    const purchaserNetRows = await prisma.$queryRawUnsafe(
+      `SELECT purchaser_id::text AS purchaser_id,
+              SUM(debit - credit)::text AS balance
+         FROM purchaser_ledger_entries
+        WHERE bill_id = $1::bigint
+          AND source_type IN ('bill', 'bill_reversal')
+        GROUP BY purchaser_id`,
+      bill.id
+    );
+    assert.ok(purchaserNetRows.every((row) => row.balance === "0.00"));
+    const vehicleRows = await prisma.$queryRawUnsafe(
+      `SELECT v.status, sb.qty_received::text AS received,
+              sb.qty_remaining::text AS remaining
+         FROM vehicles v
+         JOIN stock_batches sb ON sb.vehicle_id = v.id
+        WHERE v.id = $1::bigint AND sb.product_id = $2::bigint`,
+      bill.vehicle_id,
+      productRows[0].id
+    );
+    assert.equal(vehicleRows[0].status, "void");
+    assert.equal(vehicleRows[0].received, "5.000");
+    assert.equal(vehicleRows[0].remaining, "5.000");
+
+    const rebill = await bills.create(
+      {
+        trader_id: fx.t3,
+        direction: "payable_to_trader",
+        bill_date: today,
+        vehicle: {
+          vehicle_number: vehicleNumber,
+          arrival_date: today,
+          incoming_items: [
+            {
+              product_id: productRows[0].id,
+              item_name: "Test Nags",
+              unit: "nag",
+              quantity: "2",
+            },
+          ],
+        },
+      },
+      null
+    );
+    assert.equal(rebill.vehicle_id, bill.vehicle_id);
+    await bills.addItem(
+      rebill.id,
+      {
+        item_name: "Test Nags",
+        product_id: productRows[0].id,
+        quantity: "1",
+        unit: "nag",
+        rate: "100.00",
+        purchaser_id: purchaserA.id,
+        payment_type: "credit",
+      },
+      null
+    );
+    const confirmedRebill = await bills.confirm(rebill.id, null);
+    const rebillBatch = await prisma.$queryRawUnsafe(
+      `SELECT qty_received::text AS received,
+              qty_remaining::text AS remaining
+         FROM stock_batches
+        WHERE receiving_id = $1::bigint AND product_id = $2::bigint`,
+      confirmedRebill.stock_receiving.receiving_id,
+      productRows[0].id
+    );
+    assert.deepEqual(rebillBatch, [
+      { received: "2.000", remaining: "1.000" },
+    ]);
+    await assert.rejects(
+      () =>
+        bills.create(
+          {
+            trader_id: fx.t3,
+            direction: "payable_to_trader",
+            vehicle: { vehicle_number: vehicleNumber, incoming_items: [] },
+          },
+          null
+        ),
+      /already has a non-void bill/
+    );
+    await assertInvariants(prisma);
+  });
 });
 
 test("integration: payments (requires TEST_DATABASE_URL)", async (t) => {

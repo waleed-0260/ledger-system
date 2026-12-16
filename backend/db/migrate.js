@@ -1,10 +1,18 @@
-require("dotenv").config();
 
 const fs = require("node:fs");
 const path = require("node:path");
 const { PrismaClient } = require("@prisma/client");
+const { PrismaPg } = require("@prisma/adapter-pg");
 
-const prisma = new PrismaClient();
+// Migration runner uses Neon direct connection.
+const adapter = new PrismaPg({
+  connectionString: process.env.DIRECT_URL,
+});
+
+const prisma = new PrismaClient({
+  adapter,
+});
+
 const migrationsDir = path.join(__dirname, "migrations");
 
 function splitStatements(sql) {

@@ -7,6 +7,8 @@ import type {
   BillDue,
   BillHistoryEntry,
   BillItem,
+  BillPaymentType,
+  BillPurchaserSummary,
   BillStatus,
   BillWriteResult,
   CalcMethod,
@@ -33,6 +35,17 @@ export type CreateBillInput = {
   laaga_enabled?: boolean;
   laaga_rate?: string;
   laaga_unit?: string;
+  vehicle?: {
+    vehicle_number: string;
+    marka?: string | null;
+    arrival_date?: string;
+    incoming_items?: Array<{
+      product_id?: string;
+      item_name: string;
+      unit: string;
+      quantity: string;
+    }>;
+  };
 };
 
 export type UpdateBillInput = {
@@ -52,6 +65,8 @@ export type CreateItemInput = {
   unit?: string | null;
   rate: string;
   product_id?: string;
+  purchaser_id?: string | null;
+  payment_type?: BillPaymentType;
   inayat_sale_method?: InayatMethod;
   inayat_sale_value?: string;
 };
@@ -62,6 +77,8 @@ export type UpdateItemInput = {
   quantity?: string;
   unit?: string | null;
   rate?: string;
+  purchaser_id?: string | null;
+  payment_type?: BillPaymentType;
   inayat_sale_method?: InayatMethod;
   inayat_sale_value?: string;
 };
@@ -84,7 +101,9 @@ export type BillConfirmationResult = {
   journal_entry: JournalEntry;
   due: BillDue | null;
   purchaser_entry?: { debit: string } | null;
+  purchaser_entries?: Array<{ purchaser_id: string; debit: string }>;
   purchaser_reversal?: { credit: string } | null;
+  purchaser_reversals?: Array<{ purchaser_id: string; credit: string }>;
 };
 
 export type InayatWriteResult = {
@@ -107,6 +126,14 @@ export function listBills(
 
 export function getBill(id: string): Promise<BillDetail> {
   return apiRequest<BillDetail>(`/api/bills/${id}`);
+}
+
+export function getPurchaserSummary(
+  id: string
+): Promise<BillPurchaserSummary> {
+  return apiRequest<BillPurchaserSummary>(
+    `/api/bills/${encodeURIComponent(id)}/purchaser-summary`
+  );
 }
 
 export function createBill(input: CreateBillInput): Promise<Bill> {

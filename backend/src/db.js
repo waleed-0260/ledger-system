@@ -1,9 +1,19 @@
+
+require("dotenv").config();
+
 const { PrismaClient } = require("@prisma/client");
+const { PrismaPg } = require("@prisma/adapter-pg");
 
-const prisma = new PrismaClient();
+// Application runtime uses Neon pooled connection.
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL,
+});
 
-// Single auth hook. Auth is out of scope for now; returns null so created_by /
-// actor_id stay nullable until real auth is wired in later.
+const prisma = new PrismaClient({
+  adapter,
+});
+
+// Single auth hook. Auth is out of scope for now.
 function getActor(_req) {
   return null;
 }

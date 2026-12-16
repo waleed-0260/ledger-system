@@ -176,7 +176,28 @@ async function getBalance(db, productId, entryDate) {
   return rows[0]?.balance ?? "0.000";
 }
 
-async function listBatchesForUpdate(db, productId, entryDate) {
+async function listBatchesForUpdate(db, productId, entryDate, receivingId = null) {
+  if (receivingId != null) {
+    return db.$queryRawUnsafe(
+      `SELECT id::text AS id,
+              trader_id::text AS trader_id,
+              vehicle_id::text AS vehicle_id,
+              receiving_no,
+              unit_id::text AS unit_id,
+              qty_remaining::text AS qty_remaining
+         FROM stock_batches
+        WHERE product_id = $1::bigint
+          AND received_date <= $2::date
+          AND receiving_id = $3::bigint
+          AND qty_remaining > 0
+        ORDER BY received_date ASC, id ASC
+        FOR UPDATE`,
+      productId,
+      entryDate,
+      receivingId
+    );
+  }
+
   return db.$queryRawUnsafe(
     `SELECT id::text AS id,
             trader_id::text AS trader_id,

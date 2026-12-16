@@ -92,6 +92,28 @@ async function recalculateBill(client, billId) {
   }
 
   const totals = computeBillTotals(computed);
+  const salesRows = await client.$queryRawUnsafe(
+    `SELECT COALESCE(SUM(
+              CASE WHEN payment_type = 'credit'
+                   THEN displayed_sales_amount ELSE 0 END
+            ), 0)::text AS credit_sales_total,
+            COALESCE(SUM(
+              CASE WHEN payment_type IS DISTINCT FROM 'credit'
+                   THEN displayed_sales_amount ELSE 0 END
+            ), 0)::text AS cash_sales_total,
+            COALESCE(SUM(
+              CASE WHEN lower(btrim(unit)) IN ('nag', 'nags')
+                   THEN quantity ELSE 0 END
+            ), 0)::text AS nags_sold_total
+       FROM bill_items
+      WHERE bill_id = $1::bigint`,
+    billId
+  );
+  const cashSalesTotal = new Decimal(salesRows[0].cash_sales_total);
+  const creditSalesTotal = new Decimal(salesRows[0].credit_sales_total);
+  if (!cashSalesTotal.plus(creditSalesTotal).eq(totals.displayed_sales_total)) {
+    throw new Error("Cash and credit sales totals do not match displayed sales total");
+  }
 
   await client.$executeRawUnsafe(
     `UPDATE bills
@@ -99,13 +121,19 @@ async function recalculateBill(client, billId) {
             inayat_sale_total     = $3::numeric,
             displayed_sales_total = $4::numeric,
             gross_amount          = $4::numeric,
-            laaga_amount          = $5::numeric,
+            cash_sales_total      = $5::numeric,
+            credit_sales_total    = $6::numeric,
+            nags_sold_total       = $7::numeric,
+            laaga_amount          = $8::numeric,
             updated_at = now()
       WHERE id = $1::bigint`,
     billId,
     totals.actual_sales_total,
     totals.inayat_sale_total,
     totals.displayed_sales_total,
+    cashSalesTotal.toFixed(2),
+    creditSalesTotal.toFixed(2),
+    new Decimal(salesRows[0].nags_sold_total).toFixed(2),
     laagaAmount
   );
 
@@ -141,6 +169,9 @@ async function recalculateBill(client, billId) {
                 actual_sales_total::text AS actual_sales_total,
                 inayat_sale_total::text AS inayat_sale_total,
                 displayed_sales_total::text AS displayed_sales_total,
+                cash_sales_total::text AS cash_sales_total,
+                credit_sales_total::text AS credit_sales_total,
+                nags_sold_total::text AS nags_sold_total,
                 laaga_enabled,
                 laaga_rate::text AS laaga_rate,
                 laaga_unit,

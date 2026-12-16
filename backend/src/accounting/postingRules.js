@@ -121,7 +121,47 @@ function buildBillPostingLines(bill, deductions, accountsByCode) {
   const traderId = bill.trader_id ?? null;
   const billId = bill.id ?? null;
 
-  if (direction === DIRECTIONS.PAYABLE) {
+  if (bill.vehicle_id != null) {
+    if (direction !== DIRECTIONS.PAYABLE) {
+      throw new Error("vehicle bills must be payable to the trader");
+    }
+
+    const cashTotal = toMoney(bill.cash_sales_total);
+    const creditTotal = toMoney(bill.credit_sales_total);
+    if (!new Decimal(cashTotal).plus(creditTotal).eq(displayed)) {
+      throw new Error("cash and credit sales totals do not match displayed sales total");
+    }
+
+    addLine(lines, account(ACCOUNT_CODES.PURCHASER_RECEIVABLE), {
+      debit: creditTotal,
+      note: "Credit sales - purchaser receivable",
+      entryComponent: "PURCHASER_CREDIT_SALES",
+      billId,
+    });
+    addLine(lines, account(ACCOUNT_CODES.CASH), {
+      debit: cashTotal,
+      note: "Naqad sales",
+      entryComponent: "CASH_SALES",
+      billId,
+    });
+
+    for (const deduction of deductions ?? []) {
+      addLine(lines, resolveDeductionAccount(deduction, accountsByCode), {
+        credit: toMoney(deduction.amount),
+        note: deduction.type_name ?? deduction.name ?? null,
+        entryComponent: "DEDUCTIONS",
+        billId,
+      });
+    }
+
+    addLine(lines, account(ACCOUNT_CODES.TRADER_PAYABLE), {
+      credit: net,
+      traderId,
+      note: "Trader payable",
+      entryComponent: "TRADER_PAYABLE",
+      billId,
+    });
+  } else if (direction === DIRECTIONS.PAYABLE) {
     if (hasInayat) {
       addLine(lines, account(ACCOUNT_CODES.GOODS_PURCHASED), {
         debit: actual,

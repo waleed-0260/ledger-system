@@ -55,6 +55,9 @@ async function writeResult(tx, billId, item = null) {
       actual_sales_total: totals.actual_sales_total,
       inayat_sale_total: totals.inayat_sale_total,
       displayed_sales_total: totals.displayed_sales_total,
+      cash_sales_total: totals.cash_sales_total,
+      credit_sales_total: totals.credit_sales_total,
+      nags_sold_total: totals.nags_sold_total,
       laaga_enabled: totals.laaga_enabled,
       laaga_rate: totals.laaga_rate,
       laaga_unit: totals.laaga_unit,
@@ -62,6 +65,7 @@ async function writeResult(tx, billId, item = null) {
     },
     deductions,
     item,
+    warnings: await repo.listVehicleWarnings(tx, billId),
   };
 }
 
@@ -105,6 +109,11 @@ async function get(id) {
   if (!bill) throw notFound("bill not found");
 
   const items = await repo.listItems(prisma, id);
+  const vehicle_incoming_items = bill.vehicle_id
+    ? await repo.listIncomingItems(prisma, id)
+    : [];
+  const warnings =
+    bill.status === "draft" ? await repo.listVehicleWarnings(prisma, id) : [];
   const deductions = await repo.listDeductions(prisma, id);
   const due = await repo.findDue(prisma, id);
   const payments = await paymentsRepo.listByBill(prisma, id);
@@ -122,6 +131,8 @@ async function get(id) {
   return {
     ...bill,
     items,
+    vehicle_incoming_items,
+    warnings,
     deductions,
     journal_entry: journalEntry,
     due,
@@ -152,9 +163,33 @@ async function create(payload, actorId) {
         }
       }
 
+      let vehicleId = null;
+      if (payload.vehicle) {
+        let vehicle = await repo.findVehicleForUpdate(
+          tx,
+          payload.vehicle.vehicle_number
+        );
+        if (!vehicle) {
+          vehicle = await repo.insertVehicle(tx, {
+            trader_id: payload.trader_id,
+            vehicle_number: payload.vehicle.vehicle_number,
+            marka: textOrNull(payload.vehicle.marka),
+            arrival_date: payload.vehicle.arrival_date ?? businessToday(),
+          });
+        }
+        const existingBill = await repo.findActiveBillForVehicle(tx, vehicle.id);
+        if (existingBill) {
+          throw conflict(
+            `Vehicle ${payload.vehicle.vehicle_number} already has a non-void bill`
+          );
+        }
+        vehicleId = vehicle.id;
+      }
+
       const id = await repo.insert(tx, {
         trader_id: payload.trader_id,
         purchaser_id: payload.purchaser_id,
+        vehicle_id: vehicleId,
         direction: payload.direction,
         bill_date: payload.bill_date ?? businessToday(),
         notes: textOrNull(payload.notes),
@@ -165,9 +200,38 @@ async function create(payload, actorId) {
         laaga_unit: payload.laaga_unit ?? LAAGA_CONFIG.DEFAULT_UNIT,
       });
 
+      const incomingItems = [];
+      if (payload.vehicle) {
+        for (const incoming of payload.vehicle.incoming_items ?? []) {
+          const product = await stockLedger.validateBillProduct(
+            tx,
+            incoming.product_id,
+            incoming.unit
+          );
+          const item = await repo.insertIncomingItem(tx, {
+            bill_id: id,
+            vehicle_id: vehicleId,
+            product_id: product.product_id,
+            item_name: incoming.item_name,
+            unit: product.unit ?? incoming.unit.trim(),
+            quantity: incoming.quantity,
+          });
+          incomingItems.push(item);
+        }
+      }
+
       await recalculateBill(tx, id);
       const bill = await repo.findById(tx, id);
 
+      for (const item of incomingItems) {
+        await writeAudit(tx, {
+          entityType: "vehicle_incoming_item",
+          entityId: item.id,
+          action: "create",
+          newData: item,
+          actorId,
+        });
+      }
       await writeAudit(tx, {
         entityType: "bill",
         entityId: id,
@@ -176,7 +240,11 @@ async function create(payload, actorId) {
         actorId,
       });
 
-      return bill;
+      return {
+        ...bill,
+        vehicle_incoming_items: incomingItems,
+        warnings: await repo.listVehicleWarnings(tx, id),
+      };
     },
     TX_OPTIONS
   );
@@ -286,10 +354,48 @@ async function cancel(id, actorId) {
   );
 }
 
+async function validateItemPurchaser(tx, bill, payload, oldItem = null) {
+  const isVehicleBill = Boolean(bill.vehicle_id);
+  const hasPaymentInput =
+    payload.payment_type !== undefined || payload.purchaser_id !== undefined;
+  if (!isVehicleBill) {
+    if (hasPaymentInput) {
+      throw badRequest("Purchaser/payment type is only supported for vehicle bills");
+    }
+    return null;
+  }
+
+  const paymentType = payload.payment_type ?? oldItem?.payment_type;
+  const purchaserId =
+    payload.purchaser_id !== undefined
+      ? payload.purchaser_id
+      : oldItem?.purchaser_id ?? null;
+  if (!paymentType) {
+    throw badRequest("payment_type is required for vehicle bill items");
+  }
+  if (paymentType === "cash" && purchaserId != null) {
+    throw badRequest("purchaser_id must be null for cash sales (Naqad)");
+  }
+  if (paymentType === "credit" && purchaserId == null) {
+    throw badRequest("purchaser_id is required for credit sales");
+  }
+  if (paymentType === "credit") {
+    const purchasers = await tx.$queryRawUnsafe(
+      `SELECT id::text AS id, is_active FROM purchasers WHERE id = $1::bigint`,
+      purchaserId
+    );
+    if (!purchasers[0]?.is_active) {
+      throw badRequest("Purchaser not found or inactive");
+    }
+  }
+  return { payment_type: paymentType, purchaser_id: purchaserId };
+}
+
 async function addItem(billId, payload, actorId) {
   return prisma.$transaction(
     async (tx) => {
       const oldBill = await lockDraft(tx, billId);
+      const purchaser = await validateItemPurchaser(tx, oldBill, payload);
       const product = await stockLedger.validateBillProduct(
         tx,
         payload.product_id,
@@ -300,6 +406,8 @@ async function addItem(billId, payload, actorId) {
         bill_id: billId,
         product_id: product.product_id,
         item_name: payload.item_name.trim(),
+        purchaser_id: purchaser?.purchaser_id ?? null,
+        payment_type: purchaser?.payment_type ?? null,
         quantity: payload.quantity,
         unit: product.unit,
         rate: payload.rate,
@@ -331,6 +439,12 @@ async function updateItem(billId, itemId, payload, actorId) {
 
       const oldItem = await repo.findItem(tx, billId, itemId);
       if (!oldItem) throw notFound("item not found");
+      const purchaser = await validateItemPurchaser(
+        tx,
+        oldBill,
+        payload,
+        oldItem
+      );
 
       const product = await stockLedger.validateBillProduct(
         tx,
@@ -353,6 +467,10 @@ async function updateItem(billId, itemId, payload, actorId) {
       }
       if (payload.inayat_sale_value !== undefined) {
         fields.inayat_sale_value = payload.inayat_sale_value;
+      }
+      if (purchaser) {
+        fields.payment_type = purchaser.payment_type;
+        fields.purchaser_id = purchaser.purchaser_id;
       }
 
       if (Object.keys(fields).length === 0) {
@@ -382,6 +500,15 @@ async function updateItem(billId, itemId, payload, actorId) {
     },
     TX_OPTIONS
   );
+}
+
+async function purchaserSummary(id) {
+  const bill = await repo.findById(prisma, id);
+  if (!bill) throw notFound("bill not found");
+  return {
+    bill_id: bill.id,
+    rows: await repo.purchaserSummary(prisma, id),
+  };
 }
 
 async function deleteItem(billId, itemId, actorId) {
@@ -591,6 +718,47 @@ async function postingPreview(id) {
   };
 }
 
+async function validateVehicleBillConfirm(tx, bill, items) {
+  if (!bill.vehicle_id) return;
+  if (bill.direction !== "payable_to_trader") {
+    throw badRequest("Vehicle bills must be payable to the trader");
+  }
+
+  for (const item of items) {
+    if (item.payment_type === "cash") {
+      if (item.purchaser_id != null) {
+        throw badRequest("purchaser_id must be null for cash sales (Naqad)");
+      }
+      continue;
+    }
+    if (item.payment_type !== "credit" || item.purchaser_id == null) {
+      throw badRequest(
+        "Each vehicle bill item must be cash (Naqad) or have a purchaser for credit"
+      );
+    }
+    const purchasers = await tx.$queryRawUnsafe(
+      `SELECT is_active FROM purchasers WHERE id = $1::bigint`,
+      item.purchaser_id
+    );
+    if (!purchasers[0]?.is_active) {
+      throw badRequest("Purchaser not found or inactive");
+    }
+  }
+
+  const warnings = await repo.listVehicleWarnings(tx, bill.id);
+  if (warnings.length > 0) {
+    const details = warnings
+      .map(
+        (warning) =>
+          `${warning.product_name}: sold ${warning.sold_nags}, incoming ${warning.incoming_nags}`
+      )
+      .join("; ");
+    throw badRequest(`Sold nags exceed vehicle incoming nags: ${details}`, {
+      warnings,
+    });
+  }
+}
+
 async function confirm(id, actorId) {
   return prisma.$transaction(
     async (tx) => {
@@ -613,6 +781,7 @@ async function confirm(id, actorId) {
       if (new Decimal(bill.net_amount).isNegative()) {
         throw badRequest("Deductions exceed gross amount");
       }
+      await validateVehicleBillConfirm(tx, bill, items);
       if (!bill.trader.is_active) {
         throw badRequest("Trader is inactive");
       }
@@ -629,12 +798,17 @@ async function confirm(id, actorId) {
         }
       }
 
+      const stockReceiving = bill.vehicle_id
+        ? await stockLedger.receiveVehicleBillItems(tx, { bill, actorId })
+        : null;
       const stockEntries = await stockLedger.applyBillSale(tx, {
         bill,
         items,
         actorId,
+        receivingId: stockReceiving?.receiving_id ?? null,
       });
       await repo.setConfirmed(tx, id, actorId);
+      await repo.setVehicleStatus(tx, bill.vehicle_id, "billed");
       const posting = await postBillConfirmation(tx, id, actorId);
       const expenseEntries = await postBillExpenses(tx, bill, deductions, actorId);
       const laagaEntry = await postBillLaaga(tx, bill, actorId);
@@ -650,12 +824,16 @@ async function confirm(id, actorId) {
         actorId,
       });
 
+      const purchaserResult = bill.vehicle_id
+        ? { purchaser_entries: purchaserEntry }
+        : { purchaser_entry: purchaserEntry };
       return {
         bill: updated,
         journal_entry: posting.entry,
         due: posting.due,
         expense_entries: [...expenseEntries, ...(laagaEntry ? [laagaEntry] : [])],
-        purchaser_entry: purchaserEntry,
+        ...purchaserResult,
+        ...(stockReceiving ? { stock_receiving: stockReceiving } : {}),
         stock_entries: stockEntries,
       };
     },
@@ -686,6 +864,7 @@ async function voidBill(id, reason, actorId) {
         reason,
       });
       await repo.setVoided(tx, id, reason);
+      await repo.setVehicleStatus(tx, bill.vehicle_id, "void");
       if (due) await repo.voidDue(tx, id);
 
       const updated = await repo.findById(tx, id);
@@ -699,11 +878,14 @@ async function voidBill(id, reason, actorId) {
         actorId,
       });
 
+      const purchaserResult = bill.vehicle_id
+        ? { purchaser_reversals: purchaserReversal }
+        : { purchaser_reversal: purchaserReversal };
       return {
         bill: updated,
         journal_entry: reversal,
         expense_reversals: expenseReversals,
-        purchaser_reversal: purchaserReversal,
+        ...purchaserResult,
         stock_reversals: stockReversals,
         due: due ? { ...due, status: "void" } : null,
       };
@@ -933,6 +1115,7 @@ async function inayatReport({ from, to, traderId, includeCancelled }) {
 module.exports = {
   list,
   get,
+  purchaserSummary,
   create,
   update,
   cancel,

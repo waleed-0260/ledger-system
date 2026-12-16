@@ -13,7 +13,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "db:migrate": "node db/migrate.js",
-    "test": "node --test test/postingRules.test.js test/inayatCalculator.test.js test/laagaCalculator.test.js test/customerBillSerializer.test.js test/stockRules.test.js test/purchaserBillCollections.test.js",
+    "test": "node --test test/postingRules.test.js test/inayatCalculator.test.js test/laagaCalculator.test.js test/customerBillSerializer.test.js test/stockRules.test.js test/purchaserBillCollections.test.js test/billsSchema.test.js",
     "test:integration": "node --test --test-reporter=spec test/integration/ledger.integration.test.js",
     "verify:ledger": "node scripts/verify-ledger.js"
   },
@@ -23,11 +23,13 @@
   "description": "Simple Node.js backend API with Prisma + Neon",
   "dependencies": {
     "@prisma/adapter-neon": "^6.19.3",
+    "@prisma/adapter-pg": "^6.19.3",
     "@prisma/client": "^6.7.0",
     "cors": "^2.8.5",
     "decimal.js": "^10.6.0",
     "dotenv": "^16.5.0",
     "express": "^4.21.2",
+    "pg": "^8.23.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {

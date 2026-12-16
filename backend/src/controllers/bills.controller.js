@@ -28,6 +28,11 @@ const get = asyncHandler(async (req, res) => {
   res.json(await service.get(id));
 });
 
+const purchaserSummary = asyncHandler(async (req, res) => {
+  const id = parse(idSchema, req.params.id);
+  res.json(await service.purchaserSummary(id));
+});
+
 const create = asyncHandler(async (req, res) => {
   const body = parse(createBillSchema, req.body);
   const bill = await service.create(body, getActor(req));
@@ -186,6 +191,7 @@ const printBill = asyncHandler(async (req, res) => {
 module.exports = {
   list,
   get,
+  purchaserSummary,
   create,
   update,
   cancel,

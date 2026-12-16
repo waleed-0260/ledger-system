@@ -344,6 +344,76 @@ async function outstanding() {
 }
 
 async function postBill(tx, bill, actorId) {
+  if (bill.vehicle_id) {
+    const purchaserTotals = await tx.$queryRawUnsafe(
+      `SELECT purchaser_id::text AS purchaser_id,
+              SUM(displayed_sales_amount)::text AS amount
+         FROM bill_items
+        WHERE bill_id = $1::bigint
+          AND payment_type = 'credit'
+          AND purchaser_id IS NOT NULL
+        GROUP BY purchaser_id
+        ORDER BY purchaser_id`,
+      bill.id
+    );
+    const entries = [];
+    for (const total of purchaserTotals) {
+      const purchaser = await lockPurchaser(tx, total.purchaser_id);
+      if (!purchaser) throw badRequest("purchaser does not exist");
+      if (!purchaser.is_active) throw badRequest("purchaser is inactive");
+
+      const amount = new Decimal(String(total.amount));
+      if (!amount.gt(0)) continue;
+
+      const existing = await tx.$queryRawUnsafe(
+        `SELECT id::text AS id, entry_date::text AS entry_date,
+                purchaser_id::text AS purchaser_id, bill_id::text AS bill_id,
+                bill_no, entry_type, description, debit::text AS debit,
+                credit::text AS credit, opening_balance::text AS opening_balance,
+                closing_balance::text AS closing_balance, payment_status,
+                source_type, source_id::text AS source_id, is_reversal,
+                reverses_entry_id::text AS reverses_entry_id, notes,
+                created_by::text AS created_by, created_at
+           FROM purchaser_ledger_entries
+          WHERE source_type = 'bill' AND source_id = $1::bigint
+            AND purchaser_id = $2::bigint AND entry_type = 'sale'
+          LIMIT 1`,
+        bill.id,
+        total.purchaser_id
+      );
+      if (existing[0]) {
+        if (!new Decimal(existing[0].debit).eq(amount)) {
+          throw conflict("Purchaser bill entry already exists with a different amount");
+        }
+        entries.push(existing[0]);
+        continue;
+      }
+
+      const entry = await insertEntry(tx, {
+        entryDate: bill.bill_date,
+        purchaserId: total.purchaser_id,
+        billId: bill.id,
+        billNo: bill.bill_no,
+        entryType: "sale",
+        description: `Bill ${bill.bill_no}`,
+        debit: amount.toFixed(2),
+        sourceType: "bill",
+        sourceId: bill.id,
+        notes: `Auto-posted from bill ${bill.bill_no}`,
+        createdBy: actorId,
+      });
+      await writeAudit(tx, {
+        entityType: "purchaser_ledger",
+        entityId: total.purchaser_id,
+        action: "bill_post",
+        newData: { bill_id: bill.id, entry },
+        actorId,
+      });
+      entries.push(entry);
+    }
+    return entries;
+  }
+
   if (!bill.purchaser_id) return null;
   const purchaser = await lockPurchaser(tx, bill.purchaser_id);
   if (!purchaser) throw badRequest("purchaser does not exist");
@@ -434,6 +504,59 @@ async function reverseBillPayment(tx, { bill, payment, reason }, actorId) {
 }
 
 async function reverseBill(tx, bill, reason, actorId) {
+  if (bill.vehicle_id) {
+    const originals = await tx.$queryRawUnsafe(
+      `SELECT id::text AS id, purchaser_id::text AS purchaser_id,
+              debit::text AS debit
+         FROM purchaser_ledger_entries
+        WHERE source_type = 'bill' AND source_id = $1::bigint
+          AND entry_type = 'sale' AND is_reversal = FALSE
+        ORDER BY purchaser_id, id`,
+      bill.id
+    );
+    const reversals = [];
+    for (const original of originals) {
+      const purchaser = await lockPurchaser(tx, original.purchaser_id);
+      if (!purchaser) throw badRequest("purchaser does not exist");
+
+      const existing = await tx.$queryRawUnsafe(
+        `SELECT id::text AS id FROM purchaser_ledger_entries
+          WHERE source_type = 'bill_reversal' AND source_id = $1::bigint
+            AND purchaser_id = $2::bigint
+            AND entry_type = 'return_refund'
+          LIMIT 1`,
+        bill.id,
+        original.purchaser_id
+      );
+      if (existing[0]) continue;
+
+      const entry = await insertEntry(tx, {
+        entryDate: bill.bill_date,
+        purchaserId: original.purchaser_id,
+        billId: bill.id,
+        billNo: bill.bill_no,
+        entryType: "return_refund",
+        description: `Reversal of bill ${bill.bill_no}`,
+        credit: original.debit,
+        sourceType: "bill_reversal",
+        sourceId: bill.id,
+        isReversal: true,
+        reversesEntryId: original.id,
+        notes: reason,
+        createdBy: actorId,
+      });
+      await writeAudit(tx, {
+        entityType: "purchaser_ledger",
+        entityId: original.purchaser_id,
+        action: "bill_reverse",
+        newData: { bill_id: bill.id, entry, reason },
+        actorId,
+      });
+      reversals.push(entry);
+    }
+    return reversals;
+  }
+
   if (!bill.purchaser_id) return null;
   const original = await tx.$queryRawUnsafe(
     `SELECT id::text AS id,debit::text AS debit
