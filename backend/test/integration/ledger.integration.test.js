@@ -189,34 +189,62 @@ test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) =>
       assert.equal(reversedRows[1].credit, "1000.00");
       assert.equal(reversedRows[1].is_reversal, true);
 
+      const collectionBill = expectStatus(await request("POST", "/api/bills", {
+        trader_id: fx.t1,
+        purchaser_id: secondPurchaser.id,
+        direction: "receivable_from_trader",
+        bill_date: "2026-01-11",
+      }), 201);
+      expectStatus(await request("POST", `/api/bills/${collectionBill.id}/items`, {
+        item_name: "Rice",
+        quantity: "1",
+        unit: "kg",
+        rate: "7000.00",
+      }), 201);
+      const collectionConfirm = expectStatus(await request(
+        "POST",
+        `/api/bills/${collectionBill.id}/confirm`
+      ), 200);
+      assert.equal(collectionConfirm.purchaser_entry.debit, "7000.00");
+
       const receiptKey = "PUR-API-RECEIPT-1";
       const receiptPayload = {
         receipt_date: "2026-01-11",
-        amount: "100.00",
+        amount: "2000.00",
         idempotency_key: receiptKey,
         notes: "test receipt",
       };
       const receipt = expectStatus(await request(
         "POST",
-        `/api/ledgers/purchasers/${purchaser.id}/receipt`,
+        `/api/ledgers/purchasers/${secondPurchaser.id}/receipt`,
         receiptPayload
       ), 200);
       assert.equal(receipt.idempotent_replay, false);
       const replay = expectStatus(await request(
         "POST",
-        `/api/ledgers/purchasers/${purchaser.id}/receipt`,
+        `/api/ledgers/purchasers/${secondPurchaser.id}/receipt`,
         receiptPayload
       ), 200);
       assert.equal(replay.idempotent_replay, true);
+      const collectionView = expectStatus(await request(
+        "GET",
+        `/api/bills/${collectionBill.id}`
+      ), 200);
+      assert.deepEqual(collectionView.purchaser_collection, {
+        billed_amount: "7000.00",
+        paid_amount: "2000.00",
+        outstanding_amount: "5000.00",
+      });
       const receiptEntries = await prisma.$queryRawUnsafe(
-        `SELECT id::text AS id,source_id::text AS source_id
+        `SELECT id::text AS id,source_id::text AS source_id,credit::text AS credit
            FROM purchaser_ledger_entries
           WHERE purchaser_id=$1::bigint AND source_type='receipt'
             AND notes=$2`,
-        purchaser.id,
+        secondPurchaser.id,
         `idempotency:${receiptKey}`
       );
       assert.equal(receiptEntries.length, 1);
+      assert.equal(receiptEntries[0].credit, "2000.00");
       const receiptJournals = await prisma.$queryRawUnsafe(
         `SELECT id::text AS id
            FROM journal_entries

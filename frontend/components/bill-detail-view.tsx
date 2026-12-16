@@ -310,6 +310,22 @@ function BillSummary({
           </div>
         </>
       )}
+      {bill.purchaser_collection && (
+        <>
+          <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+            <span>Purchaser paid</span>
+            <span className="tabular-nums">
+              {formatPKR(bill.purchaser_collection.paid_amount)}
+            </span>
+          </div>
+          <div className="flex justify-between font-semibold">
+            <span className="text-zinc-500">Purchaser outstanding</span>
+            <span className="tabular-nums">
+              {formatPKR(bill.purchaser_collection.outstanding_amount)}
+            </span>
+          </div>
+        </>
+      )}
       <p className={cn("text-sm", negative ? "text-red-600" : "text-zinc-600 dark:text-zinc-300")}>
         {message}
       </p>

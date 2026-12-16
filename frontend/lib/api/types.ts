@@ -205,6 +205,11 @@ export type BillDetail = Bill & {
   journal_entry: JournalEntry | null;
   due: BillDue | null;
   payments: Payment[];
+  purchaser_collection: {
+    billed_amount: string;
+    paid_amount: string;
+    outstanding_amount: string;
+  } | null;
 };
 
 export type BillTotals = {

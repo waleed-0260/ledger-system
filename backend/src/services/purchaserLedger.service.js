@@ -2,6 +2,7 @@ const Decimal = require("decimal.js");
 const { prisma } = require("../db");
 const { writeAudit } = require("../lib/audit");
 const { badRequest, notFound, conflict } = require("../lib/errors");
+const { calculateBillCollections } = require("./purchaserBillCollections");
 
 const TX_OPTIONS = { maxWait: 10000, timeout: 30000 };
 
@@ -163,6 +164,19 @@ async function statement(id, { from, to, page, limit }) {
     purchaser, page, limit, total: count[0]?.total ?? 0,
     balance: await balance(prisma, id), rows,
   };
+}
+
+async function billCollection(db, purchaserId, billId) {
+  const entries = await db.$queryRawUnsafe(
+    `SELECT id::text AS id,entry_date::text AS entry_date,
+            bill_id::text AS bill_id,entry_type,source_type,
+            debit::text AS debit,credit::text AS credit
+       FROM purchaser_ledger_entries
+      WHERE purchaser_id=$1::bigint
+      ORDER BY entry_date ASC,id ASC`,
+    purchaserId
+  );
+  return calculateBillCollections(entries).get(String(billId)) ?? null;
 }
 
 async function receipt(id, payload, actorId) {
@@ -406,6 +420,6 @@ async function recalculate(actorId) {
 }
 
 module.exports = {
-  create, list, get, statement, receipt, adjustment, returnRefund,
+  create, list, get, statement, billCollection, receipt, adjustment, returnRefund,
   outstanding, postBill, reverseBill, recalculate,
 };

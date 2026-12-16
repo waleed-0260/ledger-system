@@ -13,7 +13,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "db:migrate": "node db/migrate.js",
-    "test": "node --test test/postingRules.test.js test/inayatCalculator.test.js test/laagaCalculator.test.js test/customerBillSerializer.test.js test/stockRules.test.js",
+    "test": "node --test test/postingRules.test.js test/inayatCalculator.test.js test/laagaCalculator.test.js test/customerBillSerializer.test.js test/stockRules.test.js test/purchaserBillCollections.test.js",
     "test:integration": "node --test --test-reporter=spec test/integration/ledger.integration.test.js",
     "verify:ledger": "node scripts/verify-ledger.js"
   },

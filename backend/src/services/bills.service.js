@@ -108,6 +108,10 @@ async function get(id) {
   const deductions = await repo.listDeductions(prisma, id);
   const due = await repo.findDue(prisma, id);
   const payments = await paymentsRepo.listByBill(prisma, id);
+  const purchaser_collection =
+    bill.purchaser_id && bill.status === "confirmed"
+      ? await purchaserLedger.billCollection(prisma, bill.purchaser_id, id)
+      : null;
 
   let journalEntry = null;
   const postEntryId = await repo.findPostEntryId(prisma, id);
@@ -122,6 +126,7 @@ async function get(id) {
     journal_entry: journalEntry,
     due,
     payments,
+    purchaser_collection,
   };
 }
 
