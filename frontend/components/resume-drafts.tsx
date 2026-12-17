@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { listBills } from "@/lib/api/bills";
 import { formatDate, formatPKR } from "@/lib/format";
+import { Bi } from "@/lib/i18n/bi";
 import { card } from "./ui";
 
 export function ResumeDrafts({ limit = 10 }: { limit?: number }) {
@@ -23,7 +24,7 @@ export function ResumeDrafts({ limit = 10 }: { limit?: number }) {
 
       <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
         {isPending && (
-          <div className="px-4 py-6 text-sm text-zinc-500">Loading drafts...</div>
+          <div className="px-4 py-6 text-sm text-zinc-500"><Bi k="state.loading" /></div>
         )}
         {isError && (
           <div className="px-4 py-6 text-sm text-red-600">

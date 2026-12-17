@@ -6,6 +6,7 @@ import { createPurchaser, listPurchasers, type Purchaser } from "@/lib/api/purch
 import { ApiError } from "@/lib/api/client";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { formatPKR } from "@/lib/format";
+import { Bi, biText } from "@/lib/i18n/bi";
 import { FormField } from "./primitives";
 import { Modal } from "./modal";
 import { btnPrimary, btnSecondary, cn, input, label } from "./ui";
@@ -56,13 +57,13 @@ export function PurchaserCombobox({ value, onChange, disabled = false }: Props) 
 
   return (
     <div>
-      <FormField label="Buyer / Purchaser" htmlFor={inputId}>
+      <FormField label={<Bi k="purchaser.buyers" />} htmlFor={inputId}>
         <div ref={containerRef} className="relative">
           {value && !open ? (
             <div className="flex items-center justify-between gap-3 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 dark:border-emerald-800 dark:bg-emerald-950/40">
               <div className="min-w-0">
                 <div className="truncate text-sm font-medium">{value.buyer_number ?? value.code} - {value.name}{value.phone ? ` - ${value.phone}` : ""}</div>
-                <div className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">Current balance: {selectedDetails?.balance != null ? formatPKR(selectedDetails.balance) : value.balance != null ? formatPKR(value.balance) : isFetching ? "Loading..." : "-"}</div>
+                <div className="mt-1 text-xs text-zinc-600 dark:text-zinc-300"><Bi k="purchaser.balance" />: {selectedDetails?.balance != null ? formatPKR(selectedDetails.balance) : value.balance != null ? formatPKR(value.balance) : isFetching ? <Bi k="state.loading" /> : "-"}</div>
               </div>
               {!disabled && <div className="flex shrink-0 gap-2"><button type="button" className={btnSecondary} onClick={() => { setQuery(value.buyer_number ?? value.code); setOpen(true); }}>Change</button><button type="button" className={btnSecondary} onClick={() => { onChange(null); setQuery(""); }}>Clear</button></div>}
             </div>
@@ -73,28 +74,28 @@ export function PurchaserCombobox({ value, onChange, disabled = false }: Props) 
                 role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId} />
               {open && term.length >= 1 && (
                 <div id={listId} role="listbox" className="absolute z-40 mt-1 max-h-72 w-full overflow-auto rounded-md border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
-                  {isFetching && results.length === 0 && <div className="px-3 py-2 text-sm text-zinc-500">Searching...</div>}
-                  {!isFetching && results.length === 0 && <div className="px-3 py-2 text-sm text-zinc-500">No buyers match "{term}".</div>}
+                  {isFetching && results.length === 0 && <div className="px-3 py-2 text-sm text-zinc-500"><Bi k="state.loading" /></div>}
+                  {!isFetching && results.length === 0 && <div className="px-3 py-2 text-sm text-zinc-500">No buyers match &quot;{term}&quot;.</div>}
                   {results.map((purchaser, index) => (
                     <button key={purchaser.id} type="button" role="option" aria-selected={index === highlight} onMouseEnter={() => setHighlight(index)} onClick={() => choose(purchaser)} className={cn("flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm", index === highlight ? "bg-emerald-50 dark:bg-emerald-950/40" : "hover:bg-zinc-50 dark:hover:bg-zinc-800")}>
                       <span className="min-w-0 truncate"><span className="font-medium">{purchaser.buyer_number ?? purchaser.code} - {purchaser.name}</span>{purchaser.phone && <span className="ml-2 text-xs text-zinc-500">{purchaser.phone}</span>}</span>
                       <span className="shrink-0 text-xs text-zinc-500">{formatPKR(purchaser.balance ?? "0")}</span>
                     </button>
                   ))}
-                  <button type="button" onClick={() => { setCreateError(null); setModalOpen(true); }} className="w-full border-t border-zinc-200 px-3 py-2 text-left text-sm font-medium text-emerald-700 hover:bg-emerald-50 dark:border-zinc-700 dark:text-emerald-400 dark:hover:bg-emerald-950/40">+ New buyer</button>
+                  <button type="button" onClick={() => { setCreateError(null); setModalOpen(true); }} className="w-full border-t border-zinc-200 px-3 py-2 text-left text-sm font-medium text-emerald-700 hover:bg-emerald-50 dark:border-zinc-700 dark:text-emerald-400 dark:hover:bg-emerald-950/40">+ <Bi k="purchaser.add" layout="stacked" /></button>
                 </div>
               )}
-              {(!open || term.length < 1) && <button type="button" onClick={() => { setCreateError(null); setModalOpen(true); }} className="mt-2 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">+ New buyer</button>}
+              {(!open || term.length < 1) && <button type="button" onClick={() => { setCreateError(null); setModalOpen(true); }} className="mt-2 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">+ <Bi k="purchaser.add" layout="stacked" /></button>}
             </>
           )}
         </div>
       </FormField>
-      <Modal open={modalOpen} title="New buyer" onClose={() => setModalOpen(false)} footer={<><button type="button" className={btnSecondary} onClick={() => setModalOpen(false)}>Cancel</button><button type="submit" form="new-purchaser-form" className={btnPrimary} disabled={!name.trim() || create.isPending}>{create.isPending ? "Saving..." : "Create buyer"}</button></>}>
+      <Modal open={modalOpen} title={<Bi k="purchaser.add" />} ariaLabel={biText("purchaser.add")} onClose={() => setModalOpen(false)} footer={<><button type="button" className={btnSecondary} onClick={() => setModalOpen(false)}><Bi k="action.cancel" layout="stacked" /></button><button type="submit" form="new-purchaser-form" className={btnPrimary} disabled={!name.trim() || create.isPending}>{create.isPending ? <Bi k="state.loading" layout="stacked" /> : <Bi k="purchaser.add" layout="stacked" />}</button></>}>
         {createError && <div className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">{createError}</div>}
         <form id="new-purchaser-form" className="space-y-3" onSubmit={(event) => { event.preventDefault(); if (!name.trim()) return; create.mutate({ name: name.trim(), phone: phone.trim() || null, address: address.trim() || null, default_payment_type: "credit", opening_balance: "0", confirm_duplicate: false }); }}>
-          <div><label className={label} htmlFor="new-purchaser-name">Name</label><input id="new-purchaser-name" className={input} value={name} onChange={(event) => setName(event.target.value)} autoFocus /></div>
-          <div><label className={label} htmlFor="new-purchaser-phone">Phone</label><input id="new-purchaser-phone" className={input} value={phone} onChange={(event) => setPhone(event.target.value)} /></div>
-          <div><label className={label} htmlFor="new-purchaser-address">Address</label><input id="new-purchaser-address" className={input} value={address} onChange={(event) => setAddress(event.target.value)} /></div>
+          <div><label className={label} htmlFor="new-purchaser-name"><Bi k="purchaser.name" /></label><input id="new-purchaser-name" className={input} value={name} onChange={(event) => setName(event.target.value)} autoFocus /></div>
+          <div><label className={label} htmlFor="new-purchaser-phone"><Bi k="purchaser.phone" /></label><input id="new-purchaser-phone" className={input} value={phone} onChange={(event) => setPhone(event.target.value)} /></div>
+          <div><label className={label} htmlFor="new-purchaser-address"><Bi k="purchaser.address" /></label><input id="new-purchaser-address" className={input} value={address} onChange={(event) => setAddress(event.target.value)} /></div>
         </form>
       </Modal>
     </div>

@@ -1,20 +1,22 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Bi } from "@/lib/i18n/bi";
 import { cn } from "./ui";
 
-const TABS: { href: string; label: string; activePrefix?: string }[] = [
-  { href: "/accounting/trader-ledger", label: "Trader ledger" },
-  { href: "/accounting/general-ledger", label: "Account book" },
+const TABS: { href: string; label: ReactNode; activePrefix?: string }[] = [
+  { href: "/accounting/trader-ledger", label: <Bi k="trader.ledger" layout="stacked" /> },
+  { href: "/accounting/general-ledger", label: <Bi k="ledger.general" layout="stacked" /> },
   { href: "/accounting/dues", label: "Credit / payable" },
-  { href: "/accounting/cash-book", label: "Cash book" },
-  { href: "/accounting/history", label: "History" },
+  { href: "/accounting/cash-book", label: <Bi k="ledger.cashBook" layout="stacked" /> },
+  { href: "/accounting/history", label: <Bi k="ledger.history" layout="stacked" /> },
   { href: "/accounting/trial-balance", label: "Trial balance" },
-  { href: "/accounting/inayat-sale", label: "Inayat Sale" },
+  { href: "/accounting/inayat-sale", label: <Bi k="field.inayatSale" layout="stacked" /> },
   {
     href: "/accounting/reports/daily-sales",
-    label: "Reports",
+    label: <Bi k="report.title" layout="stacked" />,
     activePrefix: "/accounting/reports",
   },
 ];

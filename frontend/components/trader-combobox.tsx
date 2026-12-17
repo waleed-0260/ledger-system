@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listTraders } from "@/lib/api/traders";
 import type { Trader, TraderSummary } from "@/lib/api/types";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { Bi } from "@/lib/i18n/bi";
 import { btnSecondary, cn, input } from "./ui";
 import { TraderFormModal } from "./trader-form-modal";
 
@@ -119,7 +120,7 @@ export function TraderCombobox({ value, onSelect, onClear }: Props) {
           className="absolute z-40 mt-1 max-h-72 w-full overflow-auto rounded-md border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
         >
           {isFetching && results.length === 0 && (
-            <div className="px-3 py-2 text-sm text-zinc-500">Searching...</div>
+            <div className="px-3 py-2 text-sm text-zinc-500"><Bi k="state.loading" /></div>
           )}
 
           {!isFetching && results.length === 0 && (
@@ -164,7 +165,7 @@ export function TraderCombobox({ value, onSelect, onClear }: Props) {
               onClick={() => setModalOpen(true)}
               className="w-full px-3 py-2 text-left text-sm font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
             >
-              + Register new trader
+              + <Bi k="trader.add" layout="stacked" />
             </button>
           </div>
         </div>

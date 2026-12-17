@@ -3,8 +3,8 @@
 export type Purchaser = { id: string; code: string; buyer_number?: string; name: string; phone: string | null; address: string | null; is_active: boolean; credit_limit: string | null; default_payment_type?: "cash" | "credit" | "bank"; notes?: string | null; opening_balance?: string; created_at: string; balance?: string };
 export type BuyerPaymentType = "cash" | "credit" | "bank";
 export type BuyerSummary = { total: number; active: number; inactive: number; totalOutstanding: string; inactiveWithBalance: number; cash_default_count?: number; credit_default_count?: number; total_receivable?: string };
-export type BuyerInput = { name: string; phone?: string | null; address?: string | null; credit_limit?: string | null; default_payment_type?: BuyerPaymentType; notes?: string | null; opening_balance?: string; opening_date?: string; confirm_duplicate?: boolean };
-export type BuyerUpdate = Partial<Pick<BuyerInput, "name" | "phone" | "address" | "credit_limit" | "default_payment_type" | "notes">> & { is_active?: boolean; confirm_duplicate?: boolean };
+export type BuyerInput = { name: string; phone?: string | null; address?: string | null; credit_limit?: string | null; default_payment_type?: BuyerPaymentType; notes?: string | null; opening_balance?: string; opening_credit?: string; opening_date?: string; confirm_duplicate?: boolean };
+export type BuyerUpdate = Partial<Pick<BuyerInput, "name" | "phone" | "address" | "credit_limit" | "default_payment_type" | "notes">> & { debit?: string; credit?: string; is_active?: boolean; confirm_duplicate?: boolean };
 export type DuplicateWarning = { duplicate_warning: true; matches: Purchaser[] };
 export type PurchaserList = { rows: Purchaser[]; total: number; summary?: BuyerSummary };
 export type PurchaserStatement = { purchaser: Purchaser; opening_balance: string; closing_balance: string; balance: string; rows: PurchaserStatementRow[]; total: number; page: number; limit: number };
@@ -35,13 +35,13 @@ export function getPurchaserStatement(id: string, params?: { from?: string; to?:
 }
 export async function createPurchaser(body: BuyerInput) {
   try {
-    return await apiRequest<Purchaser | DuplicateWarning>("/api/purchasers", { method: "POST", body: JSON.stringify(body) });
+    return await apiRequest<Purchaser | DuplicateWarning>("/api/purchasers", { method: "POST", body });
   } catch (e: any) {
     if (e?.status === 409 && e?.data?.duplicate_warning) return e.data as DuplicateWarning;
     throw e;
   }
 }
-export function updatePurchaser(id: string, body: BuyerUpdate) { return apiRequest<Purchaser>(`/api/purchasers/${id}`, { method: "PATCH", body: JSON.stringify(body) }); }
+export function updatePurchaser(id: string, body: BuyerUpdate) { return apiRequest<Purchaser>(`/api/purchasers/${id}`, { method: "PATCH", body }); }
 export function deactivatePurchaser(id: string) { return apiRequest<Purchaser>(`/api/purchasers/${id}`, { method: "DELETE" }); }
 export function reactivatePurchaser(id: string) { return apiRequest<Purchaser>(`/api/purchasers/${id}/reactivate`, { method: "POST" }); }
-export function receivePurchaserReceipt(id: string, body: { receipt_date: string; amount: string; idempotency_key: string; notes: string | null }) { return apiRequest(`/api/purchasers/${id}/receipt`, { method: "POST", body: JSON.stringify(body) }); }
+export function receivePurchaserReceipt(id: string, body: { receipt_date: string; amount: string; idempotency_key: string; notes: string | null }) { return apiRequest(`/api/purchasers/${id}/receipt`, { method: "POST", body }); }

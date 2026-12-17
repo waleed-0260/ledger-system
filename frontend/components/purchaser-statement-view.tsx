@@ -6,6 +6,7 @@ import { getPurchaserStatement, receivePurchaserReceipt } from "@/lib/api/purcha
 import { ApiError } from "@/lib/api/client";
 import { formatDate, formatPKR } from "@/lib/format";
 import { tBuyer } from "@/lib/i18n/buyers";
+import { Bi } from "@/lib/i18n/bi";
 import { btnPrimary, btnSecondary, card, input } from "./ui";
 import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
 import { Pagination } from "./pagination";
@@ -45,43 +46,43 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
   return (
     <div className="space-y-4">
       <PageHeader
-        title={`${statement.data?.purchaser.name ?? t("title")}`}
+        title={statement.data?.purchaser.name ?? <Bi k="purchaser.plural" />}
         description={statement.data?.purchaser.buyer_number ?? statement.data?.purchaser.code}
-        actions={<Pill tone={(Number(statement.data?.balance ?? 0) > 0) ? "warning" : "success"} size="md">{t("balanceBadge")}: {formatPKR(statement.data?.balance ?? "0")}</Pill>}
+        actions={<Pill tone={(Number(statement.data?.balance ?? 0) > 0) ? "warning" : "success"} size="md"><Bi k="purchaser.balance" />: {formatPKR(statement.data?.balance ?? "0")}</Pill>}
       />
 
       <section className={`${card} p-4`}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-          <div><div className="text-xs text-zinc-500">{t("phone")}</div><div>{statement.data?.purchaser.phone ?? "-"}</div></div>
-          <div><div className="text-xs text-zinc-500">{t("address")}</div><div>{statement.data?.purchaser.address ?? "-"}</div></div>
+          <div><div className="text-xs text-zinc-500"><Bi k="purchaser.phone" /></div><div>{statement.data?.purchaser.phone ?? "-"}</div></div>
+          <div><div className="text-xs text-zinc-500"><Bi k="purchaser.address" /></div><div>{statement.data?.purchaser.address ?? "-"}</div></div>
           <div><div className="text-xs text-zinc-500">{t("defaultPaymentType")}</div><div>{statement.data?.purchaser.default_payment_type ?? "credit"}</div></div>
           <div><div className="text-xs text-zinc-500">{t("status")}</div><div>{statement.data?.purchaser.is_active ? t("active") : t("inactive")}</div></div>
         </div>
-        {statement.data?.purchaser.notes && <div className="mt-3 text-sm"><span className="text-zinc-500">{t("notes")}: </span>{statement.data.purchaser.notes}</div>}
+        {statement.data?.purchaser.notes && <div className="mt-3 text-sm"><span className="text-zinc-500"><Bi k="common.notes" />: </span>{statement.data.purchaser.notes}</div>}
       </section>
 
       <section className={`${card} p-4 print:hidden`}>
         <div className="grid gap-3 sm:grid-cols-5">
-          <FormField label="From" htmlFor="p-from"><input id="p-from" type="date" className={input} value={from} onChange={e => { setFrom(e.target.value); setPage(1); }} /></FormField>
-          <FormField label="To" htmlFor="p-to"><input id="p-to" type="date" className={input} value={to} onChange={e => { setTo(e.target.value); setPage(1); }} /></FormField>
+          <FormField label={<Bi k="report.dateFrom" />} htmlFor="p-from"><input id="p-from" type="date" className={input} value={from} onChange={e => { setFrom(e.target.value); setPage(1); }} /></FormField>
+          <FormField label={<Bi k="report.dateTo" />} htmlFor="p-to"><input id="p-to" type="date" className={input} value={to} onChange={e => { setTo(e.target.value); setPage(1); }} /></FormField>
           <FormField label="Receipt date" htmlFor="p-receipt-date"><input id="p-receipt-date" type="date" className={input} value={receiptDate} onChange={e => setReceiptDate(e.target.value)} /></FormField>
-          <FormField label="Amount" htmlFor="p-amount"><input id="p-amount" className={input} value={amount} onChange={e => { receiptInputChanged(); setAmount(e.target.value); }} /></FormField>
-          <FormField label="Notes" htmlFor="p-notes"><input id="p-notes" className={input} value={notes} onChange={e => { receiptInputChanged(); setNotes(e.target.value); }} /></FormField>
+          <FormField label={<Bi k="common.amount" />} htmlFor="p-amount"><input id="p-amount" className={input} value={amount} onChange={e => { receiptInputChanged(); setAmount(e.target.value); }} /></FormField>
+          <FormField label={<Bi k="common.notes" />} htmlFor="p-notes"><input id="p-notes" className={input} value={notes} onChange={e => { receiptInputChanged(); setNotes(e.target.value); }} /></FormField>
         </div>
         {receiptError && <p className="mt-2 text-sm text-red-600">{receiptError}</p>}
         <div className="mt-3 flex gap-2">
-          <button type="button" className={btnPrimary} disabled={!receiptDate || !amount || receipt.isPending} onClick={submitReceipt}>{receipt.isPending ? "Receiving..." : "Receive payment"}</button>
-          <button type="button" className={btnSecondary} onClick={() => window.print()}>{t("printStatement")}</button>
+          <button type="button" className={btnPrimary} disabled={!receiptDate || !amount || receipt.isPending} onClick={submitReceipt}>{receipt.isPending ? <Bi k="state.loading" layout="stacked" /> : <Bi k="pay.receive" layout="stacked" />}</button>
+          <button type="button" className={btnSecondary} onClick={() => window.print()}><Bi k="report.print" layout="stacked" /></button>
         </div>
         <p className="mt-2 text-xs text-zinc-500">{t("statementHint")}</p>
       </section>
 
       <section className={card}>
-        <div className="border-b px-4 py-3 text-sm font-medium">{t("ledgerHistory")}</div>
+        <div className="border-b px-4 py-3 text-sm font-medium"><Bi k="purchaser.history" /></div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b text-left text-xs uppercase text-zinc-500">
-              <th className="px-3 py-2">Date</th><th className="px-3 py-2">Bill</th><th className="px-3 py-2">Details</th><th className="px-3 py-2">Debit</th><th className="px-3 py-2">Credit</th><th className="px-3 py-2">Bill credit applied</th><th className="px-3 py-2">Closing</th>
+              <th className="px-3 py-2"><Bi k="date.title" layout="stacked" /></th><th className="px-3 py-2"><Bi k="bill.number" layout="stacked" /></th><th className="px-3 py-2"><Bi k="field.description" layout="stacked" /></th><th className="px-3 py-2"><Bi k="col.debit" layout="stacked" /></th><th className="px-3 py-2"><Bi k="col.credit" layout="stacked" /></th><th className="px-3 py-2">Bill credit applied</th><th className="px-3 py-2"><Bi k="balance.closing" layout="stacked" /></th>
             </tr></thead>
             <tbody>
               {statement.data?.rows.map(row => (
@@ -91,11 +92,11 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
                   <td className="px-3 py-2">{row.description ?? row.entry_type}{row.is_reversal ? " (Reversal)" : ""}</td>
                   <td className="px-3 py-2">{formatPKR(row.debit)}</td>
                   <td className="px-3 py-2">{formatPKR(row.credit)}</td>
-                  <td className="px-3 py-2">{row.bill_collection ? <div className="min-w-40"><div>Applied: {formatPKR(row.bill_collection.paid_amount)}</div><div className="text-xs text-zinc-500">Outstanding: {formatPKR(row.bill_collection.outstanding_amount)}</div></div> : "-"}</td>
+                  <td className="px-3 py-2">{row.bill_collection ? <div className="min-w-40"><div><Bi k="pay.amountPaid" />: {formatPKR(row.bill_collection.paid_amount)}</div><div className="text-xs text-zinc-500"><Bi k="amount.outstanding" />: {formatPKR(row.bill_collection.outstanding_amount)}</div></div> : "-"}</td>
                   <td className="px-3 py-2 font-semibold">{formatPKR(row.closing_balance)}</td>
                 </tr>
               ))}
-              {((statement.data?.rows.length ?? 0) === 0) && <TableMessage colSpan={7}>No ledger entries.</TableMessage>}
+              {((statement.data?.rows.length ?? 0) === 0) && <TableMessage colSpan={7}><Bi k="state.noRecords" /></TableMessage>}
             </tbody>
           </table>
         </div>

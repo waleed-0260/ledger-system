@@ -15,6 +15,7 @@ import type {
   CalcMethod,
   DeductionType,
 } from "@/lib/api/types";
+import { Bi, biText } from "@/lib/i18n/bi";
 import { Modal } from "./modal";
 import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
 import {
@@ -148,8 +149,8 @@ export function DeductionTypesView() {
                   <td className="px-3 py-2 font-medium">{type.name}</td>
                   <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">
                     {type.direction === "payable_to_trader"
-                      ? "Payable"
-                      : "Receivable"}
+                      ? <Bi k="amount.payable" />
+                      : <Bi k="amount.receivable" />}
                   </td>
                   <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">
                     <span className="font-mono text-xs">{type.account_code}</span>{" "}
@@ -204,7 +205,7 @@ export function DeductionTypesView() {
               onClick={() => setModalOpen(false)}
               disabled={save.isPending}
             >
-              Cancel
+              <Bi k="action.cancel" layout="stacked" />
             </button>
             <button
               type="button"
@@ -212,7 +213,7 @@ export function DeductionTypesView() {
               disabled={save.isPending || !form.name.trim() || !form.accountId}
               onClick={() => save.mutate()}
             >
-              {save.isPending ? "Saving..." : "Save"}
+              {save.isPending ? <Bi k="state.loading" layout="stacked" /> : <Bi k="action.save" layout="stacked" />}
             </button>
           </>
         }
@@ -238,9 +239,9 @@ export function DeductionTypesView() {
               })
             }
           >
-            <option value="payable_to_trader">We owe trader (payable)</option>
+            <option value="payable_to_trader">{biText("amount.payable")}</option>
             <option value="receivable_from_trader">
-              Trader owes us (receivable)
+              {biText("amount.receivable")}
             </option>
           </select>
         </FormField>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Bi } from "@/lib/i18n/bi";
 import { ResumeDrafts } from "./resume-drafts";
 import { LinkCard } from "./primitives";
 import { btnPrimary, card } from "./ui";
@@ -30,7 +31,7 @@ export function DashboardView() {
         <aside className="space-y-3">
           <LinkCard
             href="/traders"
-            title="Traders"
+            title={<Bi k="trader.plural" />}
             description="Search, register and manage the trader register."
           />
           <LinkCard
@@ -40,12 +41,12 @@ export function DashboardView() {
           />
           <LinkCard
             href="/accounting/trader-ledger"
-            title="Trader ledger"
+            title={<Bi k="trader.ledger" />}
             description="Open any trader's running statement with an opening balance."
           />
           <LinkCard
             href="/accounting/general-ledger"
-            title="General account book"
+            title={<Bi k="ledger.general" />}
             description="Follow every posted journal line for a single account."
           />
           <LinkCard
@@ -55,7 +56,7 @@ export function DashboardView() {
           />
           <LinkCard
             href="/accounting/history"
-            title="Transaction history"
+            title={<Bi k="ledger.txnHistory" />}
             description="Review the read-only audit trail of all activity."
           />
           <LinkCard

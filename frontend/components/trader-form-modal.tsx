@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/client";
 import { createTrader, updateTrader } from "@/lib/api/traders";
 import type { Trader, TraderSummary } from "@/lib/api/types";
+import { Bi, biText } from "@/lib/i18n/bi";
 import { Modal } from "./modal";
 import { FormField } from "./primitives";
 import { btnPrimary, btnSecondary, input } from "./ui";
@@ -137,12 +138,13 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
   return (
     <Modal
       open
-      title={isEdit ? "Edit trader" : "Register new trader"}
+      title={isEdit ? <Bi k="trader.edit" /> : <Bi k="trader.add" />}
+      ariaLabel={isEdit ? biText("trader.edit") : biText("trader.add")}
       onClose={onClose}
       footer={
         <>
           <button type="button" className={btnSecondary} onClick={onClose}>
-            Cancel
+            <Bi k="action.cancel" layout="stacked" />
           </button>
           <button
             type="submit"
@@ -150,7 +152,13 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
             className={btnPrimary}
             disabled={pending}
           >
-            {pending ? "Saving..." : isEdit ? "Save changes" : "Register trader"}
+            {pending ? (
+              <Bi k="state.loading" layout="stacked" />
+            ) : isEdit ? (
+              <Bi k="action.saveChanges" layout="stacked" />
+            ) : (
+              <Bi k="trader.add" layout="stacked" />
+            )}
           </button>
         </>
       }
@@ -198,7 +206,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
           submit(false);
         }}
       >
-        <FormField label="Name *" htmlFor="trader-name">
+        <FormField label={<><Bi k="trader.name" /> *</>} htmlFor="trader-name">
           <input
             id="trader-name"
             className={input}
@@ -208,7 +216,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
             required
           />
         </FormField>
-        <FormField label="Marka (مارکا)" htmlFor="trader-marka">
+        <FormField label={<Bi k="trader.marka" />} htmlFor="trader-marka">
           <input
             id="trader-marka"
             className={input}
@@ -218,7 +226,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
           />
         </FormField>
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="Phone" htmlFor="trader-phone">
+          <FormField label={<Bi k="trader.phone" />} htmlFor="trader-phone">
             <input
               id="trader-phone"
               className={input}
@@ -236,7 +244,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
             />
           </FormField>
         </div>
-        <FormField label="Address" htmlFor="trader-address">
+        <FormField label={<Bi k="trader.address" />} htmlFor="trader-address">
           <input
             id="trader-address"
             className={input}
@@ -244,7 +252,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
             onChange={(e) => setForm({ ...form, address: e.target.value })}
           />
         </FormField>
-        <FormField label="Notes" htmlFor="trader-notes">
+        <FormField label={<Bi k="common.notes" />} htmlFor="trader-notes">
           <textarea
             id="trader-notes"
             className={input}

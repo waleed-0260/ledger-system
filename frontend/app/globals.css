@@ -25,6 +25,41 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+.bi {
+  display: inline-flex;
+  align-items: baseline;
+  vertical-align: middle;
+  white-space: normal;
+}
+
+.bi-en {
+  display: inline;
+}
+
+.bi-sep {
+  white-space: pre;
+}
+
+.bi-ur {
+  display: inline;
+  font-family: var(--font-urdu), "Noto Naskh Arabic", serif;
+  font-size: 0.95em;
+  line-height: 1.7;
+  text-align: right;
+  unicode-bidi: isolate;
+}
+
+.bi-stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  vertical-align: middle;
+}
+
+.bi-stacked .bi-en,
+.bi-stacked .bi-ur {
+  display: block;
+}
+
 @media print {
   @page {
     size: A4;

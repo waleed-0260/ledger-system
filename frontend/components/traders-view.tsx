@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTraders, updateTrader } from "@/lib/api/traders";
 import type { Trader } from "@/lib/api/types";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { Bi, biText } from "@/lib/i18n/bi";
 import { TraderFormModal } from "./trader-form-modal";
 import { PageHeader, Pill, TableMessage } from "./primitives";
 import { btnGhost, btnPrimary, btnSecondary, card, input } from "./ui";
@@ -58,11 +59,11 @@ export function TradersView() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Traders"
+        title={<Bi k="trader.plural" />}
         description={`${total} trader${total === 1 ? "" : "s"} in the register.`}
         actions={
           <button type="button" className={btnPrimary} onClick={openCreate}>
-            Register trader
+            <Bi k="trader.add" layout="stacked" />
           </button>
         }
       />
@@ -87,8 +88,8 @@ export function TradersView() {
             }}
           >
             <option value="all">All traders</option>
-            <option value="true">Active only</option>
-            <option value="false">Inactive only</option>
+            <option value="true">{biText("trader.active")}</option>
+            <option value="false">{biText("trader.inactive")}</option>
           </select>
         </div>
 
@@ -96,9 +97,9 @@ export function TradersView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-2 py-2 font-medium">Code</th>
+                <th className="px-2 py-2 font-medium"><Bi k="trader.code" layout="stacked" /></th>
                 <th className="px-2 py-2 font-medium">Name / Marka</th>
-                <th className="px-2 py-2 font-medium">Phone</th>
+                <th className="px-2 py-2 font-medium"><Bi k="trader.phone" layout="stacked" /></th>
                 <th className="px-2 py-2 font-medium">City</th>
                 <th className="px-2 py-2 font-medium">Status</th>
                 <th className="px-2 py-2 text-right font-medium">Actions</th>
@@ -107,7 +108,7 @@ export function TradersView() {
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {isPending && (
                 <TableMessage colSpan={6} className="px-2 py-6 text-zinc-500">
-                  Loading traders...
+                  <Bi k="state.loading" />
                 </TableMessage>
               )}
               {isError && (
@@ -117,7 +118,7 @@ export function TradersView() {
               )}
               {!isPending && !isError && data?.data.length === 0 && (
                 <TableMessage colSpan={6} className="px-2 py-6 text-zinc-500">
-                  No traders found.
+                  <Bi k="state.noRecords" />
                 </TableMessage>
               )}
               {data?.data.map((trader) => (
@@ -150,14 +151,14 @@ export function TradersView() {
                       href={`/traders/${trader.id}/ledger`}
                       className={btnGhost}
                     >
-                      Ledger
+                      <Bi k="trader.ledger" layout="stacked" />
                     </Link>
                     <button
                       type="button"
                       className={btnGhost}
                       onClick={() => openEdit(trader)}
                     >
-                      Edit
+                      <Bi k="trader.edit" layout="stacked" />
                     </button>
                     <button
                       type="button"

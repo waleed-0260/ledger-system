@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { getTraderLedger } from "@/lib/api/accounting";
 import { formatDate, formatPKR } from "@/lib/format";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { Bi } from "@/lib/i18n/bi";
 import { JournalEntryModal } from "./journal-entry-modal";
 import { Pagination } from "./pagination";
 import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
@@ -48,7 +49,7 @@ export function TraderLedgerView({
     <div className="space-y-4">
       {showHeader && (
         <PageHeader
-          title="Trader ledger"
+          title={<Bi k="trader.ledger" />}
           description={
             data
               ? `${data.trader.name}${data.trader.marka ? ` (${data.trader.marka})` : ""} · ${data.trader.trader_code}`
@@ -59,7 +60,7 @@ export function TraderLedgerView({
 
       <section className={`${card} p-4 print:hidden`}>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <FormField label="From" htmlFor="ledger-from" className="sm:w-44">
+          <FormField label={<Bi k="report.dateFrom" />} htmlFor="ledger-from" className="sm:w-44">
             <input
               id="ledger-from"
               type="date"
@@ -71,7 +72,7 @@ export function TraderLedgerView({
               }}
             />
           </FormField>
-          <FormField label="To" htmlFor="ledger-to" className="sm:w-44">
+          <FormField label={<Bi k="report.dateTo" />} htmlFor="ledger-to" className="sm:w-44">
             <input
               id="ledger-to"
               type="date"
@@ -84,7 +85,7 @@ export function TraderLedgerView({
             />
           </FormField>
           <FormField
-            label="Search"
+            label={<Bi k="common.search" />}
             htmlFor="ledger-search"
             className="flex-1"
           >
@@ -104,18 +105,18 @@ export function TraderLedgerView({
             className={btnSecondary}
             onClick={() => window.print()}
           >
-            Print
+            <Bi k="report.print" layout="stacked" />
           </button>
         </div>
       </section>
 
       {data && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <LedgerStat label="Opening balance" value={data.opening_balance} />
-          <LedgerStat label="Total debit" value={data.totals.debit} />
-          <LedgerStat label="Total credit" value={data.totals.credit} />
+          <LedgerStat label={<Bi k="balance.opening" />} value={data.opening_balance} />
+          <LedgerStat label={<>Total <Bi k="col.debit" /></>} value={data.totals.debit} />
+          <LedgerStat label={<>Total <Bi k="col.credit" /></>} value={data.totals.credit} />
           <LedgerStat
-            label="Closing balance"
+            label={<Bi k="balance.closing" />}
             value={data.closing_balance}
             hint={data.message}
             negative={data.closing_balance.startsWith("-")}
@@ -128,19 +129,19 @@ export function TraderLedgerView({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-3 py-2 font-medium">Date</th>
+                <th className="px-3 py-2 font-medium"><Bi k="date.title" layout="stacked" /></th>
                 <th className="px-3 py-2 font-medium">Entry</th>
                 <th className="px-3 py-2 font-medium">Account</th>
-                <th className="px-3 py-2 font-medium">Description</th>
-                <th className="px-3 py-2 text-right font-medium">Debit</th>
-                <th className="px-3 py-2 text-right font-medium">Credit</th>
-                <th className="px-3 py-2 text-right font-medium">Balance</th>
+                <th className="px-3 py-2 font-medium"><Bi k="field.description" layout="stacked" /></th>
+                <th className="px-3 py-2 text-right font-medium"><Bi k="col.debit" layout="stacked" /></th>
+                <th className="px-3 py-2 text-right font-medium"><Bi k="col.credit" layout="stacked" /></th>
+                <th className="px-3 py-2 text-right font-medium"><Bi k="field.balance" layout="stacked" /></th>
                 <th className="px-3 py-2 font-medium">Bill</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {isPending && (
-                <TableMessage colSpan={8}>Loading ledger...</TableMessage>
+                <TableMessage colSpan={8}><Bi k="state.loading" /></TableMessage>
               )}
               {isError && (
                 <TableMessage colSpan={8} tone="danger">
@@ -149,7 +150,7 @@ export function TraderLedgerView({
               )}
               {data && data.rows.length === 0 && (
                 <TableMessage colSpan={8}>
-                  No ledger entries in this range.
+                  <Bi k="state.noRecords" />
                 </TableMessage>
               )}
               {data?.rows.map((row) => (
@@ -233,7 +234,7 @@ function LedgerStat({
   hint,
   negative,
 }: {
-  label: string;
+  label: ReactNode;
   value: string;
   hint?: string;
   negative?: boolean;

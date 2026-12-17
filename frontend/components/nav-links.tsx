@@ -1,20 +1,30 @@
 ﻿"use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Bi } from "@/lib/i18n/bi";
 import { cn } from "./ui";
 
-type NavLink = { href: string; label: string; activePrefix?: string };
+type NavLink = { href: string; label: ReactNode; activePrefix?: string };
 
 const LINKS: NavLink[] = [
-  { href: "/", label: "Dashboard" },
-  { href: "/traders", label: "Traders" },
+  { href: "/", label: <Bi k="nav.dashboard" layout="stacked" /> },
+  { href: "/traders", label: <Bi k="trader.plural" layout="stacked" /> },
   { href: "/accounting/trader-ledger", label: "Accounting", activePrefix: "/accounting" },
   { href: "/ledgers/expenses", label: "Ledgers", activePrefix: "/ledgers" },
-  { href: "/purchasers", label: "Buyers", activePrefix: "/purchasers" },
-  { href: "/ledgers/stock", label: "Stock", activePrefix: "/ledgers/stock" },
+  {
+    href: "/purchasers",
+    label: <Bi k="purchaser.buyers" layout="stacked" />,
+    activePrefix: "/purchasers",
+  },
+  {
+    href: "/ledgers/stock",
+    label: <Bi k="stock.title" layout="stacked" />,
+    activePrefix: "/ledgers/stock",
+  },
   { href: "/receiving", label: "Receiving" },
-  { href: "/settings/deduction-types", label: "Settings" },
+  { href: "/settings/deduction-types", label: <Bi k="nav.settings" layout="stacked" /> },
 ];
 
 export function NavLinks() {

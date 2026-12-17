@@ -50,7 +50,8 @@ test("ReportShell renders a dummy report with shared controls", () => {
   assert.match(markup, /Dummy report/);
   assert.match(markup, /Dummy report content/);
   assert.match(markup, /This cycle/);
-  assert.match(markup, /Download PDF/);
+  assert.match(markup, /Download Report/);
+  assert.match(markup, /رپورٹ محفوظ کریں/);
 
   queryClient.clear();
 });

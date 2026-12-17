@@ -90,6 +90,45 @@ test("purchaser master integration (requires TEST_DATABASE_URL)", async (t) => {
     assert.equal(entries[0].c, 0);
   });
 
+  await t.test("create with opening credit and edit with a debit adjustment", async () => {
+    await reset();
+    const created = await service.create({
+      name: "Credit Opening",
+      opening_balance: "0",
+      opening_credit: "300.00",
+      opening_date: "2026-01-01",
+      confirm_duplicate: false,
+    }, null);
+    const opening = await prisma.$queryRawUnsafe(
+      `SELECT bill_id::text AS bill_id, debit::text AS debit, credit::text AS credit, closing_balance::text AS closing_balance
+         FROM purchaser_ledger_entries WHERE purchaser_id=$1::bigint`,
+      created.id
+    );
+    assert.deepEqual(opening[0], { bill_id: null, debit: "0.00", credit: "300.00", closing_balance: "-300.00" });
+    const journal = await prisma.$queryRawUnsafe(
+      `SELECT id::text AS id FROM journal_entries WHERE source_type='purchaser_opening' AND source_id=$1::bigint`,
+      created.id
+    );
+    const journalLines = await prisma.$queryRawUnsafe(
+      `SELECT a.code, jl.debit::text AS debit, jl.credit::text AS credit
+         FROM journal_lines jl JOIN accounts a ON a.id=jl.account_id
+        WHERE jl.entry_id=$1::bigint ORDER BY a.code`,
+      journal[0].id
+    );
+    assert.deepEqual(journalLines, [
+      { code: "1200", debit: "0.00", credit: "300.00" },
+      { code: "3000", debit: "300.00", credit: "0.00" },
+    ]);
+
+    await service.update(created.id, { debit: "50.00", credit: "0" }, null);
+    const entries = await prisma.$queryRawUnsafe(
+      `SELECT bill_id::text AS bill_id, debit::text AS debit, credit::text AS credit, closing_balance::text AS closing_balance
+         FROM purchaser_ledger_entries WHERE purchaser_id=$1::bigint ORDER BY id`,
+      created.id
+    );
+    assert.deepEqual(entries[1], { bill_id: null, debit: "50.00", credit: "0.00", closing_balance: "-250.00" });
+  });
+
   await t.test("duplicate warning then confirm_duplicate proceeds", async () => {
     await reset();
     await service.create({ name: "Same Name", phone: "03001234567", opening_balance: "0", confirm_duplicate: false }, null);

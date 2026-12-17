@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test test/report-shell-render.test.cjs"
+    "test": "node --test test/bi.test.cjs test/report-shell-render.test.cjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",

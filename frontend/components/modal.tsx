@@ -13,6 +13,7 @@ const WIDTHS = {
 export function Modal({
   open,
   title,
+  ariaLabel,
   onClose,
   size = "md",
   bodyClassName,
@@ -20,7 +21,8 @@ export function Modal({
   children,
 }: {
   open: boolean;
-  title: string;
+  title: ReactNode;
+  ariaLabel?: string;
   onClose: () => void;
   size?: keyof typeof WIDTHS;
   bodyClassName?: string;
@@ -34,7 +36,7 @@ export function Modal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={ariaLabel ?? (typeof title === "string" ? title : undefined)}
         className={cn(
           card,
           "mt-10 flex max-h-[calc(100vh-5rem)] w-full flex-col",

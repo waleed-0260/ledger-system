@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listTraders } from "@/lib/api/traders";
 import type { Trader } from "@/lib/api/types";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { Bi } from "@/lib/i18n/bi";
 import { Pagination } from "./pagination";
 import { PageHeader, Pill } from "./primitives";
 import { TraderLedgerView } from "./trader-ledger-view";
@@ -33,7 +34,7 @@ export function TraderLedgerBookView() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Trader ledger"
+        title={<Bi k="trader.ledger" />}
         description="Search every trader and open their running ledger, statement by statement."
       />
 
@@ -54,7 +55,7 @@ export function TraderLedgerBookView() {
           <div className="max-h-[30rem] flex-1 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
             {isPending && (
               <div className="px-4 py-6 text-sm text-zinc-500">
-                Loading traders...
+                <Bi k="state.loading" />
               </div>
             )}
             {isError && (
@@ -64,7 +65,7 @@ export function TraderLedgerBookView() {
             )}
             {!isPending && !isError && data?.data.length === 0 && (
               <div className="px-4 py-6 text-sm text-zinc-500">
-                No traders found.
+                <Bi k="state.noRecords" />
               </div>
             )}
             {data?.data.map((trader) => (
@@ -135,7 +136,7 @@ export function TraderLedgerBookView() {
             </div>
           ) : (
             <div className={`${card} p-6 text-sm text-zinc-500`}>
-              Select a trader from the list to view their ledger.
+              <Bi k="trader.select" />
             </div>
           )}
         </section>

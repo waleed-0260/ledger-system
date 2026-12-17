@@ -63,7 +63,7 @@ async function ensureOpeningEquityAccount(tx) {
   return rows[0];
 }
 
-async function postOpeningJournal(tx, { purchaser, amount, entryDate, actorId, ledgerEntryId }) {
+async function postOpeningJournal(tx, { purchaser, amount, direction, entryDate, actorId, ledgerEntryId }) {
   const cash = await tx.$queryRawUnsafe(`SELECT id::text AS id FROM accounts WHERE code='1200'`);
   const equity = await tx.$queryRawUnsafe(`SELECT id::text AS id FROM accounts WHERE code='3000'`);
   if (!cash[0] || !equity[0]) throw badRequest("purchaser receivable or opening equity account is not configured");
@@ -80,25 +80,27 @@ async function postOpeningJournal(tx, { purchaser, amount, entryDate, actorId, l
   );
   await tx.$executeRawUnsafe(
     `INSERT INTO journal_lines (entry_id,account_id,debit,credit,line_note)
-     VALUES ($1::bigint,$2::bigint,$3::numeric,0,$4)`,
+     VALUES ($1::bigint,$2::bigint,$3::numeric,$4::numeric,$5)`,
     journal[0].id,
     cash[0].id,
-    amount,
+    direction === "debit" ? amount : "0.00",
+    direction === "credit" ? amount : "0.00",
     `Purchaser ${purchaser.code} opening balance`
   );
   await tx.$executeRawUnsafe(
     `INSERT INTO journal_lines (entry_id,account_id,debit,credit,line_note)
-     VALUES ($1::bigint,$2::bigint,0,$3::numeric,$4)`,
+     VALUES ($1::bigint,$2::bigint,$3::numeric,$4::numeric,$5)`,
     journal[0].id,
     equity[0].id,
-    amount,
+    direction === "credit" ? amount : "0.00",
+    direction === "debit" ? amount : "0.00",
     `Purchaser ${purchaser.code} opening balance`
   );
   await writeAudit(tx, {
     entityType: "purchaser_opening_journal",
     entityId: journal[0].id,
     action: "create",
-    newData: { purchaser_id: purchaser.id, ledger_entry_id: ledgerEntryId, amount },
+    newData: { purchaser_id: purchaser.id, ledger_entry_id: ledgerEntryId, amount, direction },
     actorId,
   });
   return journal[0];
@@ -169,8 +171,10 @@ async function create(payload, actorId) {
   const phone = normalizePhone(payload.phone);
   const address = textOrNull(payload.address);
   const notes = textOrNull(payload.notes);
-  const openingBalance = new Decimal(String(payload.opening_balance ?? "0"));
-  if (!openingBalance.gte(0)) throw badRequest("opening balance must be zero or greater");
+  const openingDebit = new Decimal(String(payload.opening_balance ?? "0"));
+  const openingCredit = new Decimal(String(payload.opening_credit ?? "0"));
+  if (!openingDebit.gte(0) || !openingCredit.gte(0)) throw badRequest("opening debit and credit must be zero or greater");
+  if (openingDebit.gt(0) && openingCredit.gt(0)) throw badRequest("opening balance cannot have both debit and credit");
   const openingDate = payload.opening_date ?? businessToday();
 
   return prisma.$transaction(async (tx) => {
@@ -199,21 +203,24 @@ async function create(payload, actorId) {
       notes,
       payload.is_active ?? true,
       payload.credit_limit ?? null,
-      openingBalance.toFixed(2),
+      openingDebit.toFixed(2),
       actorId
     );
     const purchaser = rows[0];
 
     let openingEntry = null;
     let openingJournal = null;
-    if (openingBalance.gt(0)) {
+    if (openingDebit.gt(0) || openingCredit.gt(0)) {
+      const direction = openingDebit.gt(0) ? "debit" : "credit";
+      const amount = (openingDebit.gt(0) ? openingDebit : openingCredit).toFixed(2);
       await ensureOpeningEquityAccount(tx);
       openingEntry = await insertEntry(tx, {
         entryDate: openingDate,
         purchaserId: purchaser.id,
         entryType: "opening",
         description: "Opening balance",
-        debit: openingBalance.toFixed(2),
+        debit: openingDebit.toFixed(2),
+        credit: openingCredit.toFixed(2),
         sourceType: "purchaser_opening",
         sourceId: purchaser.id,
         notes: "Opening balance",
@@ -221,7 +228,8 @@ async function create(payload, actorId) {
       });
       openingJournal = await postOpeningJournal(tx, {
         purchaser,
-        amount: openingBalance.toFixed(2),
+        amount,
+        direction,
         entryDate: openingDate,
         actorId,
         ledgerEntryId: openingEntry.id,
@@ -308,13 +316,18 @@ async function update(id, payload, actorId) {
   return prisma.$transaction(async (tx) => {
     const old = await lockPurchaser(tx, id);
     if (!old) throw notFound("purchaser not found");
+    const adjustmentDebit = new Decimal(String(payload.debit ?? "0"));
+    const adjustmentCredit = new Decimal(String(payload.credit ?? "0"));
+    if (!adjustmentDebit.gte(0) || !adjustmentCredit.gte(0)) throw badRequest("debit and credit must be zero or greater");
+    if (adjustmentDebit.gt(0) && adjustmentCredit.gt(0)) throw badRequest("adjustment cannot have both debit and credit");
     const fields = {};
     if (payload.name !== undefined) fields.name = normalizeName(payload.name);
     if (payload.phone !== undefined) fields.phone = normalizePhone(payload.phone);
     if (payload.address !== undefined) fields.address = textOrNull(payload.address);
     if (payload.default_payment_type !== undefined) fields.default_payment_type = payload.default_payment_type;
     if (payload.notes !== undefined) fields.notes = textOrNull(payload.notes);
-    if (Object.keys(fields).length === 0) throw badRequest("no valid fields to update");
+    const hasAdjustment = adjustmentDebit.gt(0) || adjustmentCredit.gt(0);
+    if (Object.keys(fields).length === 0 && !hasAdjustment) throw badRequest("no valid fields to update");
 
     if (fields.name || fields.phone !== undefined) {
       const dupName = fields.name ?? old.name;
@@ -325,21 +338,42 @@ async function update(id, payload, actorId) {
       }
     }
 
-    const sets = [];
-    const values = [id];
-    for (const [k, v] of Object.entries(fields)) {
-      values.push(v);
-      sets.push(`${k} = $${values.length}`);
+    let updatedPurchaser = old;
+    if (Object.keys(fields).length > 0) {
+      const sets = [];
+      const values = [id];
+      for (const [k, v] of Object.entries(fields)) {
+        values.push(v);
+        sets.push(`${k} = $${values.length}`);
+      }
+      const rows = await tx.$queryRawUnsafe(
+        `UPDATE purchasers SET ${sets.join(", ")} WHERE id=$1::bigint RETURNING ${PURCHASER_SELECT}`,
+        ...values
+      );
+      updatedPurchaser = rows[0];
+      await writeAudit(tx, {
+        entityType: "purchaser", entityId: id, action: "update",
+        oldData: old, newData: updatedPurchaser, actorId,
+      });
     }
-    const rows = await tx.$queryRawUnsafe(
-      `UPDATE purchasers SET ${sets.join(", ")} WHERE id=$1::bigint RETURNING ${PURCHASER_SELECT}`,
-      ...values
-    );
-    await writeAudit(tx, {
-      entityType: "purchaser", entityId: id, action: "update",
-      oldData: old, newData: rows[0], actorId,
-    });
-    return rows[0];
+    if (hasAdjustment) {
+      const entry = await insertEntry(tx, {
+        entryDate: businessToday(),
+        purchaserId: id,
+        entryType: "adjustment",
+        description: "Manual purchaser balance adjustment",
+        debit: adjustmentDebit.toFixed(2),
+        credit: adjustmentCredit.toFixed(2),
+        sourceType: "adjustment",
+        notes: "Manual buyer balance adjustment",
+        createdBy: actorId,
+      });
+      await writeAudit(tx, {
+        entityType: "purchaser", entityId: id, action: "adjustment",
+        newData: entry, actorId,
+      });
+    }
+    return updatedPurchaser;
   }, TX_OPTIONS);
 }
 

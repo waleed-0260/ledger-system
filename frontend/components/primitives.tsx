@@ -7,7 +7,7 @@ export function PageHeader({
   description,
   actions,
 }: {
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -118,8 +118,8 @@ export function LinkCard({
   description,
 }: {
   href: string;
-  title: string;
-  description: string;
+  title: ReactNode;
+  description: ReactNode;
 }) {
   return (
     <Link

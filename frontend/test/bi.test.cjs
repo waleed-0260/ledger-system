@@ -1,0 +1,81 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const ts = require("typescript");
+
+function compileTypeScript(module, filename) {
+  const source = fs.readFileSync(filename, "utf8");
+  const output = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  module._compile(output, filename);
+}
+
+require.extensions[".ts"] = compileTypeScript;
+require.extensions[".tsx"] = compileTypeScript;
+
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+const { Bi, biText } = require("../lib/i18n/bi.tsx");
+
+const originalMode = process.env.NEXT_PUBLIC_LABEL_MODE;
+
+function setMode(mode) {
+  if (mode === undefined) {
+    delete process.env.NEXT_PUBLIC_LABEL_MODE;
+  } else {
+    process.env.NEXT_PUBLIC_LABEL_MODE = mode;
+  }
+}
+
+test.afterEach(() => {
+  setMode(originalMode);
+});
+
+test("both mode is the default and renders English / Urdu", () => {
+  setMode(undefined);
+  assert.equal(biText("trader.name"), "Trader Name / بیوپاری کا نام");
+
+  const markup = renderToStaticMarkup(React.createElement(Bi, { k: "trader.name" }));
+  assert.ok(markup.includes('class="bi"'));
+  assert.ok(markup.includes('class="bi-en">Trader Name</span>'));
+  assert.ok(markup.includes('class="bi-sep"> / </span>'));
+  assert.ok(markup.includes('class="bi-ur" lang="ur" dir="rtl"'));
+});
+
+test("en mode renders English only", () => {
+  setMode("en");
+  assert.equal(biText("trader.name"), "Trader Name");
+
+  const markup = renderToStaticMarkup(React.createElement(Bi, { k: "trader.name" }));
+  assert.ok(markup.includes('class="bi-en">Trader Name</span>'));
+  assert.ok(!markup.includes('class="bi-ur"'));
+  assert.ok(!markup.includes('class="bi-sep"'));
+});
+
+test("ur mode renders Urdu only", () => {
+  setMode("ur");
+  assert.equal(biText("trader.name"), "بیوپاری کا نام");
+
+  const markup = renderToStaticMarkup(React.createElement(Bi, { k: "trader.name" }));
+  assert.ok(markup.includes('class="bi-ur" lang="ur" dir="rtl">بیوپاری کا نام</span>'));
+  assert.ok(!markup.includes('class="bi-en"'));
+  assert.ok(!markup.includes('class="bi-sep"'));
+});
+
+test("stacked layout has no separator", () => {
+  setMode("both");
+  const markup = renderToStaticMarkup(
+    React.createElement(Bi, { k: "trader.name", layout: "stacked" })
+  );
+  assert.ok(markup.includes('class="bi bi-stacked"'));
+  assert.ok(!markup.includes('class="bi-sep"'));
+});
+
+test("unknown label keys throw", () => {
+  assert.throws(() => biText("not.a.label"), /Unknown label key/);
+});

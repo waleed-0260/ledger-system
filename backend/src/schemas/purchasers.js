@@ -18,6 +18,7 @@ const createPurchaserSchema = z.object({
   is_active: z.boolean().default(true),
   credit_limit: z.union([z.string(), z.number()]).nullable().optional(),
   opening_balance: z.union([z.string(), z.number()]).default("0"),
+  opening_credit: z.union([z.string(), z.number()]).default("0"),
   opening_date: dateSchema.optional(),
   confirm_duplicate: z.boolean().optional().default(false),
 });
@@ -29,6 +30,8 @@ const updatePurchaserSchema = z
     address: z.string().trim().nullable().optional(),
     default_payment_type: z.enum(["cash", "credit"]).optional(),
     notes: z.string().trim().nullable().optional(),
+    debit: z.union([z.string(), z.number()]).optional(),
+    credit: z.union([z.string(), z.number()]).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {
     message: "no valid fields to update",
