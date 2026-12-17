@@ -1,56 +1,47 @@
-import { apiRequest, buildQuery } from "./client";
+﻿import { apiRequest } from "./client";
 
-export type Purchaser = {
-  id: string;
-  code: string;
-  name: string;
-  phone: string | null;
-  address: string | null;
-  is_active: boolean;
-  credit_limit: string | null;
-  created_at: string;
-  balance?: string;
-};
+export type Purchaser = { id: string; code: string; buyer_number?: string; name: string; phone: string | null; address: string | null; is_active: boolean; credit_limit: string | null; default_payment_type?: "cash" | "credit" | "bank"; notes?: string | null; opening_balance?: string; created_at: string; balance?: string };
+export type BuyerPaymentType = "cash" | "credit" | "bank";
+export type BuyerSummary = { total: number; active: number; inactive: number; totalOutstanding: string; inactiveWithBalance: number; cash_default_count?: number; credit_default_count?: number; total_receivable?: string };
+export type BuyerInput = { name: string; phone?: string | null; address?: string | null; credit_limit?: string | null; default_payment_type?: BuyerPaymentType; notes?: string | null; opening_balance?: string; opening_date?: string; confirm_duplicate?: boolean };
+export type BuyerUpdate = Partial<Pick<BuyerInput, "name" | "phone" | "address" | "credit_limit" | "default_payment_type" | "notes">> & { is_active?: boolean; confirm_duplicate?: boolean };
+export type DuplicateWarning = { duplicate_warning: true; matches: Purchaser[] };
+export type PurchaserList = { rows: Purchaser[]; total: number; summary?: BuyerSummary };
+export type PurchaserStatement = { purchaser: Purchaser; opening_balance: string; closing_balance: string; balance: string; rows: PurchaserStatementRow[]; total: number; page: number; limit: number };
+export type PurchaserStatementRow = { id: string; bill_id: string | null; entry_type: "sale" | "payment" | "return" | "adjustment" | "opening"; entry_date: string; reference_type: string | null; reference_id: string | null; debit: string; credit: string; description: string | null; is_reversal: boolean; reversed_of_id: string | null; created_at: string; updated_at: string; bill_no?: string | null; balance: string; closing_balance: string; bill_collection: { paid_amount: string; outstanding_amount: string } | null };
 
-export type PurchaserEntry = {
-  id: string;
-  entry_date: string;
-  purchaser_id: string;
-  bill_id: string | null;
-  bill_no: string | null;
-  entry_type: string;
-  description: string | null;
-  debit: string;
-  credit: string;
-  opening_balance: string;
-  closing_balance: string;
-  payment_status: string;
-  source_type: string;
-  source_id: string | null;
-  is_reversal: boolean;
-  notes: string | null;
-  created_at: string;
-  bill_collection?: {
-    billed_amount: string;
-    paid_amount: string;
-    outstanding_amount: string;
-  } | null;
-};
-
-export function listPurchasers(params: { search?: string; page?: number; limit?: number } = {}) {
-  const query = buildQuery({ search: params.search, page: params.page ?? 1, limit: params.limit ?? 20 });
-  return apiRequest<{ rows: Purchaser[]; total: number; page: number; limit: number }>(`/api/ledgers/purchasers${query}`);
+export function listPurchasers(params?: { search?: string; limit?: number; page?: number; offset?: number; active?: "all" | "active" | "inactive"; type?: "all" | "cash" | "credit" | "bank" }) {
+  const q = new URLSearchParams();
+  if (params?.search) q.set("search", params.search);
+  if (params?.limit) q.set("limit", String(params.limit));
+  if (params?.page) q.set("page", String(params.page));
+  else if (params?.offset != null && params?.limit) q.set("page", String(Math.floor(params.offset / params.limit) + 1));
+  if (params?.active && params.active !== "all") q.set("active", params.active === "active" ? "true" : "false");
+  if (params?.type && params.type !== "all") q.set("type", params.type);
+  const s = q.toString();
+  return apiRequest<PurchaserList>(`/api/purchasers${s ? `?${s}` : ""}`);
 }
-export function createPurchaser(input: { name: string; phone?: string | null; address?: string | null; is_active?: boolean; credit_limit?: string | null }) {
-  return apiRequest<Purchaser>("/api/ledgers/purchasers", { method: "POST", body: input });
+export function getBuyerSummary() { return apiRequest<BuyerSummary>("/api/purchasers/summary"); }
+export function getPurchaser(id: string) { return apiRequest<{ purchaser: Purchaser }>(`/api/purchasers/${id}`); }
+export function getPurchaserDetails(id: string) { return apiRequest<{ purchaser: Purchaser; summary: { saleCount: number; totalPurchases: string; totalPaid: string; lastSaleDate: string | null }; canEditOpening: boolean }>(`/api/purchasers/${id}/details`); }
+export function getPurchaserStatement(id: string, params?: { from?: string; to?: string; page?: number; limit?: number }) {
+  const q = new URLSearchParams();
+  if (params?.from) q.set("from", params.from);
+  if (params?.to) q.set("to", params.to);
+  if (params?.page) q.set("page", String(params.page));
+  if (params?.limit) q.set("limit", String(params.limit));
+  const s = q.toString();
+  return apiRequest<PurchaserStatement>(`/api/purchasers/${id}/statement${s ? `?${s}` : ""}`);
 }
-export function getPurchaserStatement(id: string, params: { from?: string; to?: string; page?: number; limit?: number } = {}) {
-  const query = buildQuery({ from: params.from, to: params.to, page: params.page ?? 1, limit: params.limit ?? 20 });
-  return apiRequest<{ purchaser: Purchaser; balance: string; rows: PurchaserEntry[]; total: number; page: number; limit: number }>(`/api/ledgers/purchasers/${id}/statement${query}`);
+export async function createPurchaser(body: BuyerInput) {
+  try {
+    return await apiRequest<Purchaser | DuplicateWarning>("/api/purchasers", { method: "POST", body: JSON.stringify(body) });
+  } catch (e: any) {
+    if (e?.status === 409 && e?.data?.duplicate_warning) return e.data as DuplicateWarning;
+    throw e;
+  }
 }
-export function receivePurchaserReceipt(id: string, input: { receipt_date: string; amount: string; idempotency_key: string; notes?: string | null }) {
-  return apiRequest<{ entry?: PurchaserEntry; entry_id?: string; cash_book_entry_id: string; idempotent_replay: boolean }>(`/api/ledgers/purchasers/${id}/receipt`, { method: "POST", body: input });
-}
-export function getPurchaserOutstanding() {
-  return apiRequest<{ rows: (Purchaser & { bucket_0_7: string; bucket_8_30: string; bucket_31_60: string; bucket_60_plus: string })[] }>("/api/ledgers/purchasers/outstanding");
-}
+export function updatePurchaser(id: string, body: BuyerUpdate) { return apiRequest<Purchaser>(`/api/purchasers/${id}`, { method: "PATCH", body: JSON.stringify(body) }); }
+export function deactivatePurchaser(id: string) { return apiRequest<Purchaser>(`/api/purchasers/${id}`, { method: "DELETE" }); }
+export function reactivatePurchaser(id: string) { return apiRequest<Purchaser>(`/api/purchasers/${id}/reactivate`, { method: "POST" }); }
+export function receivePurchaserReceipt(id: string, body: { receipt_date: string; amount: string; idempotency_key: string; notes: string | null }) { return apiRequest(`/api/purchasers/${id}/receipt`, { method: "POST", body: JSON.stringify(body) }); }

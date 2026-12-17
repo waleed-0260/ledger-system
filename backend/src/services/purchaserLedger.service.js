@@ -1,15 +1,41 @@
-const Decimal = require("decimal.js");
+﻿const Decimal = require("decimal.js");
 const { prisma } = require("../db");
 const { writeAudit } = require("../lib/audit");
 const { badRequest, notFound, conflict } = require("../lib/errors");
 const { calculateBillCollections } = require("./purchaserBillCollections");
+const { businessToday } = require("../lib/businessDate");
 
 const TX_OPTIONS = { maxWait: 10000, timeout: 30000 };
 
+function normalizeName(value) {
+  return String(value ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function normalizePhone(value) {
+  if (value == null) return null;
+  const raw = String(value).trim();
+  if (!raw) return null;
+  const hasPlus = raw.startsWith("+");
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return null;
+  return `${hasPlus ? "+" : ""}${digits}`;
+}
+
+function textOrNull(value) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+const PURCHASER_SELECT = `id::text AS id, code, COALESCE(buyer_number, code) AS buyer_number, name, phone, address,
+  default_payment_type, notes, is_active, credit_limit::text AS credit_limit,
+  opening_balance::text AS opening_balance, created_at`;
+
 async function lockPurchaser(tx, id) {
   const rows = await tx.$queryRawUnsafe(
-    `SELECT id::text AS id, code, name, phone, address, is_active,
-            credit_limit::text AS credit_limit, created_at
+    `SELECT ${PURCHASER_SELECT}
        FROM purchasers WHERE id = $1::bigint FOR UPDATE`,
     id
   );
@@ -25,6 +51,57 @@ async function balance(tx, purchaserId) {
     purchaserId
   );
   return rows[0]?.balance ?? "0.00";
+}
+
+async function ensureOpeningEquityAccount(tx) {
+  const rows = await tx.$queryRawUnsafe(
+    `INSERT INTO accounts (code, name, type, is_system, is_active)
+     VALUES ('3000', 'Opening Balance Equity', 'equity', TRUE, TRUE)
+     ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, is_active = TRUE
+     RETURNING id::text AS id, code, name`
+  );
+  return rows[0];
+}
+
+async function postOpeningJournal(tx, { purchaser, amount, entryDate, actorId, ledgerEntryId }) {
+  const cash = await tx.$queryRawUnsafe(`SELECT id::text AS id FROM accounts WHERE code='1200'`);
+  const equity = await tx.$queryRawUnsafe(`SELECT id::text AS id FROM accounts WHERE code='3000'`);
+  if (!cash[0] || !equity[0]) throw badRequest("purchaser receivable or opening equity account is not configured");
+
+  const journal = await tx.$queryRawUnsafe(
+    `INSERT INTO journal_entries
+       (entry_date,source_type,source_id,kind,description,created_by)
+     VALUES ($1::date,'purchaser_opening',$2::bigint,'post',$3,$4::bigint)
+     RETURNING id::text AS id`,
+    entryDate,
+    purchaser.id,
+    `Opening balance for purchaser ${purchaser.name}`,
+    actorId
+  );
+  await tx.$executeRawUnsafe(
+    `INSERT INTO journal_lines (entry_id,account_id,debit,credit,line_note)
+     VALUES ($1::bigint,$2::bigint,$3::numeric,0,$4)`,
+    journal[0].id,
+    cash[0].id,
+    amount,
+    `Purchaser ${purchaser.code} opening balance`
+  );
+  await tx.$executeRawUnsafe(
+    `INSERT INTO journal_lines (entry_id,account_id,debit,credit,line_note)
+     VALUES ($1::bigint,$2::bigint,0,$3::numeric,$4)`,
+    journal[0].id,
+    equity[0].id,
+    amount,
+    `Purchaser ${purchaser.code} opening balance`
+  );
+  await writeAudit(tx, {
+    entityType: "purchaser_opening_journal",
+    entityId: journal[0].id,
+    action: "create",
+    newData: { purchaser_id: purchaser.id, ledger_entry_id: ledgerEntryId, amount },
+    actorId,
+  });
+  return journal[0];
 }
 
 async function insertEntry(tx, {
@@ -70,31 +147,105 @@ async function insertEntry(tx, {
   return rows[0];
 }
 
-async function create(payload, actorId) {
-  return prisma.$transaction(async (tx) => {
-    const rows = await tx.$queryRawUnsafe(
-      `INSERT INTO purchasers (name, phone, address, is_active, credit_limit, created_by)
-       VALUES ($1,$2,$3,$4,$5::numeric,$6::bigint)
-       RETURNING id::text AS id, code, name, phone, address, is_active,
-                 credit_limit::text AS credit_limit, created_at`,
-      payload.name, payload.phone ?? null, payload.address ?? null,
-      payload.is_active, payload.credit_limit ?? null, actorId
-    );
-    await writeAudit(tx, {
-      entityType: "purchaser", entityId: rows[0].id, action: "create",
-      newData: rows[0], actorId,
-    });
-    return rows[0];
-  }, TX_OPTIONS);
+async function findDuplicates(tx, { name, phone, excludeId = null }) {
+  const normName = normalizeName(name).toLowerCase();
+  const normPhone = normalizePhone(phone);
+  if (!normName || !normPhone) return [];
+  const params = [normName, normPhone];
+  let sql = `SELECT id::text AS id, code, COALESCE(buyer_number, code) AS buyer_number, name, phone, is_active
+       FROM purchasers
+      WHERE lower(regexp_replace(btrim(name), '\s+', ' ', 'g')) = $1
+        AND regexp_replace(COALESCE(phone,''), '\D', '', 'g') = regexp_replace($2, '\D', '', 'g')`;
+  if (excludeId) {
+    params.push(excludeId);
+    sql += ` AND id <> $${params.length}::bigint`;
+  }
+  sql += " ORDER BY id LIMIT 10";
+  return tx.$queryRawUnsafe(sql, ...params);
 }
 
-async function list({ search, page, limit }) {
+async function create(payload, actorId) {
+  const name = normalizeName(payload.name);
+  const phone = normalizePhone(payload.phone);
+  const address = textOrNull(payload.address);
+  const notes = textOrNull(payload.notes);
+  const openingBalance = new Decimal(String(payload.opening_balance ?? "0"));
+  if (!openingBalance.gte(0)) throw badRequest("opening balance must be zero or greater");
+  const openingDate = payload.opening_date ?? businessToday();
+
+  return prisma.$transaction(async (tx) => {
+    const duplicates = await findDuplicates(tx, { name, phone });
+    if (duplicates.length > 0 && !payload.confirm_duplicate) {
+      return { duplicate_warning: true, matches: duplicates };
+    }
+
+    const seq = await tx.$queryRawUnsafe(
+      `SELECT nextval('purchaser_buyer_number_seq')::text AS n, nextval('purchaser_code_seq')::text AS c`
+    );
+    const buyerNumber = `B-${String(seq[0].n).padStart(6, "0")}`;
+    const code = `P-${String(seq[0].c).padStart(6, "0")}`;
+
+    const rows = await tx.$queryRawUnsafe(
+      `INSERT INTO purchasers
+         (code, buyer_number, name, phone, address, default_payment_type, notes, is_active, credit_limit, opening_balance, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::numeric,$10::numeric,$11::bigint)
+       RETURNING ${PURCHASER_SELECT}`,
+      code,
+      buyerNumber,
+      name,
+      phone,
+      address,
+      payload.default_payment_type ?? "credit",
+      notes,
+      payload.is_active ?? true,
+      payload.credit_limit ?? null,
+      openingBalance.toFixed(2),
+      actorId
+    );
+    const purchaser = rows[0];
+
+    let openingEntry = null;
+    let openingJournal = null;
+    if (openingBalance.gt(0)) {
+      await ensureOpeningEquityAccount(tx);
+      openingEntry = await insertEntry(tx, {
+        entryDate: openingDate,
+        purchaserId: purchaser.id,
+        entryType: "opening",
+        description: "Opening balance",
+        debit: openingBalance.toFixed(2),
+        sourceType: "purchaser_opening",
+        sourceId: purchaser.id,
+        notes: "Opening balance",
+        createdBy: actorId,
+      });
+      openingJournal = await postOpeningJournal(tx, {
+        purchaser,
+        amount: openingBalance.toFixed(2),
+        entryDate: openingDate,
+        actorId,
+        ledgerEntryId: openingEntry.id,
+      });
+    }
+
+    await writeAudit(tx, {
+      entityType: "purchaser", entityId: purchaser.id, action: "create",
+      newData: { ...purchaser, opening_entry_id: openingEntry?.id ?? null, opening_journal_id: openingJournal?.id ?? null },
+      actorId,
+    });
+    return { ...purchaser, opening_entry: openingEntry, opening_journal_id: openingJournal?.id ?? null };
+  }, TX_OPTIONS);
+}
+async function list({ search, type, active, page, limit }) {
   const params = [];
   const where = [];
   if (search) {
     params.push(`%${search}%`);
-    where.push(`(p.name ILIKE $${params.length} OR p.code ILIKE $${params.length} OR COALESCE(p.phone,'') ILIKE $${params.length})`);
+    const i = params.length;
+    where.push(`(p.name ILIKE $${i} OR p.code ILIKE $${i} OR COALESCE(p.buyer_number,'') ILIKE $${i} OR COALESCE(p.phone,'') ILIKE $${i})`);
   }
+  if (type) { params.push(type); where.push(`p.default_payment_type = $${params.length}`); }
+  if (active === true || active === false) { params.push(active); where.push(`p.is_active = $${params.length}`); }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const count = await prisma.$queryRawUnsafe(
     `SELECT COUNT(*)::int AS total FROM purchasers p ${whereSql}`, ...params
@@ -109,8 +260,9 @@ async function list({ search, page, limit }) {
        FROM purchaser_ledger_entries
        ORDER BY purchaser_id, entry_date DESC, id DESC
      )
-     SELECT p.id::text AS id,p.code,p.name,p.phone,p.address,p.is_active,
-            p.credit_limit::text AS credit_limit,p.created_at,
+     SELECT p.id::text AS id,p.code,COALESCE(p.buyer_number,p.code) AS buyer_number,p.name,p.phone,p.address,
+            p.default_payment_type,p.notes,p.is_active,
+            p.credit_limit::text AS credit_limit,p.opening_balance::text AS opening_balance,p.created_at,
             COALESCE(l.closing_balance,0)::text AS balance
        FROM purchasers p LEFT JOIN latest l ON l.purchaser_id=p.id
        ${whereSql}
@@ -123,13 +275,109 @@ async function list({ search, page, limit }) {
 
 async function get(id) {
   const rows = await prisma.$queryRawUnsafe(
-    `SELECT id::text AS id,code,name,phone,address,is_active,
-            credit_limit::text AS credit_limit,created_at
-       FROM purchasers WHERE id=$1::bigint`,
+    `SELECT ${PURCHASER_SELECT} FROM purchasers WHERE id=$1::bigint`,
     id
   );
   if (!rows[0]) throw notFound("purchaser not found");
   return rows[0];
+}
+
+async function summary() {
+  const rows = await prisma.$queryRawUnsafe(`
+    WITH latest AS (
+      SELECT DISTINCT ON (purchaser_id) purchaser_id, closing_balance
+      FROM purchaser_ledger_entries
+      ORDER BY purchaser_id, entry_date DESC, id DESC
+    )
+    SELECT
+      COUNT(*)::int AS total,
+      COUNT(*) FILTER (WHERE p.is_active = TRUE)::int AS active,
+      COUNT(*) FILTER (WHERE p.is_active = FALSE)::int AS inactive,
+      COUNT(*) FILTER (WHERE p.default_payment_type = 'cash')::int AS cash_default_count,
+      COUNT(*) FILTER (WHERE p.default_payment_type = 'credit')::int AS credit_default_count,
+      COALESCE(SUM(COALESCE(l.closing_balance,0)),0)::text AS total_receivable,
+      COALESCE(SUM(COALESCE(l.closing_balance,0)),0)::text AS totalOutstanding,
+      COUNT(*) FILTER (WHERE p.is_active = FALSE AND COALESCE(l.closing_balance,0) <> 0)::int AS "inactiveWithBalance"
+    FROM purchasers p
+    LEFT JOIN latest l ON l.purchaser_id = p.id
+  `);
+  return rows[0];
+}
+
+async function update(id, payload, actorId) {
+  return prisma.$transaction(async (tx) => {
+    const old = await lockPurchaser(tx, id);
+    if (!old) throw notFound("purchaser not found");
+    const fields = {};
+    if (payload.name !== undefined) fields.name = normalizeName(payload.name);
+    if (payload.phone !== undefined) fields.phone = normalizePhone(payload.phone);
+    if (payload.address !== undefined) fields.address = textOrNull(payload.address);
+    if (payload.default_payment_type !== undefined) fields.default_payment_type = payload.default_payment_type;
+    if (payload.notes !== undefined) fields.notes = textOrNull(payload.notes);
+    if (Object.keys(fields).length === 0) throw badRequest("no valid fields to update");
+
+    if (fields.name || fields.phone !== undefined) {
+      const dupName = fields.name ?? old.name;
+      const dupPhone = fields.phone !== undefined ? fields.phone : old.phone;
+      const duplicates = await findDuplicates(tx, { name: dupName, phone: dupPhone, excludeId: id });
+      if (duplicates.length > 0 && !payload.confirm_duplicate) {
+        throw conflict("A purchaser with this name and phone already exists", { duplicates });
+      }
+    }
+
+    const sets = [];
+    const values = [id];
+    for (const [k, v] of Object.entries(fields)) {
+      values.push(v);
+      sets.push(`${k} = $${values.length}`);
+    }
+    const rows = await tx.$queryRawUnsafe(
+      `UPDATE purchasers SET ${sets.join(", ")} WHERE id=$1::bigint RETURNING ${PURCHASER_SELECT}`,
+      ...values
+    );
+    await writeAudit(tx, {
+      entityType: "purchaser", entityId: id, action: "update",
+      oldData: old, newData: rows[0], actorId,
+    });
+    return rows[0];
+  }, TX_OPTIONS);
+}
+
+async function setActive(id, isActive, actorId) {
+  return prisma.$transaction(async (tx) => {
+    const purchaser = await lockPurchaser(tx, id);
+    if (!purchaser) throw notFound("purchaser not found");
+    if (!isActive) {
+      const bal = new Decimal(await balance(tx, id));
+      if (!bal.isZero()) {
+        throw conflict(`Cannot deactivate purchaser with non-zero balance (${bal.toFixed(2)})`);
+      }
+    }
+    const rows = await tx.$queryRawUnsafe(
+      `UPDATE purchasers SET is_active=$2 WHERE id=$1::bigint RETURNING ${PURCHASER_SELECT}`,
+      id, isActive
+    );
+    await writeAudit(tx, {
+      entityType: "purchaser", entityId: id, action: isActive ? "reactivate" : "deactivate",
+      oldData: purchaser, newData: rows[0], actorId,
+    });
+    return rows[0];
+  }, TX_OPTIONS);
+}
+
+async function details(id, limit = 20) {
+  const purchaser = await get(id);
+  const bal = await balance(prisma, id);
+  const rows = await prisma.$queryRawUnsafe(
+    `SELECT id::text AS id, entry_date::text AS entry_date, bill_id::text AS bill_id, bill_no,
+            entry_type, description, debit::text AS debit, credit::text AS credit,
+            opening_balance::text AS opening_balance, closing_balance::text AS closing_balance,
+            payment_status, source_type, source_id::text AS source_id, is_reversal, notes, created_at
+       FROM purchaser_ledger_entries WHERE purchaser_id=$1::bigint
+       ORDER BY entry_date DESC, id DESC LIMIT $2::int`,
+    id, limit
+  );
+  return { purchaser, balance: bal, entries: rows };
 }
 
 async function loadBillCollections(db, purchaserId) {
@@ -230,12 +478,8 @@ async function receipt(id, payload, actorId) {
       createdBy: actorId,
     });
 
-    const cash = await tx.$queryRawUnsafe(
-      `SELECT id::text AS id FROM accounts WHERE code='1000'`
-    );
-    const receivable = await tx.$queryRawUnsafe(
-      `SELECT id::text AS id FROM accounts WHERE code='1100'`
-    );
+    const cash = await tx.$queryRawUnsafe(`SELECT id::text AS id FROM accounts WHERE code='1000'`);
+    const receivable = await tx.$queryRawUnsafe(`SELECT id::text AS id FROM accounts WHERE code='1200'`);
     if (!cash[0] || !receivable[0]) throw badRequest("cash or receivable account is not configured");
 
     const journal = await tx.$queryRawUnsafe(
@@ -329,7 +573,7 @@ async function outstanding() {
       FROM purchaser_ledger_entries
       ORDER BY purchaser_id, entry_date DESC, id DESC
     )
-    SELECT p.id::text AS id,p.code,p.name,p.phone,
+    SELECT p.id::text AS id,p.code,COALESCE(p.buyer_number,p.code) AS buyer_number,p.name,p.phone,
            COALESCE(l.closing_balance,0)::text AS balance,
            COALESCE(SUM(CASE WHEN l.entry_date >= CURRENT_DATE-7 THEN l.closing_balance ELSE 0 END),0)::text AS bucket_0_7,
            COALESCE(SUM(CASE WHEN l.entry_date BETWEEN CURRENT_DATE-30 AND CURRENT_DATE-8 THEN l.closing_balance ELSE 0 END),0)::text AS bucket_8_30,
@@ -337,7 +581,7 @@ async function outstanding() {
            COALESCE(SUM(CASE WHEN l.entry_date < CURRENT_DATE-60 THEN l.closing_balance ELSE 0 END),0)::text AS bucket_60_plus
     FROM purchasers p JOIN latest l ON l.purchaser_id=p.id
     WHERE l.closing_balance>0 AND p.is_active=TRUE
-    GROUP BY p.id,p.code,p.name,p.phone,l.entry_date,l.closing_balance
+    GROUP BY p.id,p.code,p.buyer_number,p.name,p.phone,l.entry_date,l.closing_balance
     ORDER BY l.closing_balance DESC,p.name
   `);
   return { rows };
@@ -625,6 +869,6 @@ async function recalculate(actorId) {
 }
 
 module.exports = {
-  create, list, get, statement, billCollection, receipt, adjustment, returnRefund,
+  create, list, get, summary, update, setActive, details, statement, billCollection, receipt, adjustment, returnRefund,
   outstanding, postBill, postBillPayment, reverseBillPayment, reverseBill, recalculate,
 };

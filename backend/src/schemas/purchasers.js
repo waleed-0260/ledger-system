@@ -1,15 +1,43 @@
-const { z } = require("zod");
+﻿const { z } = require("zod");
 const { idSchema, pageSchema, limitSchema, dateSchema } = require("./common");
+
+const phoneSchema = z
+  .string()
+  .trim()
+  .max(30)
+  .regex(/^[+\d\s().-]*$/, "invalid phone format")
+  .nullable()
+  .optional();
 
 const createPurchaserSchema = z.object({
   name: z.string().trim().min(1),
-  phone: z.string().trim().nullable().optional(),
+  phone: phoneSchema,
   address: z.string().trim().nullable().optional(),
+  default_payment_type: z.enum(["cash", "credit"]).default("credit"),
+  notes: z.string().trim().nullable().optional(),
   is_active: z.boolean().default(true),
   credit_limit: z.union([z.string(), z.number()]).nullable().optional(),
+  opening_balance: z.union([z.string(), z.number()]).default("0"),
+  opening_date: dateSchema.optional(),
+  confirm_duplicate: z.boolean().optional().default(false),
 });
+
+const updatePurchaserSchema = z
+  .object({
+    name: z.string().trim().min(1).optional(),
+    phone: phoneSchema,
+    address: z.string().trim().nullable().optional(),
+    default_payment_type: z.enum(["cash", "credit"]).optional(),
+    notes: z.string().trim().nullable().optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, {
+    message: "no valid fields to update",
+  });
+
 const purchaserListSchema = z.object({
   search: z.string().trim().optional(),
+  type: z.enum(["cash", "credit"]).optional(),
+  active: z.enum(["true", "false"]).optional(),
   page: pageSchema,
   limit: limitSchema,
 });
@@ -40,6 +68,12 @@ const returnRefundSchema = z.object({
 });
 
 module.exports = {
-  idSchema, createPurchaserSchema, purchaserListSchema,
-  purchaserStatementSchema, receiptSchema, adjustmentSchema, returnRefundSchema,
+  idSchema,
+  createPurchaserSchema,
+  updatePurchaserSchema,
+  purchaserListSchema,
+  purchaserStatementSchema,
+  receiptSchema,
+  adjustmentSchema,
+  returnRefundSchema,
 };
