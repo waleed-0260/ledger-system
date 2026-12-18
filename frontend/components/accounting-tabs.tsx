@@ -7,16 +7,16 @@ import { Bi } from "@/lib/i18n/bi";
 import { cn } from "./ui";
 
 const TABS: { href: string; label: ReactNode; activePrefix?: string }[] = [
-  { href: "/accounting/trader-ledger", label: <Bi k="trader.ledger" layout="stacked" /> },
-  { href: "/accounting/general-ledger", label: <Bi k="ledger.general" layout="stacked" /> },
-  { href: "/accounting/dues", label: "Credit / payable" },
-  { href: "/accounting/cash-book", label: <Bi k="ledger.cashBook" layout="stacked" /> },
-  { href: "/accounting/history", label: <Bi k="ledger.history" layout="stacked" /> },
-  { href: "/accounting/trial-balance", label: "Trial balance" },
-  { href: "/accounting/inayat-sale", label: <Bi k="field.inayatSale" layout="stacked" /> },
+  { href: "/accounting/trader-ledger", label: <Bi k="trader.ledger" /> },
+  { href: "/accounting/general-ledger", label: <Bi k="ledger.general" /> },
+  { href: "/accounting/dues", label: <Bi k="navx.creditPayable" /> },
+  { href: "/accounting/cash-book", label: <Bi k="ledger.cashBook" /> },
+  { href: "/accounting/history", label: <Bi k="ledger.history" /> },
+  { href: "/accounting/trial-balance", label: <Bi k="navx.trialBalance" /> },
+  { href: "/accounting/inayat-sale", label: <Bi k="field.inayatSale" /> },
   {
     href: "/accounting/reports/daily-sales",
-    label: <Bi k="report.title" layout="stacked" />,
+    label: <Bi k="report.title" />,
     activePrefix: "/accounting/reports",
   },
 ];
@@ -25,7 +25,7 @@ export function AccountingTabs() {
   const pathname = usePathname();
 
   return (
-    <div className="flex flex-wrap gap-1 border-b border-zinc-200 print:hidden dark:border-zinc-800">
+    <div className="flex flex-nowrap gap-1 overflow-x-auto border-b border-zinc-200 print:hidden dark:border-zinc-800">
       {TABS.map(({ href, label, activePrefix }) => {
         const active =
           pathname === href ||
@@ -35,7 +35,7 @@ export function AccountingTabs() {
             key={href}
             href={href}
             className={cn(
-              "-mb-px border-b-2 px-3 py-2 text-sm font-medium transition",
+              "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition",
               active
                 ? "border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-400"
                 : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"

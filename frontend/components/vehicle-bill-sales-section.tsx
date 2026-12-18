@@ -22,6 +22,7 @@ import type {
 import { listStockProducts, type StockProduct } from "@/lib/api/stock";
 import type { Purchaser } from "@/lib/api/purchasers";
 import { formatPKR } from "@/lib/format";
+import { Bi, biText } from "@/lib/i18n/bi";
 import { PurchaserCombobox } from "./purchaser-combobox";
 import { btnDanger, btnSecondary, card, input } from "./ui";
 
@@ -81,7 +82,7 @@ function purchaserValue(
   return {
     id: purchaserId,
     code: summary?.purchaser_code ?? purchaserId,
-    name: summary?.purchaser_name ?? "Loading purchaser...",
+    name: summary?.purchaser_name ?? biText("billpage.loadingPurchaser"),
   };
 }
 
@@ -144,7 +145,7 @@ function VehicleSaleRow({
     if (productId !== (item.product_id ?? "")) {
       const product = products.find((candidate) => candidate.id === productId);
       if (!product) {
-        setError("Choose a valid nags product");
+        setError(biText("billpage.chooseValidNagsProduct"));
         return;
       }
       fields.product_id = product.id;
@@ -159,17 +160,17 @@ function VehicleSaleRow({
     try {
       await update.mutateAsync(fields);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save sales row");
+      setError(err instanceof ApiError ? err.message : biText("billpage.couldNotSaveSalesRow"));
     }
   }
 
   async function removeItem() {
-    if (!window.confirm(`Remove "${item.item_name}" from this bill?`)) return;
+    if (!window.confirm(biText("billpage.removeSaleConfirm").replace("{name}", item.item_name))) return;
     setError(null);
     try {
       await remove.mutateAsync();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not remove sales row");
+      setError(err instanceof ApiError ? err.message : biText("billpage.couldNotRemoveSalesRow"));
     }
   }
 
@@ -192,7 +193,7 @@ function VehicleSaleRow({
             <>
               <select
                 className={`${input} mb-1`}
-                aria-label={`Product for ${item.item_name}`}
+                aria-label={biText("billpage.productFor").replace("{name}", item.item_name)}
                 value={productId}
                 onChange={(event) => {
                   const nextId = event.target.value;
@@ -204,7 +205,7 @@ function VehicleSaleRow({
                 }}
                 onBlur={save}
               >
-                <option value="">Select product...</option>
+                <option value="">{biText("billpage.selectProduct")}</option>
                 {productId && !selectedProduct && (
                   <option value={productId}>{item.item_name}</option>
                 )}
@@ -216,7 +217,7 @@ function VehicleSaleRow({
               </select>
               <input
                 className={input}
-                aria-label={`Sales item name for ${item.item_name}`}
+                aria-label={biText("billpage.salesItemName").replace("{name}", item.item_name)}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 onBlur={save}
@@ -239,7 +240,7 @@ function VehicleSaleRow({
               type="number"
               min="0.001"
               step="0.001"
-              aria-label={`Nags sold for ${item.item_name}`}
+              aria-label={biText("billpage.nagsSoldFor").replace("{name}", item.item_name)}
               value={quantity}
               onChange={(event) => setQuantity(event.target.value)}
               onBlur={save}
@@ -254,7 +255,7 @@ function VehicleSaleRow({
             <div className="text-right tabular-nums">{item.quantity}</div>
           )}
           <div className="mt-1 text-right text-xs text-zinc-500">
-            {item.unit ?? "nag"}
+            {item.unit ?? biText("unit.nag")}
           </div>
         </td>
         <td className="w-32 px-2 py-2">
@@ -264,7 +265,7 @@ function VehicleSaleRow({
               type="number"
               min="0"
               step="0.01"
-              aria-label={`Rate for ${item.item_name}`}
+              aria-label={biText("billpage.rateFor").replace("{name}", item.item_name)}
               value={rate}
               onChange={(event) => setRate(event.target.value)}
               onBlur={save}
@@ -290,7 +291,7 @@ function VehicleSaleRow({
               disabled={saving}
               onClick={removeItem}
             >
-              Remove
+              <Bi k="billpage.removeItemConfirm" layout="stacked" />
             </button>
           )}
         </td>
@@ -301,7 +302,7 @@ function VehicleSaleRow({
             {error ? (
               <span className="text-red-600">{error}</span>
             ) : (
-              <span className="text-amber-600">Unsaved changes</span>
+              <span className="text-amber-600"><Bi k="billpage.unsavedChanges" /></span>
             )}
           </td>
         </tr>
@@ -352,21 +353,21 @@ function NewVehicleSaleRow({
 
   async function submit() {
     if (!product || !quantity.trim() || !rate.trim()) {
-      setError("Choose a product and enter nags and rate");
+      setError(biText("billpage.chooseProductAndRate"));
       return;
     }
     const qty = Number(quantity);
     const unitRate = Number(rate);
     if (!Number.isFinite(qty) || qty <= 0) {
-      setError("Nags must be greater than zero");
+      setError(biText("billpage.nagsMustBePositive"));
       return;
     }
     if (!Number.isFinite(unitRate) || unitRate < 0) {
-      setError("Rate must be zero or greater");
+      setError(biText("billpage.rateMustBeZeroOrMore"));
       return;
     }
     if (paymentType === "credit" && !purchaserId) {
-      setError("Select an active purchaser for credit sales");
+      setError(biText("billpage.selectActivePurchaser"));
       return;
     }
 
@@ -382,7 +383,7 @@ function NewVehicleSaleRow({
         purchaser_id: purchaserId,
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not add sales row");
+      setError(err instanceof ApiError ? err.message : biText("billpage.couldNotAddSalesRow"));
     }
   }
 
@@ -392,12 +393,12 @@ function NewVehicleSaleRow({
         <td className="min-w-52 px-2 py-2">
           <select
             className={input}
-            aria-label="New sales product"
+            aria-label={biText("billpage.newSalesProduct")}
             value={productId}
             disabled={disabled || create.isPending}
             onChange={(event) => setProductId(event.target.value)}
           >
-            <option value="">Select product...</option>
+            <option value="">{biText("billpage.selectProduct")}</option>
             {products.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
                 {candidate.code} · {candidate.name_en}
@@ -411,14 +412,14 @@ function NewVehicleSaleRow({
             type="number"
             min="0.001"
             step="0.001"
-            aria-label="Nags sold"
+            aria-label={biText("billpage.nagsSold")}
             placeholder="0"
             value={quantity}
             disabled={disabled || create.isPending}
             onChange={(event) => setQuantity(event.target.value)}
           />
           <div className="mt-1 text-right text-xs text-zinc-500">
-            {product?.unit_code ?? "nag"}
+            {product?.unit_code ?? biText("unit.nag")}
           </div>
         </td>
         <td className="w-32 px-2 py-2">
@@ -427,7 +428,7 @@ function NewVehicleSaleRow({
             type="number"
             min="0"
             step="0.01"
-            aria-label="Sale rate"
+            aria-label={biText("billpage.saleRate")}
             placeholder="0.00"
             value={rate}
             disabled={disabled || create.isPending}
@@ -444,7 +445,7 @@ function NewVehicleSaleRow({
             disabled={disabled || create.isPending}
             onClick={submit}
           >
-            {create.isPending ? "Adding..." : "Add row"}
+            {create.isPending ? <Bi k="billpage.adding" layout="stacked" /> : <Bi k="billpage.addRow" layout="stacked" />}
           </button>
         </td>
       </tr>
@@ -534,7 +535,7 @@ export function VehicleBillSalesSection({
       const message =
         err instanceof ApiError
           ? err.message
-          : "Could not update purchaser sales group";
+          : biText("billpage.couldNotUpdatePurchaserGroup");
       setGroupErrors((errors) => ({ ...errors, [group.key]: message }));
     }
   }
@@ -552,7 +553,7 @@ export function VehicleBillSalesSection({
           row.key === key
             ? {
                 ...row,
-                error: "This purchaser already has a sales group. Add rows there.",
+                error: biText("billpage.purchaserGroupExists"),
               }
             : row
         )
@@ -641,18 +642,18 @@ export function VehicleBillSalesSection({
           <div className="min-w-0 flex-1">
             {paymentType === "cash" ? (
               <div>
-                <h3 className="font-medium">Naqad sales</h3>
+                <h3 className="font-medium"><Bi k="billpage.naqadSales" /></h3>
                 <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                  Cash
+                  <Bi k="billpage.cash" />
                 </span>
               </div>
             ) : (
               <>
                 <h3 className="mb-1 font-medium">
-                  {summary?.purchaser_name ?? purchaser?.name ?? "Purchaser sales"}
+                  {summary?.purchaser_name ?? purchaser?.name ?? biText("billpage.purchaserSales")}
                 </h3>
                 <span className="mb-2 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
-                  Credit
+                  <Bi k="billpage.creditType" />
                 </span>
                 {editable ? (
                   <PurchaserCombobox
@@ -673,7 +674,7 @@ export function VehicleBillSalesSection({
                       </Link>
                     ) : (
                       <span className="text-red-600">
-                        Credit sales need a purchaser
+                        <Bi k="billpage.creditSalesNeedPurchaser" />
                       </span>
                     )}
                   </div>
@@ -687,7 +688,7 @@ export function VehicleBillSalesSection({
             )}
           </div>
           <div className="text-sm md:text-right">
-            <div className="text-xs text-zinc-500">Displayed amount</div>
+            <div className="text-xs text-zinc-500"><Bi k="billpage.displayedAmount" /></div>
             <div className="font-semibold tabular-nums">
               {formatPKR(total.toFixed(2))}
             </div>
@@ -698,18 +699,18 @@ export function VehicleBillSalesSection({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-2 py-2 font-medium">Product</th>
-                <th className="w-28 px-2 py-2 text-right font-medium">Nags</th>
-                <th className="w-32 px-2 py-2 text-right font-medium">Rate</th>
-                <th className="w-36 px-2 py-2 text-right font-medium">Total</th>
-                <th className="w-24 px-2 py-2 text-right font-medium">Actions</th>
+                <th className="px-2 py-2 font-medium"><Bi k="billpage.product" layout="stacked" /></th>
+                <th className="w-28 px-2 py-2 text-right font-medium"><Bi k="billpage.nags" layout="stacked" /></th>
+                <th className="w-32 px-2 py-2 text-right font-medium"><Bi k="billpage.rate" layout="stacked" /></th>
+                <th className="w-36 px-2 py-2 text-right font-medium"><Bi k="billpage.total" layout="stacked" /></th>
+                <th className="w-24 px-2 py-2 text-right font-medium"><Bi k="billpage.actions" layout="stacked" /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {items.length === 0 && !editable && (
                 <tr>
                   <td colSpan={5} className="px-2 py-4 text-zinc-500">
-                    No sales rows in this group.
+                    <Bi k="billpage.noSalesRows" />
                   </td>
                 </tr>
               )}
@@ -745,10 +746,10 @@ export function VehicleBillSalesSection({
       <div className="flex flex-col gap-3 border-b border-zinc-200 pb-3 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
         <div>
           <h2 className="text-base font-semibold">
-            Purchaser-Wise Sales Details
+            <Bi k="billpage.purchaserWiseSales" />
           </h2>
           <p className="mt-1 text-xs text-zinc-500">
-            Credit sales are grouped by purchaser; Naqad sales are recorded as cash.
+            <Bi k="billpage.creditSalesGrouped" />
           </p>
         </div>
         {editable && (
@@ -764,35 +765,35 @@ export function VehicleBillSalesSection({
                 setNextGroupKey((key) => key + 1);
               }}
             >
-              Add purchaser group
+              <Bi k="billpage.addPurchaserGroup" layout="stacked" />
             </button>
             <button
               type="button"
               className={btnSecondary}
               onClick={() => setShowNaqad(true)}
             >
-              Add Naqad
+              <Bi k="billpage.addNaqad" layout="stacked" />
             </button>
           </div>
         )}
       </div>
 
       {productsQuery.isPending && (
-        <p className="mt-3 text-sm text-zinc-500">Loading nags products...</p>
+        <p className="mt-3 text-sm text-zinc-500"><Bi k="billpage.loadingNagsProducts" /></p>
       )}
       {productsQuery.isError && (
         <p className="mt-3 text-sm text-red-600">
-          Could not load stock products. Sales rows cannot be added until the product list is available.
+          <Bi k="billpage.productListUnavailable" />
         </p>
       )}
       {purchaserSummary.isError && (
         <p className="mt-3 text-sm text-red-600">
-          Could not load purchaser summary. Purchaser names may be incomplete.
+          <Bi k="billpage.purchaserSummaryUnavailable" />
         </p>
       )}
       {productsQuery.isSuccess && products.length === 0 && editable && (
         <p className="mt-3 text-sm text-amber-700">
-          No active stock products measured in nags are available.
+          <Bi k="billpage.noNagsProducts" />
         </p>
       )}
 
@@ -811,9 +812,9 @@ export function VehicleBillSalesSection({
             className="rounded-lg border border-dashed border-zinc-300 p-3 dark:border-zinc-700"
           >
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-medium">New purchaser sales</h3>
+              <h3 className="font-medium"><Bi k="billpage.newPurchaserSales" /></h3>
               <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
-                Credit
+                <Bi k="billpage.creditType" />
               </span>
             </div>
             <PurchaserCombobox
@@ -828,11 +829,11 @@ export function VehicleBillSalesSection({
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                      <th className="px-2 py-2 font-medium">Product</th>
-                      <th className="w-28 px-2 py-2 text-right font-medium">Nags</th>
-                      <th className="w-32 px-2 py-2 text-right font-medium">Rate</th>
-                      <th className="w-36 px-2 py-2 text-right font-medium">Total</th>
-                      <th className="w-24 px-2 py-2 text-right font-medium">Actions</th>
+                      <th className="px-2 py-2 font-medium"><Bi k="billpage.product" layout="stacked" /></th>
+                      <th className="w-28 px-2 py-2 text-right font-medium"><Bi k="billpage.nags" layout="stacked" /></th>
+                      <th className="w-32 px-2 py-2 text-right font-medium"><Bi k="billpage.rate" layout="stacked" /></th>
+                      <th className="w-36 px-2 py-2 text-right font-medium"><Bi k="billpage.total" layout="stacked" /></th>
+                      <th className="w-24 px-2 py-2 text-right font-medium"><Bi k="billpage.actions" layout="stacked" /></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -871,40 +872,40 @@ export function VehicleBillSalesSection({
           pendingPurchasers.length === 0 &&
           !showCashGroup && (
             <p className="rounded-md border border-dashed border-zinc-300 px-3 py-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
-              Add a purchaser group for credit sales or add Naqad for cash sales.
+              <Bi k="billpage.addPurchaserOrNaqad" />
             </p>
           )}
       </div>
 
       <div className="mt-5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-        <h3 className="mb-3 text-sm font-semibold">Live bill summary</h3>
+        <h3 className="mb-3 text-sm font-semibold"><Bi k="billpage.liveBillSummary" /></h3>
         <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           <NumericSummary
-            labelText="Total nags sold"
+            labelText={biText("billpage.totalNagsSold")}
             value={formatQuantity(totalSoldNags)}
           />
           <NumericSummary
-            labelText="Cash sales"
+            labelText={biText("billpage.cashSales")}
             value={bill.cash_sales_total ?? "0.00"}
             money
           />
           <NumericSummary
-            labelText="Credit sales"
+            labelText={biText("billpage.creditSales")}
             value={bill.credit_sales_total ?? "0.00"}
             money
           />
-          <NumericSummary labelText="Gross" value={bill.gross_amount} money />
+          <NumericSummary labelText={biText("billpage.gross")} value={bill.gross_amount} money />
           <NumericSummary
-            labelText="Deductions"
+            labelText={biText("billpage.deductions")}
             value={bill.total_deductions}
             money
           />
-          <NumericSummary labelText="Net" value={bill.net_amount} money />
+          <NumericSummary labelText={biText("billpage.net")} value={bill.net_amount} money />
         </dl>
 
         <div className="mt-4 rounded-md border border-zinc-200 p-3 text-sm dark:border-zinc-700">
           <div className="flex flex-wrap justify-between gap-2">
-            <span className="font-medium">Incoming stock remaining</span>
+            <span className="font-medium"><Bi k="billpage.incomingStockRemaining" /></span>
             <span
               className={
                 remainingNags < 0
@@ -912,7 +913,7 @@ export function VehicleBillSalesSection({
                   : "font-semibold tabular-nums"
               }
             >
-              {formatQuantity(remainingNags)} nags remaining of{" "}
+              {formatQuantity(remainingNags)} {biText("billpage.remaining")} {biText("billpage.remainingOf")}{" "}
               {formatQuantity(totalIncomingNags)}
             </span>
           </div>
@@ -927,7 +928,7 @@ export function VehicleBillSalesSection({
                     key={productId}
                     className="flex justify-between gap-3"
                   >
-                    <span>{incoming?.name ?? "Product"}</span>
+                    <span>{incoming?.name ?? biText("billpage.product")}</span>
                     <span
                       className={
                         remaining < 0 ? "font-medium text-red-600" : "tabular-nums"

@@ -49,6 +49,8 @@ import type {
   InayatMethod,
 } from "@/lib/api/types";
 import { formatDate, formatPKR } from "@/lib/format";
+import { Bi, biText } from "@/lib/i18n/bi";
+import type { LabelKey } from "@/lib/i18n/labels";
 import { StatusBadge } from "./status-badge";
 import { Modal } from "./modal";
 import { Pill } from "./primitives";
@@ -79,11 +81,11 @@ function sameDecimal(a: string, b: string): boolean {
 }
 
 const BILL_UNIT_OPTIONS = [
-  { code: "nag", label: "Nag", quantityLabel: "Nags" },
-  { code: "kg", label: "Kilogram (kg)", quantityLabel: "kg" },
-  { code: "gram", label: "Gram", quantityLabel: "grams" },
-  { code: "crate", label: "Crate", quantityLabel: "crates" },
-  { code: "bag", label: "Bag", quantityLabel: "bags" },
+  { code: "nag", labelKey: "unit.nag", quantityLabelKey: "unit.nags" },
+  { code: "kg", labelKey: "unit.kg", quantityLabelKey: "unit.kgShort" },
+  { code: "gram", labelKey: "unit.gram", quantityLabelKey: "unit.grams" },
+  { code: "crate", labelKey: "unit.crate", quantityLabelKey: "unit.crates" },
+  { code: "bag", labelKey: "unit.bag", quantityLabelKey: "unit.bags" },
 ] as const;
 
 const BILL_UNIT_ALIASES: Record<string, readonly string[]> = {
@@ -103,23 +105,27 @@ function countBillUnit(items: BillItem[], unit: string): number {
 }
 
 function directionLabel(direction: BillDirection): string {
-  return direction === "payable_to_trader"
-    ? "We owe trader (payable)"
-    : "Trader owes us (receivable)";
+  return biText(
+    direction === "payable_to_trader"
+      ? "billpage.weOweTrader"
+      : "billpage.traderOwesUs"
+  );
 }
 
 function shortDirection(direction: BillDirection): string {
-  return direction === "payable_to_trader" ? "Payable" : "Receivable";
+  return biText(
+    direction === "payable_to_trader" ? "amount.payable" : "amount.receivable"
+  );
 }
 
 const DUE_STATUS_META: Record<
   BillDue["status"],
-  { label: string; tone: "success" | "muted" | "danger" | "warning" }
+  { labelKey: LabelKey; tone: "success" | "muted" | "danger" | "warning" }
 > = {
-  open: { label: "Unpaid", tone: "warning" },
-  partial: { label: "Partially paid", tone: "warning" },
-  settled: { label: "Fully paid", tone: "success" },
-  void: { label: "Void", tone: "muted" },
+  open: { labelKey: "billpage.unpaid", tone: "warning" },
+  partial: { labelKey: "billpage.partiallyPaid", tone: "warning" },
+  settled: { labelKey: "billpage.fullyPaid", tone: "success" },
+  void: { labelKey: "status.void", tone: "muted" },
 };
 
 function applyWriteResult(
@@ -214,7 +220,7 @@ function confirmationPreviewLines(lines: PostingPreviewLine[]): PostingPreviewLi
     visible.unshift({
       account_id: "sales",
       account_code: "",
-      account_name: "Sales",
+      account_name: biText("sales.title"),
       trader_id: null,
       debit: salesDebit,
       credit: salesCredit,
@@ -237,33 +243,34 @@ function BillSummary({
 }) {
   const showBreakdown = bill.inayat_sale_enabled && showInayatBreakdown;
   const negative = bill.net_amount.startsWith("-");
+  const traderName = `${bill.trader.name}${bill.trader.marka ? ` (${bill.trader.marka})` : ""}`;
   const message = negative
-    ? "Deductions exceed gross amount"
+    ? biText("billpage.deductionsExceedGross")
     : bill.direction === "payable_to_trader"
-      ? `You will owe ${bill.trader.name}${bill.trader.marka ? ` (${bill.trader.marka})` : ""} ${formatPKR(bill.net_amount)}`
-      : `${bill.trader.name}${bill.trader.marka ? ` (${bill.trader.marka})` : ""} will owe you ${formatPKR(bill.net_amount)}`;
+      ? `${biText("billpage.youWillOwe")} ${traderName} ${formatPKR(bill.net_amount)}`
+      : `${traderName} ${biText("billpage.traderOwesYou")} ${formatPKR(bill.net_amount)}`;
 
   return (
     <div className="space-y-1.5 text-sm">
       {showBreakdown && (
         <>
           <div className="flex justify-between">
-            <span className="text-zinc-500">Actual sales (Rate 2)</span>
+            <span className="text-zinc-500"><Bi k="billpage.actualSalesRate2" /></span>
             <span className="tabular-nums">{formatPKR(bill.actual_sales_total)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-zinc-500">Inayat Sale</span>
+            <span className="text-zinc-500"><Bi k="billpage.inayatSale" /></span>
             <span className="tabular-nums">{formatPKR(bill.inayat_sale_total)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-zinc-500">Gross shown to trader (Rate 1)</span>
+            <span className="text-zinc-500"><Bi k="billpage.grossShownToTrader" /></span>
             <span className="tabular-nums">{formatPKR(bill.displayed_sales_total)}</span>
           </div>
         </>
       )}
       {!showBreakdown && (
         <div className="flex justify-between">
-          <span className="text-zinc-500">Gross amount</span>
+          <span className="text-zinc-500"><Bi k="billpage.grossAmount" /></span>
           <span className="tabular-nums">{formatPKR(bill.gross_amount)}</span>
         </div>
       )}
@@ -279,7 +286,7 @@ function BillSummary({
         </div>
       ))}
       <div className="flex justify-between border-t border-zinc-200 pt-1.5 dark:border-zinc-800">
-        <span className="text-zinc-500">Total deductions</span>
+        <span className="text-zinc-500"><Bi k="billpage.totalDeductions" /></span>
         <span className="tabular-nums">
           {formatPKR(bill.total_deductions)}
         </span>
@@ -291,26 +298,26 @@ function BillSummary({
         )}
       >
         <span className="text-xs uppercase tracking-wide text-zinc-500">
-          Net amount
+          <Bi k="billpage.netAmount" />
         </span>
         <span className="text-2xl tabular-nums">
           {formatPKR(bill.net_amount)}
         </span>
       </div>
       <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
-        <span>Laaga (internal, not printed)</span>
+        <span><Bi k="billpage.laagaInternal" /></span>
         <span className="tabular-nums">{formatPKR(bill.laaga_amount)}</span>
       </div>
       {bill.due && (
         <>
           <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
-            <span>Paid</span>
+            <span><Bi k="billpage.paid" /></span>
             <span className="tabular-nums">
               {formatPKR(bill.due.paid_amount)}
             </span>
           </div>
           <div className="flex justify-between font-semibold">
-            <span className="text-zinc-500">Outstanding</span>
+            <span className="text-zinc-500"><Bi k="billpage.outstanding" /></span>
             <span className="tabular-nums">
               {formatPKR(bill.due.outstanding_amount)}
             </span>
@@ -320,13 +327,13 @@ function BillSummary({
       {bill.purchaser_collection && (
         <>
           <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
-            <span>Purchaser paid</span>
+            <span><Bi k="billpage.purchaserPaid" /></span>
             <span className="tabular-nums">
               {formatPKR(bill.purchaser_collection.paid_amount)}
             </span>
           </div>
           <div className="flex justify-between font-semibold">
-            <span className="text-zinc-500">Purchaser outstanding</span>
+            <span className="text-zinc-500"><Bi k="billpage.purchaserOutstanding" /></span>
             <span className="tabular-nums">
               {formatPKR(bill.purchaser_collection.outstanding_amount)}
             </span>
@@ -386,17 +393,17 @@ function ItemRow({
     try {
       await update.mutateAsync(fields);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Save failed");
+      setError(err instanceof ApiError ? err.message : biText("billpage.saveFailed"));
     }
   }
 
   async function onDelete() {
-    if (!window.confirm(`Delete "${item.item_name}"?`)) return;
+    if (!window.confirm(biText("billpage.confirmDelete").replace("{name}", item.item_name))) return;
     setError(null);
     try {
       await remove.mutateAsync();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Delete failed");
+      setError(err instanceof ApiError ? err.message : biText("billpage.deleteFailed"));
     }
   }
 
@@ -444,14 +451,14 @@ function ItemRow({
             onChange={(e) => setUnit(e.target.value)}
             onBlur={save}
           >
-            <option value="">Select unit</option>
+            <option value="">{biText("billpage.selectUnit")}</option>
             {unit &&
               !BILL_UNIT_OPTIONS.some((option) => option.code === unit) && (
                 <option value={unit}>{unit}</option>
               )}
             {BILL_UNIT_OPTIONS.map((option) => (
               <option key={option.code} value={option.code}>
-                {option.label}
+                {biText(option.labelKey)}
               </option>
             ))}
           </select>
@@ -483,7 +490,7 @@ function ItemRow({
               disabled={saving}
               onClick={onDelete}
             >
-              Delete
+              <Bi k="billpage.delete" layout="stacked" />
             </button>
           )}
         </td>
@@ -493,7 +500,7 @@ function ItemRow({
           <td colSpan={6} className="px-2 pb-1 text-xs">
             {error && <span className="text-red-600">{error}</span>}
             {!error && dirty && (
-              <span className="text-amber-600">Unsaved changes</span>
+              <span className="text-amber-600"><Bi k="billpage.unsavedChanges" /></span>
             )}
           </td>
         </tr>
@@ -544,14 +551,14 @@ function NewItemRow({
 
   async function submit() {
     if (!name.trim() || !quantity.trim() || !unit.trim() || !rate.trim()) {
-      setError("Item, quantity, unit and rate are required");
+      setError(biText("billpage.itemQtyUnitRateRequired"));
       return;
     }
     setError(null);
     try {
       await create.mutateAsync();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not add item");
+      setError(err instanceof ApiError ? err.message : biText("billpage.couldNotAddItem"));
     }
   }
 
@@ -561,7 +568,7 @@ function NewItemRow({
         <td className="px-2 py-2">
           <select
             className={`${input} mb-1`}
-            aria-label="Stock product (optional)"
+            aria-label={`${biText("billpage.stockProduct")} (${biText("billpage.optional")})`}
             value={productId}
             onChange={(event) => {
               const selectedId = event.target.value;
@@ -573,7 +580,7 @@ function NewItemRow({
               }
             }}
           >
-            <option value="">Manual non-stock item</option>
+            <option value="">{biText("billpage.manualNonStock")}</option>
             {stockProducts.data?.rows.map((product) => (
               <option key={product.id} value={product.id}>{product.code} · {product.name_en}</option>
             ))}
@@ -581,7 +588,7 @@ function NewItemRow({
           <input
             ref={nameRef}
             className={input}
-            placeholder="Item name"
+            placeholder={biText("billpage.itemName")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
@@ -591,7 +598,7 @@ function NewItemRow({
               }
             }}
           />
-          {stockProducts.isError && <p className="mt-1 text-xs text-amber-700">Product lookup unavailable; manual item entry still works.</p>}
+          {stockProducts.isError && <p className="mt-1 text-xs text-amber-700"><Bi k="billpage.productLookupUnavailable" /></p>}
         </td>
         <td className="px-2 py-2">
           <input
@@ -615,14 +622,14 @@ function NewItemRow({
             disabled={Boolean(productId)}
             onChange={(e) => setUnit(e.target.value)}
           >
-            <option value="">Select unit</option>
+            <option value="">{biText("billpage.selectUnit")}</option>
             {unit &&
               !BILL_UNIT_OPTIONS.some((option) => option.code === unit) && (
                 <option value={unit}>{unit}</option>
               )}
             {BILL_UNIT_OPTIONS.map((option) => (
               <option key={option.code} value={option.code}>
-                {option.label}
+                {biText(option.labelKey)}
               </option>
             ))}
           </select>
@@ -642,7 +649,7 @@ function NewItemRow({
             }}
           />
         </td>
-        <td className="px-2 py-2 text-right text-xs text-zinc-400">auto</td>
+        <td className="px-2 py-2 text-right text-xs text-zinc-400"><Bi k="billpage.auto" /></td>
         <td className="px-2 py-2 text-right">
           <button
             type="button"
@@ -650,7 +657,7 @@ function NewItemRow({
             disabled={create.isPending}
             onClick={submit}
           >
-            {create.isPending ? "Adding..." : "Add row"}
+            {create.isPending ? <Bi k="billpage.adding" layout="stacked" /> : <Bi k="billpage.addRow" layout="stacked" />}
           </button>
         </td>
       </tr>
@@ -693,7 +700,7 @@ function LaagaSection({
       queryClient.invalidateQueries({ queryKey: ["bills"] });
     },
     onError: (err) => {
-      setError(err instanceof ApiError ? err.message : "Could not save Laaga");
+      setError(err instanceof ApiError ? err.message : biText("billpage.couldNotSaveLaaga"));
     },
   });
 
@@ -715,7 +722,7 @@ function LaagaSection({
     <section className={`${card} p-4`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold">Laaga</h2>
+          <h2 className="text-sm font-semibold"><Bi k="field.laaga" /></h2>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -723,19 +730,19 @@ function LaagaSection({
               disabled={!editable || save.isPending}
               onChange={(event) => setEnabled(event.target.checked)}
             />
-            Include Laaga
+            <Bi k="billpage.includeLaaga" />
           </label>
           <div className="text-sm text-zinc-600 dark:text-zinc-300">
             {enabled
-              ? `${trimDecimal(totalQuantity.toFixed(3))} ${unitOption.quantityLabel} × Rs. ${trimDecimal(rate)} = ${formatPKR(previewAmount)}`
-              : `Excluded · ${formatPKR("0.00")}`}
+              ? `${trimDecimal(totalQuantity.toFixed(3))} ${biText(unitOption.quantityLabelKey)} × Rs. ${trimDecimal(rate)} = ${formatPKR(previewAmount)}`
+              : `${biText("billpage.excluded")} · ${formatPKR("0.00")}`}
           </div>
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <div>
             <label className={label} htmlFor={`laaga-unit-${bill.id}`}>
-              Laaga basis
+              <Bi k="billpage.laagaBasis" />
             </label>
             <select
               id={`laaga-unit-${bill.id}`}
@@ -746,14 +753,14 @@ function LaagaSection({
             >
               {BILL_UNIT_OPTIONS.map((option) => (
                 <option key={option.code} value={option.code}>
-                  Per {option.label}
+                  {biText("billpage.perNagUnit").replace("{unit}", biText(option.labelKey))}
                 </option>
               ))}
             </select>
           </div>
           <div>
             <label className={label} htmlFor={`laaga-rate-${bill.id}`}>
-              Rate per {unitOption.label} (Rs.)
+              {biText("billpage.ratePer").replace("{unit}", biText(unitOption.labelKey))}
             </label>
             <input
               id={`laaga-rate-${bill.id}`}
@@ -773,7 +780,7 @@ function LaagaSection({
               disabled={!dirty || !rate.trim() || save.isPending}
               onClick={() => save.mutate()}
             >
-              {save.isPending ? "Saving..." : "Save Laaga"}
+              {save.isPending ? <Bi k="billpage.saving" layout="stacked" /> : <Bi k="action.save" layout="stacked" />}
             </button>
           )}
         </div>
@@ -824,17 +831,17 @@ function DeductionRow({
     try {
       await update.mutateAsync(fields);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Save failed");
+      setError(err instanceof ApiError ? err.message : biText("billpage.saveFailed"));
     }
   }
 
   async function onDelete() {
-    if (!window.confirm(`Remove "${deduction.type_name}"?`)) return;
+    if (!window.confirm(biText("billpage.confirmRemove").replace("{name}", deduction.type_name))) return;
     setError(null);
     try {
       await remove.mutateAsync();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Delete failed");
+      setError(err instanceof ApiError ? err.message : biText("billpage.deleteFailed"));
     }
   }
 
@@ -856,8 +863,8 @@ function DeductionRow({
             }}
             onBlur={save}
           >
-            <option value="fixed">Fixed</option>
-            <option value="percent">%</option>
+            <option value="fixed">{biText("billpage.fixed")}</option>
+            <option value="percent">{biText("billpage.percent")}</option>
           </select>
         </td>
         <td className="px-2 py-1">
@@ -883,7 +890,7 @@ function DeductionRow({
           <input
             className={input}
             value={note}
-            placeholder="Note"
+            placeholder={biText("billpage.note")}
             disabled={!editable}
             onChange={(e) => setNote(e.target.value)}
             onBlur={save}
@@ -897,7 +904,7 @@ function DeductionRow({
               disabled={saving}
               onClick={onDelete}
             >
-              Delete
+              <Bi k="billpage.delete" layout="stacked" />
             </button>
           )}
         </td>
@@ -907,7 +914,7 @@ function DeductionRow({
           <td colSpan={6} className="px-2 pb-1 text-xs">
             {error && <span className="text-red-600">{error}</span>}
             {!error && dirty && (
-              <span className="text-amber-600">Unsaved changes</span>
+              <span className="text-amber-600"><Bi k="billpage.unsavedChanges" /></span>
             )}
           </td>
         </tr>
@@ -960,14 +967,14 @@ function NewDeductionRow({
 
   async function submit() {
     if (!typeId || !value.trim()) {
-      setError("Choose a type and enter a value");
+      setError(biText("billpage.selectType"));
       return;
     }
     setError(null);
     try {
       await create.mutateAsync();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not add deduction");
+      setError(err instanceof ApiError ? err.message : biText("billpage.couldNotAddDeduction"));
     }
   }
 
@@ -980,7 +987,7 @@ function NewDeductionRow({
             value={typeId}
             onChange={(e) => selectType(e.target.value)}
           >
-            <option value="">Select type...</option>
+            <option value="">{biText("billpage.selectType")}</option>
             {types.map((type) => (
               <option key={type.id} value={type.id}>
                 {type.name}
@@ -994,8 +1001,8 @@ function NewDeductionRow({
             value={method}
             onChange={(e) => setMethod(e.target.value as CalcMethod)}
           >
-            <option value="fixed">Fixed</option>
-            <option value="percent">%</option>
+            <option value="fixed">{biText("billpage.fixed")}</option>
+            <option value="percent">{biText("billpage.percent")}</option>
           </select>
         </td>
         <td className="px-2 py-2">
@@ -1013,11 +1020,11 @@ function NewDeductionRow({
             }}
           />
         </td>
-        <td className="px-2 py-2 text-right text-xs text-zinc-400">auto</td>
+        <td className="px-2 py-2 text-right text-xs text-zinc-400"><Bi k="billpage.auto" /></td>
         <td className="px-2 py-2">
           <input
             className={input}
-            placeholder="Note"
+            placeholder={biText("billpage.note")}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
@@ -1029,7 +1036,7 @@ function NewDeductionRow({
             disabled={create.isPending}
             onClick={submit}
           >
-            {create.isPending ? "Adding..." : "Add row"}
+            {create.isPending ? <Bi k="billpage.adding" layout="stacked" /> : <Bi k="billpage.addRow" layout="stacked" />}
           </button>
         </td>
       </tr>
@@ -1048,7 +1055,7 @@ function AccountingTab({ bill }: { bill: BillDetail }) {
   const entry = bill.journal_entry;
   if (!entry) {
     return (
-      <p className="text-sm text-zinc-500">No journal entry has been posted.</p>
+      <p className="text-sm text-zinc-500"><Bi k="billpage.noJournal" /></p>
     );
   }
   return (
@@ -1062,10 +1069,10 @@ function AccountingTab({ bill }: { bill: BillDetail }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-              <th className="px-2 py-2 font-medium">Account</th>
-              <th className="px-2 py-2 font-medium">Note</th>
-              <th className="px-2 py-2 text-right font-medium">Debit</th>
-              <th className="px-2 py-2 text-right font-medium">Credit</th>
+              <th className="px-2 py-2 font-medium"><Bi k="billpage.account" layout="stacked" /></th>
+              <th className="px-2 py-2 font-medium"><Bi k="billpage.note" layout="stacked" /></th>
+              <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.debit" layout="stacked" /></th>
+              <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.credit" layout="stacked" /></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -1105,13 +1112,13 @@ function HistoryTab({ billId }: { billId: string }) {
   });
 
   if (isPending) {
-    return <p className="text-sm text-zinc-500">Loading history...</p>;
+    return <p className="text-sm text-zinc-500"><Bi k="billpage.loadingHistory" /></p>;
   }
   if (isError || !data) {
-    return <p className="text-sm text-red-600">Could not load history.</p>;
+    return <p className="text-sm text-red-600"><Bi k="billpage.historyLoadError" /></p>;
   }
   if (data.length === 0) {
-    return <p className="text-sm text-zinc-500">No history yet.</p>;
+    return <p className="text-sm text-zinc-500"><Bi k="billpage.noHistory" /></p>;
   }
 
   return (
@@ -1129,13 +1136,13 @@ function HistoryTab({ billId }: { billId: string }) {
           </summary>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <div>
-              <div className={label}>Before</div>
+              <div className={label}><Bi k="billpage.before" /></div>
               <pre className="max-h-48 overflow-auto rounded bg-zinc-50 p-2 text-xs dark:bg-zinc-950">
                 {row.old_data ? JSON.stringify(row.old_data, null, 2) : "-"}
               </pre>
             </div>
             <div>
-              <div className={label}>After</div>
+              <div className={label}><Bi k="billpage.after" /></div>
               <pre className="max-h-48 overflow-auto rounded bg-zinc-50 p-2 text-xs dark:bg-zinc-950">
                 {row.new_data ? JSON.stringify(row.new_data, null, 2) : "-"}
               </pre>
@@ -1203,7 +1210,7 @@ function DueDateEditor({
     },
     onError: (err) => {
       setError(
-        err instanceof ApiError ? err.message : "Could not save due date"
+        err instanceof ApiError ? err.message : biText("billpage.couldNotSaveDueDate")
       );
     },
   });
@@ -1212,7 +1219,7 @@ function DueDateEditor({
 
   return (
     <div>
-      <div className={label}>Due date</div>
+      <div className={label}><Bi k="billpage.dueDate" /></div>
       <div className="flex items-center gap-2">
         <div className="w-44">
           <input
@@ -1229,7 +1236,7 @@ function DueDateEditor({
           disabled={!dirty || save.isPending || disabled}
           onClick={() => save.mutate()}
         >
-          {save.isPending ? "Saving..." : "Save"}
+          {save.isPending ? <Bi k="billpage.saving" layout="stacked" /> : <Bi k="billpage.save" layout="stacked" />}
         </button>
       </div>
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
@@ -1251,7 +1258,7 @@ function PaymentsTab({
   if (!due) {
     return (
       <p className="text-sm text-zinc-500">
-        This bill has no credit record. Only confirmed bills carry amounts due.
+        <Bi k="billpage.noCreditRecord" />
       </p>
     );
   }
@@ -1263,9 +1270,9 @@ function PaymentsTab({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <DueStat label="Bill net" value={due.original_amount} />
-        <DueStat label="Paid" value={due.paid_amount} />
-        <DueStat label="Outstanding" value={due.outstanding_amount} emphasis />
+        <DueStat label={biText("billpage.billNet")} value={due.original_amount} />
+        <DueStat label={biText("billpage.paid")} value={due.paid_amount} />
+        <DueStat label={biText("billpage.outstanding")} value={due.outstanding_amount} emphasis />
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1276,7 +1283,7 @@ function PaymentsTab({
         />
         {canRecord && (
           <button type="button" className={btnPrimary} onClick={onRecord}>
-            Record payment
+            <Bi k="billpage.recordPayment" layout="stacked" />
           </button>
         )}
       </div>
@@ -1285,19 +1292,19 @@ function PaymentsTab({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-              <th className="px-2 py-2 font-medium">Payment</th>
-              <th className="px-2 py-2 font-medium">Date</th>
-              <th className="px-2 py-2 text-right font-medium">Amount</th>
-              <th className="px-2 py-2 font-medium">Reference</th>
-              <th className="px-2 py-2 font-medium">Status</th>
-              <th className="px-2 py-2 text-right font-medium">Actions</th>
+              <th className="px-2 py-2 font-medium"><Bi k="billpage.payment" layout="stacked" /></th>
+              <th className="px-2 py-2 font-medium"><Bi k="billpage.date" layout="stacked" /></th>
+              <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.amount" layout="stacked" /></th>
+              <th className="px-2 py-2 font-medium"><Bi k="billpage.reference" layout="stacked" /></th>
+              <th className="px-2 py-2 font-medium"><Bi k="billpage.status" layout="stacked" /></th>
+              <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.actions" layout="stacked" /></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {bill.payments.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-2 py-6 text-zinc-500">
-                  No payments recorded yet.
+                  <Bi k="billpage.noPayments" />
                 </td>
               </tr>
             )}
@@ -1324,7 +1331,7 @@ function PaymentsTab({
                   <Pill
                     tone={payment.status === "posted" ? "success" : "muted"}
                   >
-                    {payment.status === "posted" ? "Posted" : "Reversed"}
+                    {payment.status === "posted" ? <Bi k="status.posted" /> : <Bi k="status.reversed" />}
                   </Pill>
                 </td>
                 <td className="whitespace-nowrap px-2 py-2 text-right">
@@ -1335,7 +1342,7 @@ function PaymentsTab({
                         className={btnDanger}
                         onClick={() => onReverse(payment)}
                       >
-                        Reverse
+                        <Bi k="billpage.reverse" layout="stacked" />
                       </button>
                     )}
                 </td>
@@ -1380,7 +1387,7 @@ function ReversePaymentModal({
     },
     onError: (err) => {
       setError(
-        err instanceof ApiError ? err.message : "Could not reverse payment"
+        err instanceof ApiError ? err.message : biText("billpage.couldNotReversePayment")
       );
     },
   });
@@ -1388,7 +1395,8 @@ function ReversePaymentModal({
   return (
     <Modal
       open={Boolean(payment)}
-      title={`Reverse ${payment?.payment_no ?? "payment"}`}
+      title={<span><Bi k="billpage.reversePayment" /> — {payment?.payment_no ?? ""}</span>}
+      ariaLabel={`${biText("billpage.reversePayment")} — ${payment?.payment_no ?? ""}`}
       onClose={onClose}
       footer={
         <>
@@ -1398,7 +1406,7 @@ function ReversePaymentModal({
             onClick={onClose}
             disabled={reverse.isPending}
           >
-            Cancel
+            <Bi k="action.cancel" layout="stacked" />
           </button>
           <button
             type="button"
@@ -1406,19 +1414,18 @@ function ReversePaymentModal({
             disabled={reverse.isPending || reason.trim().length < 3}
             onClick={() => reverse.mutate()}
           >
-            {reverse.isPending ? "Reversing..." : "Reverse payment"}
+            {reverse.isPending ? <Bi k="billpage.reversing" layout="stacked" /> : <Bi k="billpage.reversePayment" layout="stacked" />}
           </button>
         </>
       }
     >
       <div className="space-y-3">
         <p className="text-sm text-zinc-600 dark:text-zinc-300">
-          Reversing posts a mirror journal entry and reopens the outstanding
-          balance. This cannot be undone.
+          <Bi k="billpage.reverseConfirm" />
         </p>
         {payment && (
           <div className="flex items-center justify-between rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
-            <span className="text-zinc-500">Amount</span>
+            <span className="text-zinc-500"><Bi k="billpage.amount" /></span>
             <span className="font-semibold tabular-nums">
               {formatPKR(payment.amount)}
             </span>
@@ -1426,7 +1433,7 @@ function ReversePaymentModal({
         )}
         <div>
           <label className={label} htmlFor="reverse-reason">
-            Reason (required, min 3 characters)
+            <Bi k="billpage.reverseReasonMin3" />
           </label>
           <textarea
             id="reverse-reason"
@@ -1471,7 +1478,7 @@ function InayatRow({
       onChanged(result);
     },
     onError: (err) => {
-      setError(err instanceof ApiError ? err.message : "Could not save Inayat");
+      setError(err instanceof ApiError ? err.message : biText("billpage.couldNotSaveInayat"));
     },
   });
 
@@ -1505,9 +1512,9 @@ function InayatRow({
             if (!invalid) save.mutate();
           }}
         >
-          <option value="per_unit">Per unit</option>
+          <option value="per_unit">{biText("billpage.perUnit")}</option>
           <option value="percent">%</option>
-          <option value="fixed_total">Fixed total</option>
+          <option value="fixed_total">{biText("billpage.fixedTotal")}</option>
         </select>
       </td>
       <td className="px-2 py-2">
@@ -1573,7 +1580,7 @@ function InayatSection({
       queryClient.invalidateQueries({ queryKey: ["bills"] });
     },
     onError: (err) => {
-      setError(err instanceof ApiError ? err.message : "Could not update Inayat");
+      setError(err instanceof ApiError ? err.message : biText("billpage.couldNotUpdateInayat"));
     },
   });
 
@@ -1598,7 +1605,7 @@ function InayatSection({
       );
     },
     onError: (err) => {
-      setError(err instanceof ApiError ? err.message : "Could not apply Inayat");
+      setError(err instanceof ApiError ? err.message : biText("billpage.couldNotApplyInayat"));
     },
   });
 
@@ -1611,9 +1618,9 @@ function InayatSection({
   return (
     <section className={card}>
       <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold">Inayat Sale / انایت فروخت</h2>
+        <h2 className="text-sm font-semibold"><Bi k="field.inayatSale" /></h2>
         <label className="flex items-center gap-2 text-xs text-zinc-500">
-          Enable
+          <Bi k="billpage.enableInayat" />
           <input
             type="checkbox"
             checked={bill.inayat_sale_enabled}
@@ -1628,7 +1635,7 @@ function InayatSection({
           {editable && (
             <div className="flex flex-wrap items-end gap-2 border-b border-zinc-200 p-3 dark:border-zinc-800">
               <div>
-                <div className={label}>Apply to all method</div>
+                <div className={label}><Bi k="billpage.applyToAll" /></div>
                 <select
                   className={input}
                   value={applyMethod}
@@ -1636,13 +1643,13 @@ function InayatSection({
                     setApplyMethod(event.target.value as InayatMethod)
                   }
                 >
-                  <option value="per_unit">Per unit</option>
+                  <option value="per_unit">{biText("billpage.perUnit")}</option>
                   <option value="percent">%</option>
-                  <option value="fixed_total">Fixed total</option>
+                  <option value="fixed_total">{biText("billpage.fixedTotal")}</option>
                 </select>
               </div>
               <div>
-                <div className={label}>Value</div>
+                <div className={label}><Bi k="billpage.value" /></div>
                 <input
                   className={cn(input, "text-right", invalidApply && "border-red-500")}
                   inputMode="decimal"
@@ -1656,7 +1663,7 @@ function InayatSection({
                 disabled={invalidApply || applyAll.isPending}
                 onClick={() => applyAll.mutate()}
               >
-                Apply to all items
+                <Bi k="billpage.applyToAllItems" layout="stacked" />
               </button>
             </div>
           )}
@@ -1664,15 +1671,15 @@ function InayatSection({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-2 py-2 font-medium">Item</th>
-                <th className="px-2 py-2 text-right font-medium">Qty</th>
-                <th className="px-2 py-2 text-right font-medium">Rate 2 (Actual)</th>
-                <th className="px-2 py-2 font-medium">Method</th>
-                <th className="w-32 px-2 py-2 text-right font-medium">Value</th>
-                <th className="px-2 py-2 text-right font-medium">Inayat Amount</th>
-                <th className="px-2 py-2 text-right font-medium">Rate 1</th>
-                <th className="px-2 py-2 text-right font-medium">Shown Amount</th>
-                <th className="px-2 py-2 font-medium">Note</th>
+                <th className="px-2 py-2 font-medium"><Bi k="billpage.itemName" layout="stacked" /></th>
+                <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.qty" layout="stacked" /></th>
+                <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.rate2Actual" layout="stacked" /></th>
+                <th className="px-2 py-2 font-medium"><Bi k="billpage.method" layout="stacked" /></th>
+                <th className="w-32 px-2 py-2 text-right font-medium"><Bi k="billpage.value" layout="stacked" /></th>
+                <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.inayatTotal" layout="stacked" /></th>
+                <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.rate1" layout="stacked" /></th>
+                <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.displayedAmount" layout="stacked" /></th>
+                <th className="px-2 py-2 font-medium"><Bi k="billpage.note" layout="stacked" /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -1690,9 +1697,165 @@ function InayatSection({
         </div>
       ) : (
         <div className="px-4 py-5 text-sm text-zinc-500">
-          Enable Inayat Sale to configure adjustments.
+          <Bi k="billpage.enableInayatHint" />
         </div>
       )}
+    </section>
+  );
+}
+
+function BillDocumentActions({ bill }: { bill: BillDetail }) {
+  const [busy, setBusy] = useState<"print" | "share" | "download" | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function preparePdf() {
+    const pdf = await import("@/lib/bill-pdf");
+    const blob = pdf.billPdfBlob(bill);
+    return {
+      blob,
+      fileName: pdf.billPdfFileName(bill),
+      message: pdf.billWhatsAppMessage(bill),
+      whatsappUrl: pdf.whatsappShareUrl(bill),
+    };
+  }
+
+  function saveBlob(blob: Blob, fileName: string) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function printBill() {
+    setBusy("print");
+    setError(null);
+    setNotice(null);
+    try {
+      const { blob } = await preparePdf();
+      const url = URL.createObjectURL(blob);
+      const viewer = window.open(url, "_blank");
+      if (!viewer) {
+        window.print();
+      } else {
+        viewer.focus();
+      }
+      setNotice(biText("bill.printHint"));
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : biText("bill.pdfError"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function downloadPdf() {
+    setBusy("download");
+    setError(null);
+    setNotice(null);
+    try {
+      const { blob, fileName } = await preparePdf();
+      saveBlob(blob, fileName);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : biText("bill.pdfError"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function shareOnWhatsApp() {
+    setBusy("share");
+    setError(null);
+    setNotice(null);
+    try {
+      const { blob, fileName, message, whatsappUrl } = await preparePdf();
+      const file = new File([blob], fileName, { type: "application/pdf" });
+      const shareNavigator = navigator as Navigator & {
+        canShare?: (data: { files: File[] }) => boolean;
+        share?: (data: { files: File[]; title: string; text: string }) => Promise<void>;
+      };
+
+      if (
+        typeof shareNavigator.canShare === "function" &&
+        typeof shareNavigator.share === "function" &&
+        shareNavigator.canShare({ files: [file] })
+      ) {
+        try {
+          await shareNavigator.share({
+            files: [file],
+            title: `Bill ${bill.bill_no}`,
+            text: message,
+          });
+          return;
+        } catch (err) {
+          if (err instanceof Error && err.name === "AbortError") return;
+          throw err;
+        }
+      }
+
+      saveBlob(blob, fileName);
+      const opened = window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+      if (!opened) window.location.href = whatsappUrl;
+      setNotice(biText("bill.shareManual"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : biText("bill.pdfError"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const whatsappButton =
+    "inline-flex items-center justify-center gap-2 rounded-md bg-[#25D366] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#1ebe5d] disabled:cursor-not-allowed disabled:opacity-50";
+
+  return (
+    <section className={`${card} p-4 print:hidden`}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="text-xs uppercase tracking-wide text-zinc-500">PDF</div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={busy !== null}
+            onClick={printBill}
+          >
+            {busy === "print" ? (
+              <Bi k="bill.pdfPreparing" layout="stacked" />
+            ) : (
+              <Bi k="bill.print" layout="stacked" />
+            )}
+          </button>
+          <button
+            type="button"
+            className={whatsappButton}
+            disabled={busy !== null}
+            onClick={shareOnWhatsApp}
+          >
+            {busy === "share" ? (
+              <Bi k="bill.pdfPreparing" layout="stacked" />
+            ) : (
+              <Bi k="bill.shareWhatsapp" layout="stacked" />
+            )}
+          </button>
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={busy !== null}
+            onClick={downloadPdf}
+          >
+            {busy === "download" ? (
+              <Bi k="bill.pdfPreparing" layout="stacked" />
+            ) : (
+              <Bi k="bill.downloadPdf" layout="stacked" />
+            )}
+          </button>
+        </div>
+      </div>
+      {notice && <p className="mt-3 text-xs text-zinc-500">{notice}</p>}
+      {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
     </section>
   );
 }
@@ -1759,7 +1922,7 @@ export function BillDetailView({ billId }: { billId: string }) {
     },
     onError: (err) => {
       setDirectionError(
-        err instanceof ApiError ? err.message : "Could not change direction"
+        err instanceof ApiError ? err.message : biText("billpage.couldNotChangeDirection")
       );
     },
   });
@@ -1776,7 +1939,7 @@ export function BillDetailView({ billId }: { billId: string }) {
     },
     onError: (err) => {
       setPurchaserError(
-        err instanceof ApiError ? err.message : "Could not change purchaser"
+        err instanceof ApiError ? err.message : biText("billpage.couldNotChangePurchaser")
       );
     },
   });
@@ -1788,9 +1951,11 @@ export function BillDetailView({ billId }: { billId: string }) {
       setActionError(null);
       setLedgerMessage(
         result.purchaser_entries?.length
-          ? `Posted sales to ${result.purchaser_entries.length} purchaser ledgers.`
+          ? biText("billpage.postedToPurchasers").replace("{count}", String(result.purchaser_entries.length))
           : result.purchaser_entry
-            ? `Added to ${result.bill.purchaser_name ?? bill?.purchaser_name ?? "purchaser"}'s ledger: ${formatPKR(result.purchaser_entry.debit)}`
+            ? biText("billpage.addedToLedger")
+                .replace("{name}", result.bill.purchaser_name ?? bill?.purchaser_name ?? biText("billpage.purchaser"))
+                .replace("{amount}", formatPKR(result.purchaser_entry.debit))
             : null
       );
       queryClient.invalidateQueries({ queryKey: ["bill", id] });
@@ -1798,7 +1963,7 @@ export function BillDetailView({ billId }: { billId: string }) {
       setTab("accounting");
     },
     onError: (err) => {
-      setActionError(err instanceof ApiError ? err.message : "Confirm failed");
+      setActionError(err instanceof ApiError ? err.message : biText("billpage.confirmFailed"));
     },
   });
 
@@ -1810,14 +1975,14 @@ export function BillDetailView({ billId }: { billId: string }) {
       setVoidError(null);
       setLedgerMessage(
         result.purchaser_reversal
-          ? `Reversal posted to ${result.bill.purchaser_name ?? bill?.purchaser_name ?? "purchaser"}'s ledger`
+          ? biText("billpage.reversalPostedToLedger").replace("{name}", result.bill.purchaser_name ?? bill?.purchaser_name ?? biText("billpage.purchaser"))
           : null
       );
       queryClient.invalidateQueries({ queryKey: ["bill", id] });
       queryClient.invalidateQueries({ queryKey: ["bills"] });
     },
     onError: (err) => {
-      setVoidError(err instanceof ApiError ? err.message : "Void failed");
+      setVoidError(err instanceof ApiError ? err.message : biText("billpage.voidFailed"));
     },
   });
 
@@ -1842,7 +2007,7 @@ export function BillDetailView({ billId }: { billId: string }) {
       setPurchaserPreviewRows(purchaserResult?.rows ?? []);
     } catch (err) {
       setActionError(
-        err instanceof ApiError ? err.message : "Could not load posting preview"
+        err instanceof ApiError ? err.message : biText("billpage.couldNotLoadPostingPreview")
       );
     } finally {
       setPreviewLoading(false);
@@ -1850,15 +2015,15 @@ export function BillDetailView({ billId }: { billId: string }) {
   }
 
   if (!id) {
-    return <div className="text-sm text-red-600">Invalid bill id.</div>;
+    return <div className="text-sm text-red-600"><Bi k="billpage.invalidId" /></div>;
   }
 
   if (isPending) {
-    return <div className="text-sm text-zinc-500">Loading bill...</div>;
+    return <div className="text-sm text-zinc-500"><Bi k="billpage.loadingBill" /></div>;
   }
 
   if (isError || !bill) {
-    return <div className="text-sm text-red-600">Could not load this bill.</div>;
+    return <div className="text-sm text-red-600"><Bi k="billpage.loadError" /></div>;
   }
 
   const onItemChanged = (result: BillWriteResult, removedId?: string) =>
@@ -1879,7 +2044,7 @@ export function BillDetailView({ billId }: { billId: string }) {
               <StatusBadge status={bill.status} />
               {bill.due && bill.status === "confirmed" && (
                 <Pill tone={DUE_STATUS_META[bill.due.status].tone}>
-                  {DUE_STATUS_META[bill.due.status].label}
+                  <Bi k={DUE_STATUS_META[bill.due.status].labelKey} />
                 </Pill>
               )}
               <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
@@ -1902,17 +2067,17 @@ export function BillDetailView({ billId }: { billId: string }) {
               <div className="mt-4 grid max-w-xl gap-2 text-sm sm:grid-cols-3">
                 <div>
                   <div className="text-xs font-medium text-zinc-500">
-                    Vehicle number
+                    <Bi k="billpage.vehicleNumberLabel" />
                   </div>
                   <div>{bill.vehicle?.vehicle_number ?? "—"}</div>
                 </div>
                 <div>
-                  <div className="text-xs font-medium text-zinc-500">Marka</div>
+                  <div className="text-xs font-medium text-zinc-500"><Bi k="billpage.marka" /></div>
                   <div>{bill.vehicle?.marka || "—"}</div>
                 </div>
                 <div>
                   <div className="text-xs font-medium text-zinc-500">
-                    Arrival date
+                    <Bi k="billpage.arrivalDate" />
                   </div>
                   <div>
                     {bill.vehicle?.arrival_date
@@ -1931,7 +2096,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                           ? {
                               id: bill.purchaser_id,
                               code: bill.purchaser_code ?? "",
-                              name: bill.purchaser_name ?? "Purchaser",
+                              name: bill.purchaser_name ?? biText("billpage.purchaser"),
                             }
                           : null
                       }
@@ -1949,7 +2114,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 ) : (
                   <div>
                     <div className="text-xs font-medium text-zinc-500">
-                      Purchaser / خریدار
+                      <Bi k="billpage.purchaser" />
                     </div>
                     {bill.purchaser_id ? (
                       <Link
@@ -1971,7 +2136,7 @@ export function BillDetailView({ billId }: { billId: string }) {
 
             {editable && (
               <div className="mt-3">
-                <div className={label}>Direction</div>
+                <div className={label}><Bi k="billpage.direction" /></div>
                 <div className="flex flex-wrap gap-2">
                   {(
                     [
@@ -2007,26 +2172,28 @@ export function BillDetailView({ billId }: { billId: string }) {
           </div>
           <div className="text-sm sm:text-right">
             <div className="text-xs uppercase tracking-wide text-zinc-500">
-              Bill date
+              <Bi k="billpage.billDateLabel" />
             </div>
             <div className="font-medium">{formatDate(bill.bill_date)}</div>
             {!editable && bill.status === "confirmed" && (
               <div className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">
-                Confirmed {bill.confirmed_at ? formatDate(bill.confirmed_at) : ""}
+                <Bi k="billpage.confirmedAtLabel" /> {bill.confirmed_at ? formatDate(bill.confirmed_at) : ""}
               </div>
             )}
             {bill.status === "void" && (
               <div className="mt-2 max-w-xs text-xs text-red-700 dark:text-red-400">
-                Voided {bill.voided_at ? formatDate(bill.voided_at) : ""}
+                <Bi k="billpage.voidedAtLabel" /> {bill.voided_at ? formatDate(bill.voided_at) : ""}
                 {bill.void_reason ? ` · ${bill.void_reason}` : ""}
               </div>
             )}
             {bill.status === "cancelled" && (
-              <div className="mt-2 text-xs text-zinc-500">Bill cancelled</div>
+              <div className="mt-2 text-xs text-zinc-500"><Bi k="billpage.billCancelled" /></div>
             )}
           </div>
         </div>
       </section>
+
+      {bill.status === "confirmed" && <BillDocumentActions bill={bill} />}
 
       <LaagaSection
         key={`${bill.laaga_enabled}:${bill.laaga_rate}:${bill.laaga_unit}`}
@@ -2043,9 +2210,9 @@ export function BillDetailView({ billId }: { billId: string }) {
       ) : (
       <section className={card}>
         <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-          <h2 className="text-sm font-semibold">Bill items</h2>
+          <h2 className="text-sm font-semibold"><Bi k="billpage.billItems" /></h2>
           <span className="text-xs text-zinc-500">
-            {bill.items.length} item{bill.items.length === 1 ? "" : "s"}
+            {biText("billpage.itemCount").replace("{count}", String(bill.items.length))}
           </span>
         </div>
 
@@ -2053,19 +2220,19 @@ export function BillDetailView({ billId }: { billId: string }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-2 py-2 font-medium">Item</th>
-                <th className="w-28 px-2 py-2 text-right font-medium">Quantity</th>
-                <th className="w-24 px-2 py-2 font-medium">Unit</th>
-                <th className="w-32 px-2 py-2 text-right font-medium">Rate</th>
-                <th className="w-36 px-2 py-2 text-right font-medium">Amount</th>
-                <th className="w-24 px-2 py-2 text-right font-medium">Actions</th>
+                <th className="px-2 py-2 font-medium"><Bi k="billpage.itemName" layout="stacked" /></th>
+                <th className="w-28 px-2 py-2 text-right font-medium"><Bi k="billpage.quantity" layout="stacked" /></th>
+                <th className="w-24 px-2 py-2 font-medium"><Bi k="billpage.unit" layout="stacked" /></th>
+                <th className="w-32 px-2 py-2 text-right font-medium"><Bi k="billpage.rate" layout="stacked" /></th>
+                <th className="w-36 px-2 py-2 text-right font-medium"><Bi k="billpage.amount" layout="stacked" /></th>
+                <th className="w-24 px-2 py-2 text-right font-medium"><Bi k="billpage.actions" layout="stacked" /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {bill.items.length === 0 && !editable && (
                 <tr>
                   <td colSpan={6} className="px-2 py-6 text-zinc-500">
-                    No items on this bill.
+                    <Bi k="billpage.noItemsOnBill" />
                   </td>
                 </tr>
               )}
@@ -2092,10 +2259,9 @@ export function BillDetailView({ billId }: { billId: string }) {
 
       <section className={card}>
         <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-          <h2 className="text-sm font-semibold">Expenses and deductions</h2>
+          <h2 className="text-sm font-semibold"><Bi k="billpage.deductions" /></h2>
           <span className="text-xs text-zinc-500">
-            {bill.deductions.length} deduction
-            {bill.deductions.length === 1 ? "" : "s"}
+            {biText("billpage.deductionCount").replace("{count}", String(bill.deductions.length))}
           </span>
         </div>
 
@@ -2103,19 +2269,19 @@ export function BillDetailView({ billId }: { billId: string }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-2 py-2 font-medium">Type</th>
-                <th className="w-28 px-2 py-2 font-medium">Method</th>
-                <th className="w-32 px-2 py-2 text-right font-medium">Value</th>
-                <th className="w-36 px-2 py-2 text-right font-medium">Amount</th>
-                <th className="px-2 py-2 font-medium">Note</th>
-                <th className="w-24 px-2 py-2 text-right font-medium">Actions</th>
+                <th className="px-2 py-2 font-medium"><Bi k="billpage.deductionType" layout="stacked" /></th>
+                <th className="w-28 px-2 py-2 font-medium"><Bi k="billpage.method" layout="stacked" /></th>
+                <th className="w-32 px-2 py-2 text-right font-medium"><Bi k="billpage.value" layout="stacked" /></th>
+                <th className="w-36 px-2 py-2 text-right font-medium"><Bi k="billpage.amount" layout="stacked" /></th>
+                <th className="px-2 py-2 font-medium"><Bi k="billpage.note" layout="stacked" /></th>
+                <th className="w-24 px-2 py-2 text-right font-medium"><Bi k="billpage.actions" layout="stacked" /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {bill.deductions.length === 0 && !editable && (
                 <tr>
                   <td colSpan={6} className="px-2 py-6 text-zinc-500">
-                    No deductions on this bill.
+                    <Bi k="billpage.noDeductionsOnBill" />
                   </td>
                 </tr>
               )}
@@ -2164,10 +2330,10 @@ export function BillDetailView({ billId }: { billId: string }) {
                 disabled={recalc.isPending}
                 onClick={() => recalc.mutate()}
               >
-                {recalc.isPending ? "Recalculating..." : "Recalculate"}
+                {recalc.isPending ? <Bi k="billpage.recalculating" layout="stacked" /> : <Bi k="billpage.recalculate" layout="stacked" />}
               </button>
               <button type="button" className={btnPrimary} onClick={openConfirm}>
-                Save and Confirm Bill
+                <Bi k="billpage.saveAndConfirm" layout="stacked" />
               </button>
             </div>
           </div>
@@ -2188,7 +2354,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                     setVoidOpen(true);
                   }}
                 >
-                  Void Bill
+                  <Bi k="billpage.voidBill" layout="stacked" />
                 </button>
               )}
             </div>
@@ -2206,7 +2372,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 )}
                 onClick={() => setTab("accounting")}
               >
-                Accounting
+                <Bi k="billpage.tabAccounting" layout="stacked" />
               </button>
               <button
                 type="button"
@@ -2218,7 +2384,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 )}
                 onClick={() => setTab("payments")}
               >
-                Payments
+                <Bi k="billpage.tabPayments" layout="stacked" />
               </button>
               <button
                 type="button"
@@ -2230,7 +2396,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 )}
                 onClick={() => setTab("history")}
               >
-                History
+                <Bi k="billpage.tabHistory" layout="stacked" />
               </button>
             </div>
             <div className="p-4">
@@ -2254,23 +2420,23 @@ export function BillDetailView({ billId }: { billId: string }) {
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
           <div className={`${card} mt-10 w-full max-w-2xl`}>
             <div className="border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
-              <h2 className="text-base font-semibold">Confirm bill</h2>
+              <h2 className="text-base font-semibold"><Bi k="billpage.confirmBill" /></h2>
             </div>
             <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
               <BillSummary bill={bill} />
 
               {bill.vehicle_id && (
                 <div>
-                  <div className={label}>Purchaser-wise posting lines</div>
+                  <div className={label}><Bi k="billpage.purchaserWisePosting" /></div>
                   {purchaserPreviewRows.length > 0 ? (
                     <div className="overflow-x-auto rounded border border-zinc-200 dark:border-zinc-800">
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                            <th className="px-2 py-2 font-medium">Purchaser</th>
-                            <th className="px-2 py-2 font-medium">Type</th>
-                            <th className="px-2 py-2 text-right font-medium">Nags</th>
-                            <th className="px-2 py-2 text-right font-medium">Displayed amount</th>
+                            <th className="px-2 py-2 font-medium"><Bi k="billpage.purchaser" layout="stacked" /></th>
+                            <th className="px-2 py-2 font-medium"><Bi k="billpage.purchaserType" layout="stacked" /></th>
+                            <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.nags" layout="stacked" /></th>
+                            <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.displayedAmount" layout="stacked" /></th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -2281,10 +2447,10 @@ export function BillDetailView({ billId }: { billId: string }) {
                               <td className="px-2 py-2">
                                 {row.purchaser_id
                                   ? `${row.purchaser_code ?? ""} · ${row.purchaser_name}`
-                                  : "Naqad"}
+                                  : biText("field.naqad")}
                               </td>
                               <td className="px-2 py-2">
-                                {row.payment_type === "cash" ? "Cash" : "Credit"}
+                                {row.payment_type === "cash" ? <Bi k="billpage.cash" /> : <Bi k="billpage.credit" />}
                               </td>
                               <td className="px-2 py-2 text-right tabular-nums">
                                 {row.nags}
@@ -2299,25 +2465,25 @@ export function BillDetailView({ billId }: { billId: string }) {
                     </div>
                   ) : (
                     <p className="text-sm text-zinc-500">
-                      No purchaser or Naqad sales lines have been added.
+                      <Bi k="billpage.noPurchaserLines" />
                     </p>
                   )}
                 </div>
               )}
 
               <div>
-                <div className={label}>Posting preview</div>
+                <div className={label}><Bi k="billpage.postingPreview" /></div>
                 {previewLoading && (
-                  <p className="text-sm text-zinc-500">Loading preview...</p>
+                  <p className="text-sm text-zinc-500"><Bi k="billpage.loadingPreview" /></p>
                 )}
                 {!previewLoading && preview && (
                   <div className="overflow-x-auto rounded border border-zinc-200 dark:border-zinc-800">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                          <th className="px-2 py-2 font-medium">Account</th>
-                          <th className="px-2 py-2 text-right font-medium">Debit</th>
-                          <th className="px-2 py-2 text-right font-medium">Credit</th>
+                          <th className="px-2 py-2 font-medium"><Bi k="billpage.account" layout="stacked" /></th>
+                          <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.debit" layout="stacked" /></th>
+                          <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.credit" layout="stacked" /></th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -2344,13 +2510,12 @@ export function BillDetailView({ billId }: { billId: string }) {
                   </div>
                 )}
                 {!previewLoading && !preview && !actionError && (
-                  <p className="text-sm text-zinc-500">No preview available.</p>
+                  <p className="text-sm text-zinc-500"><Bi k="billpage.noPreview" /></p>
                 )}
               </div>
 
               <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                This cannot be edited after confirming. Mistakes are corrected by
-                voiding.
+                <Bi k="billpage.confirmCannotEdit" />
               </p>
 
               {actionError && (
@@ -2364,7 +2529,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 onClick={() => setConfirmOpen(false)}
                 disabled={confirm.isPending}
               >
-                Cancel
+                <Bi k="action.cancel" layout="stacked" />
               </button>
               <button
                 type="button"
@@ -2372,7 +2537,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 disabled={confirm.isPending || previewLoading || !preview}
                 onClick={() => confirm.mutate()}
               >
-                {confirm.isPending ? "Confirming..." : "Confirm Bill"}
+                {confirm.isPending ? <Bi k="billpage.confirming" layout="stacked" /> : <Bi k="billpage.confirmBill" layout="stacked" />}
               </button>
             </div>
           </div>
@@ -2383,15 +2548,15 @@ export function BillDetailView({ billId }: { billId: string }) {
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
           <div className={`${card} mt-10 w-full max-w-lg`}>
             <div className="border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
-              <h2 className="text-base font-semibold">Void bill</h2>
+              <h2 className="text-base font-semibold"><Bi k="billpage.voidBill" /></h2>
             </div>
             <div className="space-y-3 p-5">
               <p className="text-sm text-zinc-600 dark:text-zinc-300">
-                Voiding posts a reversal entry. This cannot be undone.
+                <Bi k="billpage.voidCannotUndo" />
               </p>
               <div>
                 <label className={label} htmlFor="void-reason">
-                  Reason (required, min 5 characters)
+                  <Bi k="billpage.reasonMin5" />
                 </label>
                 <textarea
                   id="void-reason"
@@ -2410,7 +2575,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 onClick={() => setVoidOpen(false)}
                 disabled={voidMutation.isPending}
               >
-                Cancel
+                <Bi k="action.cancel" layout="stacked" />
               </button>
               <button
                 type="button"
@@ -2420,7 +2585,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 }
                 onClick={() => voidMutation.mutate()}
               >
-                {voidMutation.isPending ? "Voiding..." : "Void Bill"}
+                {voidMutation.isPending ? <Bi k="billpage.voiding" layout="stacked" /> : <Bi k="billpage.voidBill" layout="stacked" />}
               </button>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import { LABELS, type LabelKey } from "./labels";
+import { LABELS, LABELS_PROPOSED, type LabelKey } from "./labels";
 
 type LabelMode = "both" | "en" | "ur";
 
@@ -8,7 +8,7 @@ function getLabelMode(): LabelMode {
 }
 
 function getLabelPair(k: LabelKey): readonly [string, string] {
-  const pair = LABELS[k];
+  const pair = (LABELS as Record<string, readonly [string, string]>)[k] ?? (LABELS_PROPOSED as Record<string, readonly [string, string]>)[k];
   if (!pair) {
     throw new Error(`Unknown label key: ${String(k)}`);
   }

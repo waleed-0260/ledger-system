@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const Decimal = require("decimal.js");
 const {
   buildBillPostingLines,
@@ -36,6 +38,29 @@ function sum(lines, key) {
 function assertBalanced(lines) {
   assert.ok(lines.length >= 2);
   assert.equal(sum(lines, "debit").toFixed(2), sum(lines, "credit").toFixed(2));
+}
+
+function assertComponentsAllowedByDatabase(lines) {
+  const sql = fs.readFileSync(
+    path.join(
+      __dirname,
+      "../db/migrations/019_journal_entry_components.sql"
+    ),
+    "utf8"
+  );
+  const match = sql.match(/entry_component\s+IN\s*\(([^)]*)\)/);
+  assert.ok(match, "journal component constraint is missing");
+  const allowed = new Set(
+    [...match[1].matchAll(/'([^']+)'/g)].map((value) => value[1])
+  );
+  for (const line of lines) {
+    if (line.entry_component != null) {
+      assert.ok(
+        allowed.has(line.entry_component),
+        `entry component ${line.entry_component} is not allowed by the database constraint`
+      );
+    }
+  }
 }
 
 function find(lines, code) {
@@ -119,6 +144,7 @@ test("vehicle bill debits Naqad cash and purchaser receivables", () => {
 
   const lines = buildBillPostingLines(bill, deductions, accounts);
   assertBalanced(lines);
+  assertComponentsAllowedByDatabase(lines);
   assert.equal(find(lines, "1200")[0].debit, "800000.00");
   assert.equal(find(lines, "1000")[0].debit, "200000.00");
   assert.equal(find(lines, "2000")[0].credit, "975000.00");

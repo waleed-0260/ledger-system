@@ -1,18 +1,42 @@
 "use client";
 
 import { useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { getAccountLedger } from "@/lib/api/accounting";
 import { listAccounts } from "@/lib/api/deductions";
 import { formatDate, formatPKR } from "@/lib/format";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { Bi, biText } from "@/lib/i18n/bi";
+import type { LabelKey } from "@/lib/i18n/labels";
 import { JournalEntryModal } from "./journal-entry-modal";
 import { Pagination } from "./pagination";
 import { FormField, PageHeader, TableMessage } from "./primitives";
 import { btnSecondary, card, cn, input } from "./ui";
 
 const PAGE_SIZE = 25;
+
+const ACCOUNT_LABEL_KEYS: Record<string, LabelKey> = {
+  "1000": "ledgerpage.account.1000",
+  "1100": "ledgerpage.account.1100",
+  "1200": "ledgerpage.account.1200",
+  "2000": "ledgerpage.account.2000",
+  "2100": "ledgerpage.account.2100",
+  "2200": "ledgerpage.account.2200",
+  "2300": "ledgerpage.account.2300",
+  "4000": "ledgerpage.account.4000",
+  "4100": "ledgerpage.account.4100",
+  "5000": "ledgerpage.account.5000",
+  "5200": "ledgerpage.account.5200",
+  "6100": "ledgerpage.account.6100",
+};
+
+const BALANCE_MESSAGE_KEYS: Record<string, LabelKey> = {
+  "Zero balance": "ledgerpage.zeroBalance",
+  "Debit balance": "ledgerpage.debitBalance",
+  "Credit balance": "ledgerpage.creditBalance",
+};
 
 export function GeneralLedgerView() {
   const [accountId, setAccountId] = useState("");
@@ -51,18 +75,19 @@ export function GeneralLedgerView() {
 
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const balanceMessageKey = data ? BALANCE_MESSAGE_KEYS[data.message] : undefined;
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title="General account book"
-        description="Every posted journal line for one account, with an opening and closing balance."
+        title={<Bi k="ledger.general" />}
+        description={<Bi k="ledgerpage.description" />}
       />
 
       <section className={`${card} p-4 print:hidden`}>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <FormField
-            label="Account"
+            label={<><Bi k="ledgerpage.account" /> *</>}
             htmlFor="gl-account"
             className="lg:w-72"
           >
@@ -76,16 +101,19 @@ export function GeneralLedgerView() {
               }}
             >
               <option value="" disabled>
-                Select account...
+                {biText("ledgerpage.selectAccountPlaceholder")}
               </option>
-              {accounts?.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.code} · {account.name}
-                </option>
-              ))}
+              {accounts?.map((account) => {
+                const labelKey = ACCOUNT_LABEL_KEYS[account.code];
+                return (
+                  <option key={account.id} value={account.id}>
+                    {account.code} · {labelKey ? biText(labelKey) : account.name}
+                  </option>
+                );
+              })}
             </select>
           </FormField>
-          <FormField label="From" htmlFor="gl-from" className="sm:w-44">
+          <FormField label={<Bi k="ledgerpage.from" />} htmlFor="gl-from" className="sm:w-44">
             <input
               id="gl-from"
               type="date"
@@ -97,7 +125,7 @@ export function GeneralLedgerView() {
               }}
             />
           </FormField>
-          <FormField label="To" htmlFor="gl-to" className="sm:w-44">
+          <FormField label={<Bi k="ledgerpage.to" />} htmlFor="gl-to" className="sm:w-44">
             <input
               id="gl-to"
               type="date"
@@ -109,11 +137,11 @@ export function GeneralLedgerView() {
               }}
             />
           </FormField>
-          <FormField label="Search" htmlFor="gl-search" className="flex-1">
+          <FormField label={<Bi k="common.search" />} htmlFor="gl-search" className="flex-1">
             <input
               id="gl-search"
               className={input}
-              placeholder="Search entry, description or bill..."
+              placeholder={biText("ledgerpage.searchPlaceholder")}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -126,26 +154,32 @@ export function GeneralLedgerView() {
             className={btnSecondary}
             onClick={() => window.print()}
           >
-            Print
+            <Bi k="ledgerpage.print" />
           </button>
         </div>
       </section>
 
       {!selectedAccountId && (
         <div className={`${card} p-6 text-sm text-zinc-500`}>
-          Select an account to view its book.
+          <Bi k="ledgerpage.emptyPrompt" />
         </div>
       )}
 
       {data && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <LedgerStat label="Opening balance" value={data.opening_balance} />
-          <LedgerStat label="Total debit" value={data.totals.debit} />
-          <LedgerStat label="Total credit" value={data.totals.credit} />
+          <LedgerStat label={<Bi k="balance.opening" />} value={data.opening_balance} />
           <LedgerStat
-            label="Closing balance"
+            label={<><Bi k="common.total" /> <Bi k="col.debit" /></>}
+            value={data.totals.debit}
+          />
+          <LedgerStat
+            label={<><Bi k="common.total" /> <Bi k="col.credit" /></>}
+            value={data.totals.credit}
+          />
+          <LedgerStat
+            label={<Bi k="balance.closing" />}
             value={data.closing_balance}
-            hint={data.message}
+            hint={balanceMessageKey ? <Bi k={balanceMessageKey} /> : data.message}
             negative={data.closing_balance.startsWith("-")}
           />
         </div>
@@ -157,27 +191,27 @@ export function GeneralLedgerView() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 font-medium">Entry</th>
-                  <th className="px-3 py-2 font-medium">Description</th>
-                  <th className="px-3 py-2 text-right font-medium">Debit</th>
-                  <th className="px-3 py-2 text-right font-medium">Credit</th>
-                  <th className="px-3 py-2 text-right font-medium">Balance</th>
-                  <th className="px-3 py-2 font-medium">Bill</th>
+                  <th className="px-3 py-2 font-medium"><Bi k="ledgerpage.date" /></th>
+                  <th className="px-3 py-2 font-medium"><Bi k="ledgerpage.entry" /></th>
+                  <th className="px-3 py-2 font-medium"><Bi k="field.description" /></th>
+                  <th className="px-3 py-2 text-right font-medium"><Bi k="col.debit" /></th>
+                  <th className="px-3 py-2 text-right font-medium"><Bi k="col.credit" /></th>
+                  <th className="px-3 py-2 text-right font-medium"><Bi k="field.balance" /></th>
+                  <th className="px-3 py-2 font-medium"><Bi k="ledgerpage.bill" /></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {isPending && (
-                  <TableMessage colSpan={7}>Loading book...</TableMessage>
+                  <TableMessage colSpan={7}><Bi k="ledgerpage.loading" /></TableMessage>
                 )}
                 {isError && (
                   <TableMessage colSpan={7} tone="danger">
-                    Could not load the account book.
+                    <Bi k="ledgerpage.loadError" />
                   </TableMessage>
                 )}
                 {data && data.rows.length === 0 && (
                   <TableMessage colSpan={7}>
-                    No journal entries for this account in the selected range.
+                    <Bi k="ledgerpage.noEntries" />
                   </TableMessage>
                 )}
                 {data?.rows.map((row) => (
@@ -212,7 +246,7 @@ export function GeneralLedgerView() {
                           href={`/bills/${row.bill_id}`}
                           className="font-mono text-xs text-emerald-700 hover:underline dark:text-emerald-400"
                         >
-                          {row.bill_no ?? "Bill"}
+                          {row.bill_no ?? <Bi k="ledgerpage.bill" />}
                         </Link>
                       ) : (
                         <span className="text-zinc-400">-</span>
@@ -231,6 +265,14 @@ export function GeneralLedgerView() {
                 totalPages={totalPages}
                 total={total}
                 onPageChange={setPage}
+                labels={{
+                  row: <Bi k="ledgerpage.row" />,
+                  rows: <Bi k="ledgerpage.rows" />,
+                  page: <Bi k="ledgerpage.page" />,
+                  of: <Bi k="ledgerpage.of" />,
+                  previous: <Bi k="ledgerpage.previous" />,
+                  next: <Bi k="ledgerpage.next" />,
+                }}
               />
             </div>
           )}
@@ -248,9 +290,9 @@ function LedgerStat({
   hint,
   negative,
 }: {
-  label: string;
+  label: ReactNode;
   value: string;
-  hint?: string;
+  hint?: ReactNode;
   negative?: boolean;
 }) {
   return (

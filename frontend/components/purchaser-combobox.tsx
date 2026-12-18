@@ -36,14 +36,14 @@ export function PurchaserCombobox({ value, onChange, disabled = false }: Props) 
   const create = useMutation({
     mutationFn: createPurchaser,
     onSuccess: (res) => {
-      if ("duplicate_warning" in res) { setCreateError("Duplicate buyer found. Use Buyers page to confirm."); return; }
+      if ("duplicate_warning" in res) { setCreateError(biText("billpage.duplicateBuyer")); return; }
       const purchaser = res as Purchaser;
       queryClient.invalidateQueries({ queryKey: ["purchasers"] });
       onChange({ ...purchaser, balance: "0.00" });
       setQuery(purchaser.buyer_number ?? purchaser.code);
       setOpen(false); setModalOpen(false); setName(""); setPhone(""); setAddress(""); setCreateError(null);
     },
-    onError: (error) => setCreateError(error instanceof ApiError ? error.message : "Could not create purchaser"),
+    onError: (error) => setCreateError(error instanceof ApiError ? error.message : biText("billpage.couldNotCreatePurchaser")),
   });
 
   useEffect(() => {
@@ -65,17 +65,17 @@ export function PurchaserCombobox({ value, onChange, disabled = false }: Props) 
                 <div className="truncate text-sm font-medium">{value.buyer_number ?? value.code} - {value.name}{value.phone ? ` - ${value.phone}` : ""}</div>
                 <div className="mt-1 text-xs text-zinc-600 dark:text-zinc-300"><Bi k="purchaser.balance" />: {selectedDetails?.balance != null ? formatPKR(selectedDetails.balance) : value.balance != null ? formatPKR(value.balance) : isFetching ? <Bi k="state.loading" /> : "-"}</div>
               </div>
-              {!disabled && <div className="flex shrink-0 gap-2"><button type="button" className={btnSecondary} onClick={() => { setQuery(value.buyer_number ?? value.code); setOpen(true); }}>Change</button><button type="button" className={btnSecondary} onClick={() => { onChange(null); setQuery(""); }}>Clear</button></div>}
+              {!disabled && <div className="flex shrink-0 gap-2"><button type="button" className={btnSecondary} onClick={() => { setQuery(value.buyer_number ?? value.code); setOpen(true); }}><Bi k="billpage.change" layout="stacked" /></button><button type="button" className={btnSecondary} onClick={() => { onChange(null); setQuery(""); }}><Bi k="billpage.clear" layout="stacked" /></button></div>}
             </div>
           ) : (
             <>
-              <input id={inputId} className={input} value={query} disabled={disabled} placeholder="Search name, number or phone..." onChange={(event) => { setQuery(event.target.value); setOpen(true); setHighlight(-1); }} onFocus={() => setOpen(true)}
+              <input id={inputId} className={input} value={query} disabled={disabled} placeholder={biText("billpage.searchPurchaser")} onChange={(event) => { setQuery(event.target.value); setOpen(true); setHighlight(-1); }} onFocus={() => setOpen(true)}
                 onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); setHighlight((current) => Math.min(current + 1, results.length - 1)); } else if (event.key === "ArrowUp") { event.preventDefault(); setHighlight((current) => Math.max(current - 1, 0)); } else if (event.key === "Enter") { event.preventDefault(); const target = results[highlight] ?? results[0]; if (target) choose(target); } else if (event.key === "Escape") setOpen(false); }}
                 role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId} />
               {open && term.length >= 1 && (
                 <div id={listId} role="listbox" className="absolute z-40 mt-1 max-h-72 w-full overflow-auto rounded-md border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
                   {isFetching && results.length === 0 && <div className="px-3 py-2 text-sm text-zinc-500"><Bi k="state.loading" /></div>}
-                  {!isFetching && results.length === 0 && <div className="px-3 py-2 text-sm text-zinc-500">No buyers match &quot;{term}&quot;.</div>}
+                  {!isFetching && results.length === 0 && <div className="px-3 py-2 text-sm text-zinc-500"><Bi k="billpage.noBuyersMatch" /> &quot;{term}&quot;.</div>}
                   {results.map((purchaser, index) => (
                     <button key={purchaser.id} type="button" role="option" aria-selected={index === highlight} onMouseEnter={() => setHighlight(index)} onClick={() => choose(purchaser)} className={cn("flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm", index === highlight ? "bg-emerald-50 dark:bg-emerald-950/40" : "hover:bg-zinc-50 dark:hover:bg-zinc-800")}>
                       <span className="min-w-0 truncate"><span className="font-medium">{purchaser.buyer_number ?? purchaser.code} - {purchaser.name}</span>{purchaser.phone && <span className="ml-2 text-xs text-zinc-500">{purchaser.phone}</span>}</span>

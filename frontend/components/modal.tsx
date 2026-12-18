@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { biText } from "@/lib/i18n/bi";
 import { card, cn } from "./ui";
 
 const WIDTHS = {
@@ -49,7 +50,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             className="rounded-md px-2 py-1 text-sm text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            aria-label="Close"
+            aria-label={biText("billpage.close")}
           >
             ✕
           </button>

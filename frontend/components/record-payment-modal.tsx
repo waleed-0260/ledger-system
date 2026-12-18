@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/client";
 import { recordPayment } from "@/lib/api/payments";
 import { formatPKR } from "@/lib/format";
+import { Bi, biText } from "@/lib/i18n/bi";
 import { Modal } from "./modal";
 import { FormField } from "./primitives";
 import { btnPrimary, btnSecondary, input } from "./ui";
@@ -79,7 +80,7 @@ export function RecordPaymentModal({
     },
     onError: (err) => {
       setError(
-        err instanceof ApiError ? err.message : "Could not record payment"
+        err instanceof ApiError ? err.message : biText("billpage.couldNotRecordPayment")
       );
     },
   });
@@ -87,15 +88,15 @@ export function RecordPaymentModal({
   function submit() {
     const value = amount.trim();
     if (!AMOUNT_PATTERN.test(value) || Number(value) <= 0) {
-      setError("Enter a positive amount with at most 2 decimal places");
+      setError(biText("billpage.amountMustBePositive"));
       return;
     }
     if (Number(value) > Number(outstanding)) {
-      setError(`Amount cannot exceed the outstanding ${formatPKR(outstanding)}`);
+      setError(`${biText("billpage.amountExceeds")}: ${formatPKR(outstanding)}`);
       return;
     }
     if (!paymentDate) {
-      setError("Choose a payment date");
+      setError(biText("billpage.paymentDateRequired"));
       return;
     }
     setError(null);
@@ -105,7 +106,8 @@ export function RecordPaymentModal({
   return (
     <Modal
       open={open}
-      title={`Record payment · ${billNo}`}
+      title={<span><Bi k="billpage.recordPayment" /> — {billNo}</span>}
+      ariaLabel={`${biText("billpage.recordPayment")} — ${billNo}`}
       onClose={onClose}
       footer={
         <>
@@ -115,7 +117,7 @@ export function RecordPaymentModal({
             onClick={onClose}
             disabled={record.isPending}
           >
-            Cancel
+            <Bi k="action.cancel" layout="stacked" />
           </button>
           <button
             type="button"
@@ -123,21 +125,21 @@ export function RecordPaymentModal({
             onClick={submit}
             disabled={record.isPending || !idempotencyKey}
           >
-            {record.isPending ? "Recording..." : "Record payment"}
+            {record.isPending ? <Bi k="state.loading" layout="stacked" /> : <Bi k="billpage.recordPayment" layout="stacked" />}
           </button>
         </>
       }
-    >
+        >
       <div className="space-y-4">
         <div className="flex items-center justify-between rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
-          <span className="text-zinc-500">Outstanding</span>
+          <span className="text-zinc-500"><Bi k="billpage.outstanding" /></span>
           <span className="font-semibold tabular-nums">
             {formatPKR(outstanding)}
           </span>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Amount (PKR)" htmlFor="payment-amount">
+          <FormField label={<Bi k="billpage.amount" />} htmlFor="payment-amount">
             <input
               id="payment-amount"
               className={`${input} text-right tabular-nums`}
@@ -148,7 +150,7 @@ export function RecordPaymentModal({
               disabled={record.isPending}
             />
           </FormField>
-          <FormField label="Payment date" htmlFor="payment-date">
+          <FormField label={<Bi k="billpage.paymentDate" />} htmlFor="payment-date">
             <input
               id="payment-date"
               type="date"
@@ -160,18 +162,18 @@ export function RecordPaymentModal({
           </FormField>
         </div>
 
-        <FormField label="Reference (optional)" htmlFor="payment-reference">
+        <FormField label={<><Bi k="billpage.reference" /> (<Bi k="billpage.optional" />)</>} htmlFor="payment-reference">
           <input
             id="payment-reference"
             className={input}
-            placeholder="Slip / receipt number"
+            placeholder={biText("billpage.reference")}
             value={reference}
             onChange={(e) => setReference(e.target.value)}
             disabled={record.isPending}
           />
         </FormField>
 
-        <FormField label="Note (optional)" htmlFor="payment-note">
+        <FormField label={<><Bi k="billpage.note" /> (<Bi k="billpage.optional" />)</>} htmlFor="payment-note">
           <textarea
             id="payment-note"
             className={input}
@@ -183,8 +185,7 @@ export function RecordPaymentModal({
         </FormField>
 
         <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-          Payments are cash only and cannot be edited. Mistakes are corrected by
-          reversing the payment.
+          <Bi k="billpage.recordPaymentHint" />
         </p>
 
         {error && <p className="text-sm text-red-600">{error}</p>}

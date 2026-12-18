@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listTraders } from "@/lib/api/traders";
 import type { Trader, TraderSummary } from "@/lib/api/types";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
-import { Bi } from "@/lib/i18n/bi";
+import { Bi, biText } from "@/lib/i18n/bi";
 import { btnSecondary, cn, input } from "./ui";
 import { TraderFormModal } from "./trader-form-modal";
 
@@ -73,7 +73,7 @@ export function TraderCombobox({ value, onSelect, onClear }: Props) {
           </div>
         </div>
         <button type="button" className={btnSecondary} onClick={onClear}>
-          Change
+          <Bi k="billpage.change" layout="stacked" />
         </button>
       </div>
     );
@@ -84,7 +84,7 @@ export function TraderCombobox({ value, onSelect, onClear }: Props) {
       <input
         className={input}
         value={query}
-        placeholder="Search by name, phone or trader code..."
+        placeholder={biText("billpage.searchTrader")}
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen(true);
@@ -125,7 +125,7 @@ export function TraderCombobox({ value, onSelect, onClear }: Props) {
 
           {!isFetching && results.length === 0 && (
             <div className="px-3 py-2 text-sm text-zinc-500">
-              No traders match “{term}”.
+              <Bi k="billpage.noTradersMatch" /> &quot;{term}&quot;.
             </div>
           )}
 
@@ -178,7 +178,7 @@ export function TraderCombobox({ value, onSelect, onClear }: Props) {
             onClick={() => setModalOpen(true)}
             className="text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
           >
-            + Register new trader
+            + <Bi k="trader.add" layout="stacked" />
           </button>
         </div>
       )}
