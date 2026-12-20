@@ -93,6 +93,8 @@ export const LABELS_PROPOSED = {
   'billpage.deductionType': ['Deduction Type', 'کٹوتی کی قسم'],
   'billpage.method': ['Method', 'طریقہ'],
   'billpage.fixed': ['Fixed', 'مقررہ رقم'],
+  'billpage.fixedAmount': ['Fixed Amount', 'مقررہ رقم'],
+  'billpage.calculatedAmount': ['Calculated Amount', 'حساب شدہ رقم'],
   'billpage.percent': ['Percent', 'فیصد'],
   'billpage.value': ['Value', 'قدر'],
   'billpage.noDeductions': ['No deductions yet', 'ابھی کوئی کٹوتی درج نہیں'],

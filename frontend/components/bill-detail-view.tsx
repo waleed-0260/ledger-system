@@ -41,7 +41,6 @@ import type {
   BillItem,
   BillWriteResult,
   BillPurchaserSummaryRow,
-  CalcMethod,
   DeductionType,
   Payment,
   PostingPreview,
@@ -276,12 +275,7 @@ function BillSummary({
       )}
       {bill.deductions.map((deduction) => (
         <div key={deduction.id} className="flex justify-between text-zinc-600 dark:text-zinc-300">
-          <span>
-            {deduction.type_name}
-            {deduction.calc_method === "percent"
-              ? ` (${trimDecimal(deduction.value)}%)`
-              : ""}
-          </span>
+          <span>{deduction.type_name}</span>
           <span className="tabular-nums">-{formatPKR(deduction.amount)}</span>
         </div>
       ))}
@@ -789,265 +783,248 @@ function LaagaSection({
   );
 }
 
-function DeductionRow({
+const DEDUCTION_COLUMN_ORDER = [
+  "Commission",
+  "Mazdoori",
+  "Kiraya",
+  "Local Kiraya",
+  "Munshiana",
+  "Labor",
+  "Freight",
+  "Market Fee",
+  "Discount",
+];
+
+function sumDeductionAmounts(deductions: BillDeduction[]): string {
+  return deductions.reduce((sum, deduction) => addMoneyStrings(sum, deduction.amount), "0.00");
+}
+
+function buildDeductionColumns(
+  types: DeductionType[],
+  deductions: BillDeduction[]
+): DeductionType[] {
+  const byId = new Map<string, DeductionType>();
+  for (const type of types) byId.set(type.id, type);
+  for (const deduction of deductions) {
+    if (byId.has(deduction.deduction_type_id)) continue;
+    byId.set(deduction.deduction_type_id, {
+      id: deduction.deduction_type_id,
+      name: deduction.type_name,
+      direction: deduction.deduction_direction,
+      account_id: deduction.account_id,
+      account_code: deduction.account_code,
+      account_name: deduction.account_name,
+      default_calc_method: "fixed",
+      default_value: null,
+      is_active: deduction.type_is_active,
+      created_at: deduction.created_at,
+    });
+  }
+  return [...byId.values()].sort((a, b) => {
+    const aIndex = DEDUCTION_COLUMN_ORDER.indexOf(a.name);
+    const bIndex = DEDUCTION_COLUMN_ORDER.indexOf(b.name);
+    if (aIndex !== -1 || bIndex !== -1) {
+      if (aIndex === -1) return 1;
+      if (bIndex === -1) return -1;
+      return aIndex - bIndex;
+    }
+    return a.name.localeCompare(b.name);
+  });
+}
+
+function DeductionAmountCell({
   billId,
-  deduction,
+  type,
+  deductions,
   editable,
   onChanged,
 }: {
   billId: string;
-  deduction: BillDeduction;
+  type: DeductionType;
+  deductions: BillDeduction[];
   editable: boolean;
   onChanged: (result: BillWriteResult) => void;
 }) {
-  const [method, setMethod] = useState<CalcMethod>(deduction.calc_method);
-  const [value, setValue] = useState(deduction.value);
-  const [note, setNote] = useState(deduction.note ?? "");
+  const total = sumDeductionAmounts(deductions);
+  const [value, setValue] = useState(() => trimDecimal(total));
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const update = useMutation({
-    mutationFn: (fields: UpdateDeductionInput) =>
-      updateDeduction(billId, deduction.id, fields),
-    onSuccess: (result) => onChanged(result),
-  });
-
-  const remove = useMutation({
-    mutationFn: () => deleteDeduction(billId, deduction.id),
-    onSuccess: (result) => onChanged(result),
-  });
-
-  const dirty =
-    method !== deduction.calc_method ||
-    !sameDecimal(value, deduction.value) ||
-    note.trim() !== (deduction.note ?? "");
+  const needsFixedConversion = deductions.some(
+    (deduction) => deduction.calc_method !== "fixed"
+  );
+  const dirty = needsFixedConversion || !sameDecimal(value, total);
 
   async function save() {
-    if (!dirty) return;
+    if (!dirty || saving) return;
+    const next = value.trim() || "0";
+    const amount = Number(next);
+    if (!Number.isFinite(amount) || amount < 0) {
+      setError(biText("billpage.amountMustBePositive"));
+      return;
+    }
+    if (deductions.length === 0 && amount === 0) return;
+
+    setSaving(true);
     setError(null);
-    const fields: UpdateDeductionInput = {};
-    if (method !== deduction.calc_method) fields.calc_method = method;
-    if (!sameDecimal(value, deduction.value)) fields.value = value.trim();
-    if (note.trim() !== (deduction.note ?? "")) fields.note = note.trim() || null;
     try {
-      await update.mutateAsync(fields);
+      let result: BillWriteResult | null = null;
+      if (deductions.length === 0) {
+        result = await addDeduction(billId, {
+          deduction_type_id: type.id,
+          calc_method: "fixed",
+          value: next,
+        });
+      } else {
+        const [first, ...rest] = deductions;
+        const fields: UpdateDeductionInput = {
+          calc_method: "fixed",
+          value: next,
+        };
+        result = await updateDeduction(billId, first.id, fields);
+        for (const deduction of rest) {
+          result = await deleteDeduction(billId, deduction.id);
+        }
+      }
+      if (result) onChanged(result);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : biText("billpage.saveFailed"));
+    } finally {
+      setSaving(false);
     }
   }
-
-  async function onDelete() {
-    if (!window.confirm(biText("billpage.confirmRemove").replace("{name}", deduction.type_name))) return;
-    setError(null);
-    try {
-      await remove.mutateAsync();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : biText("billpage.deleteFailed"));
-    }
-  }
-
-  const saving = update.isPending || remove.isPending;
 
   return (
-    <>
-      <tr className={cn(saving && "opacity-60")}>
-        <td className="whitespace-nowrap px-2 py-1 font-medium">
-          {deduction.type_name}
-        </td>
-        <td className="px-2 py-1">
-          <select
-            className={input}
-            value={method}
-            disabled={!editable}
-            onChange={(e) => {
-              setMethod(e.target.value as CalcMethod);
-            }}
-            onBlur={save}
-          >
-            <option value="fixed">{biText("billpage.fixed")}</option>
-            <option value="percent">{biText("billpage.percent")}</option>
-          </select>
-        </td>
-        <td className="px-2 py-1">
+    <td className={cn("px-3 py-2 align-top", saving && "opacity-60")}>
+      {editable ? (
+        <>
           <input
             className={`${input} text-right tabular-nums`}
             inputMode="decimal"
+            aria-label={`${type.name} ${biText("billpage.fixed")}`}
+            placeholder={type.default_value ?? "0.00"}
             value={value}
-            disabled={!editable}
+            disabled={saving}
             onChange={(e) => setValue(e.target.value)}
             onBlur={save}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                save();
+                e.currentTarget.blur();
               }
             }}
           />
-        </td>
-        <td className="whitespace-nowrap px-2 py-1 text-right font-medium tabular-nums">
-          {formatPKR(deduction.amount)}
-        </td>
-        <td className="px-2 py-1">
-          <input
-            className={input}
-            value={note}
-            placeholder={biText("billpage.note")}
-            disabled={!editable}
-            onChange={(e) => setNote(e.target.value)}
-            onBlur={save}
-          />
-        </td>
-        <td className="whitespace-nowrap px-2 py-1 text-right">
-          {editable && (
-            <button
-              type="button"
-              className={btnDanger}
-              disabled={saving}
-              onClick={onDelete}
-            >
-              <Bi k="billpage.delete" layout="stacked" />
-            </button>
+          {error ? (
+            <p className="mt-1 text-xs text-red-600">{error}</p>
+          ) : (
+            dirty && (
+              <p className="mt-1 text-xs text-amber-600">
+                <Bi k="billpage.unsavedChanges" />
+              </p>
+            )
           )}
-        </td>
-      </tr>
-      {(error || dirty) && (
-        <tr>
-          <td colSpan={6} className="px-2 pb-1 text-xs">
-            {error && <span className="text-red-600">{error}</span>}
-            {!error && dirty && (
-              <span className="text-amber-600"><Bi k="billpage.unsavedChanges" /></span>
-            )}
-          </td>
-        </tr>
+        </>
+      ) : (
+        <span className="whitespace-nowrap font-medium tabular-nums">
+          {deductions.length ? formatPKR(total) : "—"}
+        </span>
       )}
-    </>
+    </td>
   );
 }
 
-function NewDeductionRow({
-  billId,
+function DeductionColumns({
+  bill,
   types,
-  onAdded,
+  editable,
+  onChanged,
 }: {
-  billId: string;
+  bill: BillDetail;
   types: DeductionType[];
-  onAdded: (result: BillWriteResult) => void;
+  editable: boolean;
+  onChanged: (result: BillWriteResult) => void;
 }) {
-  const [typeId, setTypeId] = useState("");
-  const [method, setMethod] = useState<CalcMethod>("fixed");
-  const [value, setValue] = useState("");
-  const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const create = useMutation({
-    mutationFn: () =>
-      addDeduction(billId, {
-        deduction_type_id: typeId,
-        calc_method: method,
-        value: value.trim(),
-        note: note.trim() || null,
-      }),
-    onSuccess: (result) => {
-      onAdded(result);
-      setTypeId("");
-      setMethod("fixed");
-      setValue("");
-      setNote("");
-      setError(null);
-    },
-  });
-
-  function selectType(id: string) {
-    setTypeId(id);
-    const type = types.find((t) => t.id === id);
-    if (type) {
-      setMethod(type.default_calc_method);
-      setValue(type.default_value ?? "");
-    }
+  const columns = buildDeductionColumns(types, bill.deductions);
+  const byType = new Map<string, BillDeduction[]>();
+  for (const deduction of bill.deductions) {
+    const rows = byType.get(deduction.deduction_type_id) ?? [];
+    rows.push(deduction);
+    byType.set(deduction.deduction_type_id, rows);
   }
-
-  async function submit() {
-    if (!typeId || !value.trim()) {
-      setError(biText("billpage.selectType"));
-      return;
-    }
-    setError(null);
-    try {
-      await create.mutateAsync();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : biText("billpage.couldNotAddDeduction"));
-    }
-  }
+  const rowLabel = cn(
+    "sticky left-0 z-10 bg-white px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400"
+  );
 
   return (
-    <>
-      <tr className="bg-zinc-50/60 dark:bg-zinc-950/40">
-        <td className="px-2 py-2">
-          <select
-            className={input}
-            value={typeId}
-            onChange={(e) => selectType(e.target.value)}
-          >
-            <option value="">{biText("billpage.selectType")}</option>
-            {types.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.name}
-              </option>
-            ))}
-          </select>
-        </td>
-        <td className="px-2 py-2">
-          <select
-            className={input}
-            value={method}
-            onChange={(e) => setMethod(e.target.value as CalcMethod)}
-          >
-            <option value="fixed">{biText("billpage.fixed")}</option>
-            <option value="percent">{biText("billpage.percent")}</option>
-          </select>
-        </td>
-        <td className="px-2 py-2">
-          <input
-            className={`${input} text-right tabular-nums`}
-            inputMode="decimal"
-            placeholder="0.00"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                submit();
-              }
-            }}
-          />
-        </td>
-        <td className="px-2 py-2 text-right text-xs text-zinc-400"><Bi k="billpage.auto" /></td>
-        <td className="px-2 py-2">
-          <input
-            className={input}
-            placeholder={biText("billpage.note")}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </td>
-        <td className="px-2 py-2 text-right">
-          <button
-            type="button"
-            className={btnSecondary}
-            disabled={create.isPending}
-            onClick={submit}
-          >
-            {create.isPending ? <Bi k="billpage.adding" layout="stacked" /> : <Bi k="billpage.addRow" layout="stacked" />}
-          </button>
-        </td>
-      </tr>
-      {error && (
-        <tr>
-          <td colSpan={6} className="px-2 pb-2 text-xs text-red-600">
-            {error}
-          </td>
-        </tr>
+    <section className={card}>
+      <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        <h2 className="text-sm font-semibold"><Bi k="billpage.deductions" /></h2>
+        <span className="text-xs text-zinc-500">
+          {biText("billpage.deductionCount").replace("{count}", String(bill.deductions.length))}
+        </span>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[900px] text-sm">
+          <thead>
+            <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+              <th className={rowLabel}><Bi k="billpage.deductionType" layout="stacked" /></th>
+              {columns.map((type) => (
+                <th key={type.id} className="min-w-[150px] px-3 py-2 text-right font-medium">
+                  <span className="block normal-case text-zinc-900 dark:text-zinc-100">
+                    {type.name}
+                  </span>
+                  <span className="mt-0.5 block text-[10px] font-normal normal-case text-zinc-400">
+                    <Bi k="billpage.fixed" layout="stacked" />
+                  </span>
+                </th>
+              ))}
+              <th className="w-36 px-3 py-2 text-right font-medium">
+                <Bi k="billpage.totalDeductions" layout="stacked" />
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            <tr>
+              <th className={rowLabel}><Bi k="billpage.fixedAmount" layout="stacked" /></th>
+              {columns.map((type) => {
+                const rows = byType.get(type.id) ?? [];
+                const cellKey = rows
+                  .map((row) => `${row.id}:${row.calc_method}:${row.value}:${row.amount}`)
+                  .join("|");
+                return (
+                  <DeductionAmountCell
+                    key={`${type.id}:${cellKey}`}
+                    billId={bill.id}
+                    type={type}
+                    deductions={rows}
+                    editable={editable}
+                    onChanged={onChanged}
+                  />
+                );
+              })}
+              <td className="px-3 py-2 text-right text-zinc-400">—</td>
+            </tr>
+            <tr className="bg-zinc-50/60 dark:bg-zinc-950/40">
+              <th className={rowLabel}><Bi k="billpage.calculatedAmount" layout="stacked" /></th>
+              {columns.map((type) => (
+                <td key={type.id} className="px-3 py-2 text-right font-medium tabular-nums">
+                  {formatPKR(sumDeductionAmounts(byType.get(type.id) ?? []))}
+                </td>
+              ))}
+              <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                {formatPKR(bill.total_deductions)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {columns.length === 0 && (
+        <p className="px-4 pb-4 text-sm text-zinc-500">
+          <Bi k="billpage.noDeductionsOnBill" />
+        </p>
       )}
-    </>
+    </section>
   );
 }
 
@@ -1897,7 +1874,7 @@ export function BillDetailView({ billId }: { billId: string }) {
   const { data: deductionTypes } = useQuery({
     queryKey: ["deduction-types", bill?.direction],
     queryFn: () => listDeductionTypes({ direction: bill?.direction, active: true }),
-    enabled: Boolean(editable && bill?.direction),
+    enabled: Boolean(bill?.direction),
   });
 
   const recalc = useMutation({
@@ -2257,58 +2234,12 @@ export function BillDetailView({ billId }: { billId: string }) {
       </section>
       )}
 
-      <section className={card}>
-        <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-          <h2 className="text-sm font-semibold"><Bi k="billpage.deductions" /></h2>
-          <span className="text-xs text-zinc-500">
-            {biText("billpage.deductionCount").replace("{count}", String(bill.deductions.length))}
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-2 py-2 font-medium"><Bi k="billpage.deductionType" layout="stacked" /></th>
-                <th className="w-28 px-2 py-2 font-medium"><Bi k="billpage.method" layout="stacked" /></th>
-                <th className="w-32 px-2 py-2 text-right font-medium"><Bi k="billpage.value" layout="stacked" /></th>
-                <th className="w-36 px-2 py-2 text-right font-medium"><Bi k="billpage.amount" layout="stacked" /></th>
-                <th className="px-2 py-2 font-medium"><Bi k="billpage.note" layout="stacked" /></th>
-                <th className="w-24 px-2 py-2 text-right font-medium"><Bi k="billpage.actions" layout="stacked" /></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {bill.deductions.length === 0 && !editable && (
-                <tr>
-                  <td colSpan={6} className="px-2 py-6 text-zinc-500">
-                    <Bi k="billpage.noDeductionsOnBill" />
-                  </td>
-                </tr>
-              )}
-              {bill.deductions.map((deduction) => (
-                <DeductionRow
-                  key={`${deduction.id}:${deduction.updated_at}`}
-                  billId={bill.id}
-                  deduction={deduction}
-                  editable={editable}
-                  onChanged={(result) =>
-                    applyWriteResult(queryClient, bill.id, result)
-                  }
-                />
-              ))}
-              {editable && (
-                <NewDeductionRow
-                  billId={bill.id}
-                  types={deductionTypes ?? []}
-                  onAdded={(result) =>
-                    applyWriteResult(queryClient, bill.id, result)
-                  }
-                />
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <DeductionColumns
+        bill={bill}
+        types={deductionTypes ?? []}
+        editable={editable}
+        onChanged={(result) => applyWriteResult(queryClient, bill.id, result)}
+      />
 
       {!confirmOpen && (
         <InayatSection

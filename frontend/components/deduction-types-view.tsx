@@ -9,12 +9,7 @@ import {
   updateDeductionType,
 } from "@/lib/api/deductions";
 import { ApiError } from "@/lib/api/client";
-import type {
-  Account,
-  BillDirection,
-  CalcMethod,
-  DeductionType,
-} from "@/lib/api/types";
+import type { Account, BillDirection, DeductionType } from "@/lib/api/types";
 import { Bi, biText } from "@/lib/i18n/bi";
 import { Modal } from "./modal";
 import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
@@ -30,7 +25,6 @@ type FormState = {
   name: string;
   direction: BillDirection;
   accountId: string;
-  method: CalcMethod;
   value: string;
 };
 
@@ -38,7 +32,6 @@ const EMPTY: FormState = {
   name: "",
   direction: "payable_to_trader",
   accountId: "",
-  method: "fixed",
   value: "",
 };
 
@@ -64,7 +57,7 @@ export function DeductionTypesView() {
       const payload = {
         name: form.name.trim(),
         account_id: form.accountId,
-        default_calc_method: form.method,
+        default_calc_method: "fixed" as const,
         default_value: form.value.trim() || null,
       };
       if (editing) {
@@ -102,7 +95,6 @@ export function DeductionTypesView() {
       name: type.name,
       direction: type.direction,
       accountId: type.account_id,
-      method: type.default_calc_method,
       value: type.default_value ?? "",
     });
     setError(null);
@@ -129,7 +121,7 @@ export function DeductionTypesView() {
                 <th className="px-3 py-2 font-medium">Name</th>
                 <th className="px-3 py-2 font-medium">Direction</th>
                 <th className="px-3 py-2 font-medium">Account</th>
-                <th className="px-3 py-2 font-medium">Default</th>
+                <th className="px-3 py-2 font-medium">Fixed value</th>
                 <th className="px-3 py-2 font-medium">Status</th>
                 <th className="px-3 py-2 text-right font-medium">Actions</th>
               </tr>
@@ -157,9 +149,7 @@ export function DeductionTypesView() {
                     {type.account_name}
                   </td>
                   <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">
-                    {type.default_calc_method === "percent"
-                      ? `${type.default_value ?? "0"}%`
-                      : type.default_value ?? "fixed"}
+                    {type.default_value ?? "fixed"}
                   </td>
                   <td className="px-3 py-2">
                     <Pill tone={type.is_active ? "success" : "muted"}>
@@ -260,30 +250,15 @@ export function DeductionTypesView() {
             ))}
           </select>
         </FormField>
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Default method" htmlFor="dt-method">
-            <select
-              id="dt-method"
-              className={input}
-              value={form.method}
-              onChange={(e) =>
-                setForm({ ...form, method: e.target.value as CalcMethod })
-              }
-            >
-              <option value="fixed">Fixed</option>
-              <option value="percent">%</option>
-            </select>
-          </FormField>
-          <FormField label="Default value" htmlFor="dt-value">
-            <input
-              id="dt-value"
-              className={`${input} text-right tabular-nums`}
-              inputMode="decimal"
-              value={form.value}
-              onChange={(e) => setForm({ ...form, value: e.target.value })}
-            />
-          </FormField>
-        </div>
+        <FormField label="Default fixed value" htmlFor="dt-value">
+          <input
+            id="dt-value"
+            className={`${input} text-right tabular-nums`}
+            inputMode="decimal"
+            value={form.value}
+            onChange={(e) => setForm({ ...form, value: e.target.value })}
+          />
+        </FormField>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </Modal>
     </div>
