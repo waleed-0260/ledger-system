@@ -240,7 +240,7 @@ function VehicleSaleRow({
               type="number"
               min="0.001"
               step="0.001"
-              aria-label={biText("billpage.nagsSoldFor").replace("{name}", item.item_name)}
+              aria-label={biText("billpage.quantity")}
               value={quantity}
               onChange={(event) => setQuantity(event.target.value)}
               onBlur={save}
@@ -359,7 +359,7 @@ function NewVehicleSaleRow({
     const qty = Number(quantity);
     const unitRate = Number(rate);
     if (!Number.isFinite(qty) || qty <= 0) {
-      setError(biText("billpage.nagsMustBePositive"));
+      setError("Quantity must be greater than 0.");
       return;
     }
     if (!Number.isFinite(unitRate) || unitRate < 0) {
@@ -412,14 +412,14 @@ function NewVehicleSaleRow({
             type="number"
             min="0.001"
             step="0.001"
-            aria-label={biText("billpage.nagsSold")}
+            aria-label={biText("billpage.quantity")}
             placeholder="0"
             value={quantity}
             disabled={disabled || create.isPending}
             onChange={(event) => setQuantity(event.target.value)}
           />
           <div className="mt-1 text-right text-xs text-zinc-500">
-            {product?.unit_code ?? biText("unit.nag")}
+            {product?.unit_code ?? "unit"}
           </div>
         </td>
         <td className="w-32 px-2 py-2">
@@ -484,9 +484,7 @@ export function VehicleBillSalesSection({
     enabled: Boolean(bill.vehicle_id),
   });
 
-  const products = (productsQuery.data?.rows ?? []).filter(
-    (product) => product.unit_code.toLowerCase() === "nag"
-  );
+  const products = productsQuery.data?.rows ?? [];
   const summaryRows = purchaserSummary.data?.rows ?? [];
   const groups = groupSales(bill.items);
   const creditGroups = groups.filter((group) => group.paymentType === "credit");
@@ -569,19 +567,25 @@ export function VehicleBillSalesSection({
 
   const incomingByProduct = new Map<
     string,
-    { name: string; quantity: number }
+    { name: string; quantity: number; unit: string }
   >();
   for (const incoming of bill.vehicle_incoming_items ?? []) {
-    if (!incoming.product_id || !isNagUnit(incoming.unit)) continue;
+    if (!incoming.product_id) continue;
+    const unit = String(incoming.unit ?? "").trim().toLowerCase();
     const current = incomingByProduct.get(incoming.product_id);
+    if (current && current.unit !== unit) continue;
     incomingByProduct.set(incoming.product_id, {
       name: current?.name ?? incoming.item_name,
       quantity: (current?.quantity ?? 0) + Number(incoming.quantity),
+      unit,
     });
   }
   const soldByProduct = new Map<string, number>();
   for (const item of bill.items) {
-    if (!item.product_id || !isNagUnit(item.unit)) continue;
+    if (!item.product_id) continue;
+    const unit = String(item.unit ?? "").trim().toLowerCase();
+    const incoming = incomingByProduct.get(item.product_id);
+    if (incoming && incoming.unit !== unit) continue;
     soldByProduct.set(
       item.product_id,
       (soldByProduct.get(item.product_id) ?? 0) + Number(item.quantity)
@@ -700,7 +704,7 @@ export function VehicleBillSalesSection({
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
                 <th className="px-2 py-2 font-medium"><Bi k="billpage.product" layout="stacked" /></th>
-                <th className="w-28 px-2 py-2 text-right font-medium"><Bi k="billpage.nags" layout="stacked" /></th>
+                      <th className="w-28 px-2 py-2 text-right font-medium"><Bi k="billpage.quantity" layout="stacked" /></th>
                 <th className="w-32 px-2 py-2 text-right font-medium"><Bi k="billpage.rate" layout="stacked" /></th>
                 <th className="w-36 px-2 py-2 text-right font-medium"><Bi k="billpage.total" layout="stacked" /></th>
                 <th className="w-24 px-2 py-2 text-right font-medium"><Bi k="billpage.actions" layout="stacked" /></th>
@@ -779,11 +783,11 @@ export function VehicleBillSalesSection({
       </div>
 
       {productsQuery.isPending && (
-        <p className="mt-3 text-sm text-zinc-500"><Bi k="billpage.loadingNagsProducts" /></p>
+        <p className="mt-3 text-sm text-zinc-500">Loading products...</p>
       )}
       {productsQuery.isError && (
         <p className="mt-3 text-sm text-red-600">
-          <Bi k="billpage.productListUnavailable" />
+          Product list unavailable.
         </p>
       )}
       {purchaserSummary.isError && (
@@ -793,7 +797,7 @@ export function VehicleBillSalesSection({
       )}
       {productsQuery.isSuccess && products.length === 0 && editable && (
         <p className="mt-3 text-sm text-amber-700">
-          <Bi k="billpage.noNagsProducts" />
+          No active stock products available. Add a product in Stock Ledger first.
         </p>
       )}
 
@@ -830,7 +834,7 @@ export function VehicleBillSalesSection({
                   <thead>
                     <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
                       <th className="px-2 py-2 font-medium"><Bi k="billpage.product" layout="stacked" /></th>
-                      <th className="w-28 px-2 py-2 text-right font-medium"><Bi k="billpage.nags" layout="stacked" /></th>
+                <th className="w-28 px-2 py-2 text-right font-medium"><Bi k="billpage.quantity" layout="stacked" /></th>
                       <th className="w-32 px-2 py-2 text-right font-medium"><Bi k="billpage.rate" layout="stacked" /></th>
                       <th className="w-36 px-2 py-2 text-right font-medium"><Bi k="billpage.total" layout="stacked" /></th>
                       <th className="w-24 px-2 py-2 text-right font-medium"><Bi k="billpage.actions" layout="stacked" /></th>
