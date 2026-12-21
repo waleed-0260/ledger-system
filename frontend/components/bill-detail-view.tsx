@@ -1360,6 +1360,7 @@ function ReversePaymentModal({
       queryClient.invalidateQueries({ queryKey: ["bills"] });
       queryClient.invalidateQueries({ queryKey: ["dues"] });
       queryClient.invalidateQueries({ queryKey: ["cash-book"] });
+      queryClient.invalidateQueries({ queryKey: ["traders"] });
       onClose();
     },
     onError: (err) => {
@@ -1937,6 +1938,7 @@ export function BillDetailView({ billId }: { billId: string }) {
       );
       queryClient.invalidateQueries({ queryKey: ["bill", id] });
       queryClient.invalidateQueries({ queryKey: ["bills"] });
+      queryClient.invalidateQueries({ queryKey: ["traders"] });
       setTab("accounting");
     },
     onError: (err) => {
@@ -1957,6 +1959,7 @@ export function BillDetailView({ billId }: { billId: string }) {
       );
       queryClient.invalidateQueries({ queryKey: ["bill", id] });
       queryClient.invalidateQueries({ queryKey: ["bills"] });
+      queryClient.invalidateQueries({ queryKey: ["traders"] });
     },
     onError: (err) => {
       setVoidError(err instanceof ApiError ? err.message : biText("billpage.voidFailed"));
@@ -2046,7 +2049,16 @@ export function BillDetailView({ billId }: { billId: string }) {
                   <div className="text-xs font-medium text-zinc-500">
                     <Bi k="billpage.vehicleNumberLabel" />
                   </div>
-                  <div>{bill.vehicle?.vehicle_number ?? "—"}</div>
+                  {bill.vehicle?.vehicle_number ? (
+                    <Link
+                      href={`/bills?vehicle_number=${encodeURIComponent(bill.vehicle.vehicle_number)}`}
+                      className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                    >
+                      {bill.vehicle.vehicle_number}
+                    </Link>
+                  ) : (
+                    <div>—</div>
+                  )}
                 </div>
                 <div>
                   <div className="text-xs font-medium text-zinc-500"><Bi k="billpage.marka" /></div>

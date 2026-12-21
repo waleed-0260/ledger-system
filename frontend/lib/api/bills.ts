@@ -21,6 +21,7 @@ import type {
 export type ListBillsParams = {
   status?: BillStatus;
   trader_id?: string;
+  vehicle_number?: string;
   page?: number;
   limit?: number;
 };
@@ -118,6 +119,7 @@ export function listBills(
   const query = buildQuery({
     status: params.status,
     trader_id: params.trader_id,
+    vehicle_number: params.vehicle_number,
     page: params.page ?? 1,
     limit: params.limit ?? 20,
   });

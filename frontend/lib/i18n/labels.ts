@@ -418,6 +418,7 @@ export const LABELS = {
   'purchaser.select': ['Select Purchaser', 'خریدار منتخب کریں'],
   'purchaser.report': ['Purchaser Report', 'خریدار کی رپورٹ'],
   'purchaser.multiple': ['Multiple Purchasers', 'متعدد خریدار'],
+  'purchaser.recoverPayment': ['Recover Payment', 'وصولی درج کریں'],
 
   // ── Stock ──
   'stock.title': ['Stock', 'مال'],
@@ -548,6 +549,9 @@ export const LABELS = {
   'pay.receiptEntry': ['Receipt Entry', 'وصولی کا اندراج'],
   'pay.paymentHistory': ['Payment History', 'ادائیگیوں کا ریکارڈ'],
   'pay.receiptHistory': ['Receipt History', 'وصولیوں کا ریکارڈ'],
+  'pay.slipNumber': ['Slip Number', 'سلپ نمبر'],
+  'pay.receiptDate': ['Receipt Date', 'وصولی کی تاریخ'],
+  'pay.couldNotRecordRecovery': ['Could not record recovery', 'وصولی درج نہیں ہو سکی'],
   'pay.cashReceived': ['Cash Received', 'نقد وصولی'],
   'pay.cashPaid': ['Cash Paid', 'نقد ادائیگی'],
   'pay.totalReceived': ['Total Received', 'کل وصولی'],

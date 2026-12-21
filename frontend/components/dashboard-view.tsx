@@ -30,6 +30,11 @@ export function DashboardView() {
         </div>
         <aside className="space-y-3">
           <LinkCard
+            href="/bills"
+            title="Bills by vehicle"
+            description="Find every separate bill and its details using a vehicle number."
+          />
+          <LinkCard
             href="/traders"
             title={<Bi k="trader.plural" />}
             description="Search, register and manage the trader register."

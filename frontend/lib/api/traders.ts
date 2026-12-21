@@ -1,5 +1,5 @@
 import { apiRequest, buildQuery } from "./client";
-import type { Paginated, Trader } from "./types";
+import type { Paginated, Trader, TraderWithBalance } from "./types";
 
 export type ListTradersParams = {
   search?: string;
@@ -30,7 +30,7 @@ export type UpdateTraderInput = {
 
 export function listTraders(
   params: ListTradersParams = {}
-): Promise<Paginated<Trader>> {
+): Promise<Paginated<TraderWithBalance>> {
   const query = buildQuery({
     search: params.search,
     active:
@@ -38,7 +38,7 @@ export function listTraders(
     page: params.page ?? 1,
     limit: params.limit ?? 20,
   });
-  return apiRequest<Paginated<Trader>>(`/api/traders${query}`);
+  return apiRequest<Paginated<TraderWithBalance>>(`/api/traders${query}`);
 }
 
 export function getTrader(id: string): Promise<Trader> {

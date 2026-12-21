@@ -75,6 +75,7 @@ export function RecordPaymentModal({
       queryClient.invalidateQueries({ queryKey: ["bills"] });
       queryClient.invalidateQueries({ queryKey: ["dues"] });
       queryClient.invalidateQueries({ queryKey: ["cash-book"] });
+      queryClient.invalidateQueries({ queryKey: ["traders"] });
       onRecorded?.();
       onClose();
     },

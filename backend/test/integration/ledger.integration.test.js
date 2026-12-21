@@ -30,8 +30,20 @@ function loadTestModules() {
   const { prisma } = require("../../src/db");
   const bills = require("../../src/services/bills.service");
   const accounting = require("../../src/services/accounting.service");
+  const traders = require("../../src/services/traders.service");
+  const payments = require("../../src/services/payments.service");
+  const { businessToday } = require("../../src/lib/businessDate");
   const { resetTransactionalTables, assertInvariants } = require("./helpers");
-  return { prisma, bills, accounting, resetTransactionalTables, assertInvariants };
+  return {
+    prisma,
+    bills,
+    accounting,
+    traders,
+    payments,
+    businessToday,
+    resetTransactionalTables,
+    assertInvariants,
+  };
 }
 
 async function seed(prisma) {
@@ -76,7 +88,16 @@ async function createDraftBill(prisma, { traderId, direction, gross, billDate = 
 }
 
 test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) => {
-  const { prisma, bills, accounting, resetTransactionalTables, assertInvariants } = loadTestModules();
+  const {
+    prisma,
+    bills,
+    accounting,
+    traders,
+    payments,
+    businessToday,
+    resetTransactionalTables,
+    assertInvariants,
+  } = loadTestModules();
   t.after(async () => { await prisma.$disconnect(); });
 
   await resetTransactionalTables(prisma);
@@ -93,6 +114,7 @@ test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) =>
         headers: body === undefined ? undefined : { "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
+
       const text = await response.text();
       return {
         status: response.status,
@@ -347,6 +369,71 @@ test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) =>
         server.close((error) => (error ? reject(error) : resolve()))
       );
     }
+  });
+
+  await t.test("trader register balance updates after bills and payments", async () => {
+    const [trader] = await prisma.$queryRawUnsafe(
+      `INSERT INTO traders (name, phone)
+       VALUES ('Balance Auto Update Trader', '0300-balance')
+       RETURNING id::text AS id`
+    );
+    const today = businessToday();
+    const billId = await createDraftBill(prisma, {
+      traderId: trader.id,
+      direction: "payable_to_trader",
+      gross: "1200.00",
+      billDate: today,
+    });
+
+    const listBalance = async () => {
+      const result = await traders.list({ page: 1, limit: 100 });
+      return result.data.find((item) => item.id === trader.id);
+    };
+
+    assert.equal((await listBalance()).current_balance, "0.00");
+    const confirmed = await bills.confirm(billId, null);
+    assert.equal(confirmed.bill.status, "confirmed");
+    const afterBill = await listBalance();
+    assert.equal(afterBill.current_balance, "1200.00");
+    assert.equal(afterBill.credit_amount, "1200.00");
+
+    await payments.record(
+      billId,
+      {
+        amount: "450.00",
+        payment_date: today,
+        idempotency_key: "TRADER-BALANCE-PAYMENT-1",
+      },
+      null
+    );
+    const afterPayment = await listBalance();
+    assert.equal(afterPayment.current_balance, "750.00");
+    assert.equal(afterPayment.credit_amount, "1200.00");
+
+    const receivableBillId = await createDraftBill(prisma, {
+      traderId: trader.id,
+      direction: "receivable_from_trader",
+      gross: "500.00",
+      billDate: today,
+    });
+    await bills.confirm(receivableBillId, null);
+    const afterReceivableBill = await listBalance();
+    assert.equal(afterReceivableBill.current_balance, "250.00");
+    assert.equal(afterReceivableBill.credit_amount, "1200.00");
+
+    await payments.record(
+      receivableBillId,
+      {
+        amount: "100.00",
+        payment_date: today,
+        idempotency_key: "TRADER-BALANCE-RECEIPT-1",
+      },
+      null
+    );
+    const afterReceipt = await listBalance();
+    assert.equal(afterReceipt.current_balance, "350.00");
+    assert.equal(afterReceipt.credit_amount, "1300.00");
+    await assertInvariants(prisma);
   });
 
   await t.test("S1/S7 confirm payable + zero-net behavior", async () => {
@@ -810,7 +897,7 @@ test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) =>
     await expenses.createManual(
       {
         entry_date: today,
-        category_code: "other",
+        category_code: "commission",
         amount: "123.45",
         payment_method: "cash",
         vehicle_id: bill.vehicle_id,
@@ -970,18 +1057,38 @@ test("integration: ledger invariants (requires TEST_DATABASE_URL)", async (t) =>
     assert.deepEqual(rebillBatch, [
       { received: "2.000", remaining: "1.000" },
     ]);
-    await assert.rejects(
-      () =>
-        bills.create(
-          {
-            trader_id: fx.t3,
-            direction: "payable_to_trader",
-            vehicle: { vehicle_number: vehicleNumber, incoming_items: [] },
-          },
-          null
-        ),
-      /already has a non-void bill/
+    const repeatBill = await bills.create(
+      {
+        trader_id: fx.t3,
+        direction: "payable_to_trader",
+        vehicle: { vehicle_number: vehicleNumber, incoming_items: [] },
+      },
+      null
     );
+    assert.notEqual(repeatBill.id, rebill.id);
+    assert.equal(repeatBill.vehicle_id, bill.vehicle_id);
+    assert.notEqual(repeatBill.bill_no, rebill.bill_no);
+
+    const vehicleBills = await bills.list({
+      vehicle_number: vehicleNumber,
+      page: 1,
+      limit: 20,
+    });
+    assert.equal(vehicleBills.total, 3);
+    assert.deepEqual(
+      new Set(vehicleBills.data.map((row) => row.id)),
+      new Set([bill.id, rebill.id, repeatBill.id])
+    );
+    const billNumbers = new Set(vehicleBills.data.map((row) => row.bill_no));
+    assert.equal(billNumbers.size, 3);
+    for (const id of [bill.id, rebill.id, repeatBill.id]) {
+      const separateBill = await bills.get(id);
+      assert.equal(separateBill.vehicle.vehicle_number, vehicleNumber);
+      assert.equal(separateBill.id, id);
+    }
+    assert.equal((await bills.get(bill.id)).vehicle_incoming_items[0].quantity, "5.000");
+    assert.equal((await bills.get(rebill.id)).vehicle_incoming_items[0].quantity, "2.000");
+    assert.deepEqual((await bills.get(repeatBill.id)).vehicle_incoming_items, []);
     await assertInvariants(prisma);
   });
 });

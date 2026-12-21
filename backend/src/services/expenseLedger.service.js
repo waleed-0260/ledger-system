@@ -7,27 +7,21 @@ const { businessToday } = require("../lib/businessDate");
 const CATEGORY_CODES = {
   commission: "commission",
   munshiana: "munshiana",
-  bastoori: "bastoori",
   mazdoori: "mazdoori",
   laaga: "laaga",
   "local kiraaya": "local_kiraaya",
   "local kiraaye": "local_kiraaya",
   freight: "local_kiraaya",
-  market: "other",
-  discount: "other",
 };
 
 function inferCategoryCode(deduction) {
   const name = String(deduction.type_name ?? deduction.name ?? "").trim().toLowerCase();
   if (name.includes("commission")) return "commission";
   if (name.includes("munshiana") || name.includes("منشیانہ")) return "munshiana";
-  if (name.includes("bastoori") || name.includes("bastori")) return "bastoori";
   if (name.includes("mazdoor") || name.includes("labor") || name.includes("labour")) return "mazdoori";
   if (name.includes("laaga")) return "laaga";
   if (name.includes("kiraay") || name.includes("kira") || name.includes("freight")) return "local_kiraaya";
-  if (name.includes("market")) return "other";
-  if (name.includes("discount")) return "other";
-  return CATEGORY_CODES[name] ?? "other";
+  return CATEGORY_CODES[name] ?? null;
 }
 
 async function getCategory(client, code) {
@@ -128,6 +122,7 @@ async function postBillExpenses(client, bill, deductions, actorId) {
     const amount = new Decimal(String(deduction.amount ?? 0));
     if (amount.isZero()) continue;
     const code = inferCategoryCode(deduction);
+    if (!code) continue;
     if (code === "laaga" && new Decimal(String(bill.laaga_amount ?? 0)).gt(0)) {
       continue;
     }

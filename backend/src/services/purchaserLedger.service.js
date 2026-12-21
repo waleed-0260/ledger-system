@@ -110,7 +110,7 @@ async function insertEntry(tx, {
   entryDate, purchaserId, billId = null, billNo = null, entryType,
   description = null, debit = "0.00", credit = "0.00",
   sourceType, sourceId = null, isReversal = false,
-  reversesEntryId = null, notes = null, createdBy = null,
+  reversesEntryId = null, notes = null, slipNo = null, createdBy = null,
 }) {
   const d = new Decimal(String(debit));
   const c = new Decimal(String(credit));
@@ -130,22 +130,23 @@ async function insertEntry(tx, {
   const rows = await tx.$queryRawUnsafe(
     `INSERT INTO purchaser_ledger_entries
        (entry_date, purchaser_id, bill_id, bill_no, entry_type, description,
-        debit, credit, opening_balance, closing_balance, payment_status,
-        source_type, source_id, is_reversal, reverses_entry_id, notes, created_by)
-     VALUES ($1::date,$2::bigint,$3::bigint,$4,$5,$6,$7::numeric,$8::numeric,
-             $9::numeric,$10::numeric,$11,$12,$13::bigint,$14,$15::bigint,$16,$17::bigint)
-     RETURNING id::text AS id, entry_date::text AS entry_date,
-       purchaser_id::text AS purchaser_id, bill_id::text AS bill_id, bill_no,
-       entry_type, description, debit::text AS debit, credit::text AS credit,
-       opening_balance::text AS opening_balance,
-       closing_balance::text AS closing_balance, payment_status,
-       source_type, source_id::text AS source_id, is_reversal,
-       reverses_entry_id::text AS reverses_entry_id, notes,
-       created_by::text AS created_by, created_at`,
-    entryDate, purchaserId, billId, billNo, entryType, description,
-    d.toFixed(2), c.toFixed(2), opening.toFixed(2), closing.toFixed(2),
-    status, sourceType, sourceId, isReversal, reversesEntryId, notes, createdBy
-  );
+         debit, credit, opening_balance, closing_balance, payment_status,
+         source_type, source_id, is_reversal, reverses_entry_id, notes, slip_no, created_by)
+      VALUES ($1::date,$2::bigint,$3::bigint,$4,$5,$6,$7::numeric,$8::numeric,
+              $9::numeric,$10::numeric,$11,$12,$13::bigint,$14,$15::bigint,$16,$17,$18::bigint)
+      RETURNING id::text AS id, entry_date::text AS entry_date,
+        purchaser_id::text AS purchaser_id, bill_id::text AS bill_id, bill_no,
+        entry_type, description, debit::text AS debit, credit::text AS credit,
+        opening_balance::text AS opening_balance,
+        closing_balance::text AS closing_balance, payment_status,
+        source_type, source_id::text AS source_id, is_reversal,
+        reverses_entry_id::text AS reverses_entry_id, notes, slip_no,
+        created_by::text AS created_by, created_at`,
+     entryDate, purchaserId, billId, billNo, entryType, description,
+     d.toFixed(2), c.toFixed(2), opening.toFixed(2), closing.toFixed(2),
+     status, sourceType, sourceId, isReversal, reversesEntryId, notes,
+     textOrNull(slipNo), createdBy
+   );
   return rows[0];
 }
 
@@ -267,12 +268,20 @@ async function list({ search, type, active, page, limit }) {
        SELECT DISTINCT ON (purchaser_id) purchaser_id, closing_balance
        FROM purchaser_ledger_entries
        ORDER BY purchaser_id, entry_date DESC, id DESC
+     ), received AS (
+       SELECT purchaser_id, SUM(credit) AS total_received
+       FROM purchaser_ledger_entries
+       WHERE source_type IN ('receipt','bill_payment') AND is_reversal = FALSE
+       GROUP BY purchaser_id
      )
      SELECT p.id::text AS id,p.code,COALESCE(p.buyer_number,p.code) AS buyer_number,p.name,p.phone,p.address,
             p.default_payment_type,p.notes,p.is_active,
             p.credit_limit::text AS credit_limit,p.opening_balance::text AS opening_balance,p.created_at,
+            COALESCE(r.total_received,0.00::numeric)::text AS total_received,
             COALESCE(l.closing_balance,0)::text AS balance
-       FROM purchasers p LEFT JOIN latest l ON l.purchaser_id=p.id
+       FROM purchasers p
+       LEFT JOIN latest l ON l.purchaser_id=p.id
+       LEFT JOIN received r ON r.purchaser_id=p.id
        ${whereSql}
        ORDER BY COALESCE(l.closing_balance,0) DESC,p.name,p.id
        LIMIT $${limitIndex} OFFSET $${offsetIndex}`,
@@ -405,9 +414,9 @@ async function details(id, limit = 20) {
   const rows = await prisma.$queryRawUnsafe(
     `SELECT id::text AS id, entry_date::text AS entry_date, bill_id::text AS bill_id, bill_no,
             entry_type, description, debit::text AS debit, credit::text AS credit,
-            opening_balance::text AS opening_balance, closing_balance::text AS closing_balance,
-            payment_status, source_type, source_id::text AS source_id, is_reversal, notes, created_at
-       FROM purchaser_ledger_entries WHERE purchaser_id=$1::bigint
+             opening_balance::text AS opening_balance, closing_balance::text AS closing_balance,
+             payment_status, source_type, source_id::text AS source_id, is_reversal, notes, slip_no, created_at
+        FROM purchaser_ledger_entries WHERE purchaser_id=$1::bigint
        ORDER BY entry_date DESC, id DESC LIMIT $2::int`,
     id, limit
   );
@@ -448,10 +457,10 @@ async function statement(id, { from, to, page, limit }) {
             entry_type,description,debit::text AS debit,credit::text AS credit,
             opening_balance::text AS opening_balance,
             closing_balance::text AS closing_balance,payment_status,
-            source_type,source_id::text AS source_id,is_reversal,
-            reverses_entry_id::text AS reverses_entry_id,notes,
-            created_by::text AS created_by,created_at
-       FROM purchaser_ledger_entries WHERE ${where.join(" AND")}
+             source_type,source_id::text AS source_id,is_reversal,
+             reverses_entry_id::text AS reverses_entry_id,notes,slip_no,
+             created_by::text AS created_by,created_at
+        FROM purchaser_ledger_entries WHERE ${where.join(" AND")}
        ORDER BY entry_date DESC,id DESC LIMIT $${li} OFFSET $${oi}`,
     ...params
   );
@@ -484,7 +493,7 @@ async function receipt(id, payload, actorId) {
 
     if (payload.idempotency_key) {
       const existing = await tx.$queryRawUnsafe(
-        `SELECT id::text AS id, source_id::text AS source_id
+        `SELECT id::text AS id, source_id::text AS source_id, slip_no
            FROM purchaser_ledger_entries
           WHERE purchaser_id=$1::bigint AND source_type='receipt'
             AND notes=$2 LIMIT 1`,
@@ -493,7 +502,7 @@ async function receipt(id, payload, actorId) {
       );
       if (existing[0]) {
         return { idempotent_replay: true, entry_id: existing[0].id,
-          cash_book_entry_id: existing[0].source_id };
+          cash_book_entry_id: existing[0].source_id, slip_no: existing[0].slip_no };
       }
     }
 
@@ -509,6 +518,7 @@ async function receipt(id, payload, actorId) {
       sourceType: "receipt", sourceId,
       notes: payload.idempotency_key
         ? `idempotency:${payload.idempotency_key}` : payload.notes ?? null,
+      slipNo: payload.slip_no,
       createdBy: actorId,
     });
 

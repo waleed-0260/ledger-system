@@ -106,6 +106,7 @@ const voidBillSchema = z.object({
 const listBillsQuerySchema = z.object({
   status: z.enum(["draft", "confirmed", "cancelled"]).optional(),
   trader_id: idSchema.optional(),
+  vehicle_number: z.string().trim().min(1).max(40).optional(),
   page: pageSchema,
   limit: limitSchema,
 });

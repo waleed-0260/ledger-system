@@ -22,6 +22,11 @@ export type Trader = {
   updated_at: string;
 };
 
+export type TraderWithBalance = Trader & {
+  current_balance: string;
+  credit_amount: string;
+};
+
 export type TraderSummary = {
   id: string;
   trader_code: string;

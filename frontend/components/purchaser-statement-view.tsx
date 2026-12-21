@@ -82,7 +82,7 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b text-left text-xs uppercase text-zinc-500">
-              <th className="px-3 py-2"><Bi k="date.title" layout="stacked" /></th><th className="px-3 py-2"><Bi k="bill.number" layout="stacked" /></th><th className="px-3 py-2"><Bi k="field.description" layout="stacked" /></th><th className="px-3 py-2"><Bi k="col.debit" layout="stacked" /></th><th className="px-3 py-2"><Bi k="col.credit" layout="stacked" /></th><th className="px-3 py-2">Bill credit applied</th><th className="px-3 py-2"><Bi k="balance.closing" layout="stacked" /></th>
+              <th className="px-3 py-2"><Bi k="date.title" layout="stacked" /></th><th className="px-3 py-2"><Bi k="bill.number" layout="stacked" /></th><th className="px-3 py-2"><Bi k="field.description" layout="stacked" /></th><th className="px-3 py-2"><Bi k="col.debit" layout="stacked" /></th><th className="px-3 py-2"><Bi k="col.credit" layout="stacked" /></th><th className="px-3 py-2"><Bi k="pay.slipNumber" layout="stacked" /></th><th className="px-3 py-2">Bill credit applied</th><th className="px-3 py-2"><Bi k="balance.closing" layout="stacked" /></th>
             </tr></thead>
             <tbody>
               {statement.data?.rows.map(row => (
@@ -92,11 +92,12 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
                   <td className="px-3 py-2">{row.description ?? row.entry_type}{row.is_reversal ? " (Reversal)" : ""}</td>
                   <td className="px-3 py-2">{formatPKR(row.debit)}</td>
                   <td className="px-3 py-2">{formatPKR(row.credit)}</td>
+                  <td className="px-3 py-2">{row.slip_no ?? "-"}</td>
                   <td className="px-3 py-2">{row.bill_collection ? <div className="min-w-40"><div><Bi k="pay.amountPaid" />: {formatPKR(row.bill_collection.paid_amount)}</div><div className="text-xs text-zinc-500"><Bi k="amount.outstanding" />: {formatPKR(row.bill_collection.outstanding_amount)}</div></div> : "-"}</td>
                   <td className="px-3 py-2 font-semibold">{formatPKR(row.closing_balance)}</td>
                 </tr>
               ))}
-              {((statement.data?.rows.length ?? 0) === 0) && <TableMessage colSpan={7}><Bi k="state.noRecords" /></TableMessage>}
+              {((statement.data?.rows.length ?? 0) === 0) && <TableMessage colSpan={8}><Bi k="state.noRecords" /></TableMessage>}
             </tbody>
           </table>
         </div>

@@ -53,6 +53,7 @@ const purchaserStatementSchema = z.object({
 const receiptSchema = z.object({
   receipt_date: dateSchema,
   amount: z.union([z.string(), z.number()]),
+  slip_no: z.string().trim().max(60).nullable().optional(),
   idempotency_key: z.string().trim().min(1).optional(),
   notes: z.string().trim().nullable().optional(),
 });

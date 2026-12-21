@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTraders, updateTrader } from "@/lib/api/traders";
 import type { Trader } from "@/lib/api/types";
+import { formatPKR } from "@/lib/format";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { Bi, biText } from "@/lib/i18n/bi";
 import { TraderFormModal } from "./trader-form-modal";
@@ -101,23 +102,25 @@ export function TradersView() {
                 <th className="px-2 py-2 font-medium">Name / Marka</th>
                 <th className="px-2 py-2 font-medium"><Bi k="trader.phone" layout="stacked" /></th>
                 <th className="px-2 py-2 font-medium">City</th>
+                <th className="px-2 py-2 text-right font-medium">Balance (held) / ہمارے پاس</th>
+                <th className="px-2 py-2 text-right font-medium">Credit total / جمع رقم</th>
                 <th className="px-2 py-2 font-medium">Status</th>
                 <th className="px-2 py-2 text-right font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {isPending && (
-                <TableMessage colSpan={6} className="px-2 py-6 text-zinc-500">
+                <TableMessage colSpan={8} className="px-2 py-6 text-zinc-500">
                   <Bi k="state.loading" />
                 </TableMessage>
               )}
               {isError && (
-                <TableMessage colSpan={6} tone="danger" className="px-2 py-6">
+                <TableMessage colSpan={8} tone="danger" className="px-2 py-6">
                   Could not load traders.
                 </TableMessage>
               )}
               {!isPending && !isError && data?.data.length === 0 && (
-                <TableMessage colSpan={6} className="px-2 py-6 text-zinc-500">
+                <TableMessage colSpan={8} className="px-2 py-6 text-zinc-500">
                   <Bi k="state.noRecords" />
                 </TableMessage>
               )}
@@ -140,6 +143,21 @@ export function TradersView() {
                   </td>
                   <td className="px-2 py-2 text-zinc-600 dark:text-zinc-300">
                     {trader.city ?? "-"}
+                  </td>
+                  <td className="px-2 py-2 text-right tabular-nums">
+                    <div className={`font-semibold ${trader.current_balance.startsWith("-") ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+                      {formatPKR(trader.current_balance)}
+                    </div>
+                    <div className="text-xs text-zinc-500">
+                      {trader.current_balance.startsWith("-")
+                        ? "Trader owes us"
+                        : /^0(?:\.0+)?$/.test(trader.current_balance)
+                          ? "Settled"
+                          : "Held for trader"}
+                    </div>
+                  </td>
+                  <td className="px-2 py-2 text-right font-medium tabular-nums">
+                    {formatPKR(trader.credit_amount)}
                   </td>
                   <td className="px-2 py-2">
                     <Pill tone={trader.is_active ? "success" : "muted"}>

@@ -72,11 +72,9 @@ export function createManualExpense(input: {
   category_code:
     | "commission"
     | "munshiana"
-    | "bastoori"
     | "mazdoori"
     | "laaga"
-    | "local_kiraaya"
-    | "other";
+    | "local_kiraaya";
   amount: string;
   paid_to?: string | null;
   payment_method: "cash" | "bank";

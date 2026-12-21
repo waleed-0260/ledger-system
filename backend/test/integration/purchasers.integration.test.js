@@ -149,4 +149,31 @@ test("purchaser master integration (requires TEST_DATABASE_URL)", async (t) => {
     const deactivated = await service.setActive(created.id, false, null);
     assert.equal(deactivated.is_active, false);
   });
+
+  await t.test("receipt stores slip number and updates balance", async () => {
+    await reset();
+    const created = await service.create({
+      name: "Slip Buyer",
+      phone: null,
+      opening_balance: "100",
+      opening_date: "2026-01-01",
+      confirm_duplicate: false,
+    }, null);
+    const receipt = await service.receipt(created.id, {
+      receipt_date: "2026-01-02",
+      amount: "60",
+      slip_no: "SLIP-60",
+      idempotency_key: "slip-receipt-1",
+    }, null);
+    assert.equal(receipt.entry.slip_no, "SLIP-60");
+
+    const statement = await service.statement(created.id, { page: 1, limit: 20 });
+    const row = statement.rows.find((entry) => entry.source_type === "receipt");
+    assert.equal(row.slip_no, "SLIP-60");
+    assert.equal(statement.balance, "40.00");
+
+    const listed = await service.list({ page: 1, limit: 20 });
+    const purchaserRow = listed.rows.find((entry) => entry.id === created.id);
+    assert.equal(purchaserRow.total_received, "60.00");
+  });
 });

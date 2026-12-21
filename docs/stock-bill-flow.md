@@ -37,9 +37,10 @@ This document describes how the **current code** implements these concepts in th
 ### Vehicle bill / purchasers / sale linkage
 - `014_vehicle_bill_support.sql`:
   - creates `vehicle_incoming_items` (vehicle load lines)
-  - extends `bills` with `purchaser_id`, `vehicle_id`, sales summary fields, Laaga fields, unique active bill per vehicle (`uq_bills_active_vehicle`)
+  - extends `bills` with `purchaser_id`, `vehicle_id`, sales summary fields and Laaga fields
   - extends `bill_items` with `purchaser_id`, `payment_type` enum (`cash|credit`) and constraints/indexes
 - `016_vehicle_bill_incoming_bill_id.sql`: adds `vehicle_incoming_items.bill_id`.
+- `020_allow_multiple_bills_per_vehicle.sql`: removes `uq_bills_active_vehicle` so one vehicle can have multiple bills/loads.
 - `010_purchaser_ledger.sql` + `015_purchaser_bill_idempotency.sql` + `018_purchaser_master.sql`: purchaser master + append-only purchaser ledger, bill posting idempotency/indexing, purchaser fields (`buyer_number`, `default_payment_type`, etc.).
 
 ## Main modules / files
@@ -145,7 +146,7 @@ This document describes how the **current code** implements these concepts in th
 2. Verify trader exists and is active (and purchaser if provided).
 3. If vehicle payload is present:
    - lock/find vehicle by normalized vehicle number; create if missing
-   - reject if vehicle already has an active non-void bill (`repo.findActiveBillForVehicle`; DB also enforces unique active bill per vehicle)
+   - reuse an existing vehicle for another bill/load with its own incoming stock
    - insert bill with `vehicle_id`
    - for each `vehicle.incoming_items[]`:
      - validate product/unit via `stock.service.validateBillProduct()`

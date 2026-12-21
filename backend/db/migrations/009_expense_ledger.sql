@@ -13,11 +13,9 @@ INSERT INTO expense_categories (code, name_en, name_ur, is_active, sort_order)
 VALUES
   ('commission', 'Commission', 'کمیشن', TRUE, 10),
   ('munshiana', 'Munshiana', 'منشیانہ', TRUE, 20),
-  ('bastoori', 'Bastoori', 'بسٹری', TRUE, 30),
-  ('mazdoori', 'Mazdoori', 'مزدوری', TRUE, 40),
-  ('laaga', 'Laaga', 'لاگہ', TRUE, 50),
-  ('local_kiraaya', 'Local Kiraaya', 'لوکل کرایہ', TRUE, 60),
-  ('other', 'Other', 'دیگر', TRUE, 70)
+  ('mazdoori', 'Mazdoori', 'مزدوری', TRUE, 30),
+  ('laaga', 'Laga', 'لگا', TRUE, 40),
+  ('local_kiraaya', 'Local Kiraya', 'لوکل کرایہ', TRUE, 50)
 ON CONFLICT (code) DO UPDATE SET
   name_en = EXCLUDED.name_en,
   name_ur = EXCLUDED.name_ur,

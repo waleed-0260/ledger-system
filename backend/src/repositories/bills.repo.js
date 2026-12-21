@@ -143,7 +143,7 @@ function mapBill(row) {
   };
 }
 
-async function list(db, { status, trader_id, page, limit }) {
+async function list(db, { status, trader_id, vehicle_number, page, limit }) {
   const where = [];
   const params = [];
 
@@ -155,11 +155,18 @@ async function list(db, { status, trader_id, page, limit }) {
     params.push(trader_id);
     where.push(`b.trader_id = $${params.length}::bigint`);
   }
+  if (vehicle_number) {
+    params.push(vehicle_number);
+    where.push(`LOWER(v.vehicle_number) = LOWER($${params.length})`);
+  }
 
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
   const countRows = await db.$queryRawUnsafe(
-    `SELECT COUNT(*)::int AS total FROM bills b ${whereSql}`,
+    `SELECT COUNT(*)::int AS total
+       FROM bills b
+       LEFT JOIN vehicles v ON v.id = b.vehicle_id
+       ${whereSql}`,
     ...params
   );
   const total = countRows[0]?.total ?? 0;
@@ -227,15 +234,22 @@ async function insertVehicle(db, { trader_id, vehicle_number, marka, arrival_dat
   return rows[0];
 }
 
-async function findActiveBillForVehicle(db, vehicleId) {
+async function updateVehicle(db, vehicleId, { trader_id, marka, arrival_date }) {
   const rows = await db.$queryRawUnsafe(
-    `SELECT id::text AS id, status
-       FROM bills
-      WHERE vehicle_id = $1::bigint AND status <> 'void'
-      LIMIT 1`,
-    vehicleId
+    `UPDATE vehicles
+        SET trader_id = $2::bigint,
+            marka = COALESCE($3, marka),
+            arrival_date = COALESCE($4::date, arrival_date),
+            status = 'open'
+      WHERE id = $1::bigint
+      RETURNING id::text AS id, trader_id::text AS trader_id,
+               vehicle_number, marka, arrival_date::text AS arrival_date`,
+    vehicleId,
+    trader_id,
+    marka ?? null,
+    arrival_date ?? null
   );
-  return rows[0] ?? null;
+  return rows[0];
 }
 
 async function insertIncomingItem(db, { bill_id, vehicle_id, product_id, item_name, unit, quantity }) {
@@ -814,7 +828,7 @@ module.exports = {
   findById,
   findVehicleForUpdate,
   insertVehicle,
-  findActiveBillForVehicle,
+  updateVehicle,
   insertIncomingItem,
   listIncomingItems,
   listVehicleWarnings,

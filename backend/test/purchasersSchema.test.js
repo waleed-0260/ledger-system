@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   createPurchaserSchema,
   updatePurchaserSchema,
+  receiptSchema,
 } = require("../src/schemas/purchasers");
 
 test("create purchaser schema accepts opening balance and defaults", () => {
@@ -28,4 +29,14 @@ test("update purchaser schema rejects empty payload", () => {
   assert.equal(updatePurchaserSchema.safeParse({ notes: "ok" }).success, true);
   assert.equal(updatePurchaserSchema.safeParse({ debit: "125.00" }).success, true);
   assert.equal(updatePurchaserSchema.safeParse({ credit: "75.00" }).success, true);
+});
+
+test("receipt schema accepts a slip number", () => {
+  const parsed = receiptSchema.parse({
+    receipt_date: "2026-01-02",
+    amount: "250.00",
+    slip_no: "  SLIP-250  ",
+  });
+  assert.equal(parsed.slip_no, "SLIP-250");
+  assert.equal(receiptSchema.safeParse({ receipt_date: "2026-01-02", amount: "1", slip_no: null }).success, true);
 });

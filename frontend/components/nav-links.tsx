@@ -10,6 +10,7 @@ type NavLink = { href: string; label: ReactNode; activePrefix?: string };
 
 const LINKS: NavLink[] = [
   { href: "/", label: <Bi k="nav.dashboard" layout="stacked" /> },
+  { href: "/bills", label: "Bills" },
   { href: "/traders", label: <Bi k="trader.plural" layout="stacked" /> },
   { href: "/accounting/trader-ledger", label: <Bi k="navx.accounting" layout="stacked" />, activePrefix: "/accounting" },
   { href: "/ledgers/expenses", label: <Bi k="navx.ledgers" layout="stacked" />, activePrefix: "/ledgers" },

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   createBillSchema,
   createItemSchema,
+  listBillsQuerySchema,
   updateItemSchema,
 } = require("../src/schemas/bills");
 
@@ -22,6 +23,16 @@ test("vehicle bill payload accepts arrival and incoming item details", () => {
         },
       ],
     },
+  });
+
+  test("bill list accepts a vehicle number filter", () => {
+    const parsed = listBillsQuerySchema.parse({
+      vehicle_number: " ABC-123 ",
+      page: "1",
+      limit: "20",
+    });
+
+    assert.equal(parsed.vehicle_number, "ABC-123");
   });
 
   assert.equal(parsed.vehicle.incoming_items[0].quantity, "10.000");

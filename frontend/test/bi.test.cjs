@@ -79,3 +79,9 @@ test("stacked layout has no separator", () => {
 test("unknown label keys throw", () => {
   assert.throws(() => biText("not.a.label"), /Unknown label key/);
 });
+
+test("purchaser recovery labels include Urdu references", () => {
+  setMode("both");
+  assert.equal(biText("purchaser.recoverPayment"), "Recover Payment / وصولی درج کریں");
+  assert.equal(biText("pay.slipNumber"), "Slip Number / سلپ نمبر");
+});

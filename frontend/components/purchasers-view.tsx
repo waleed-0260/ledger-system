@@ -12,6 +12,7 @@ import { btnDanger, btnPrimary, btnSecondary, card, input } from "./ui";
 import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
 import { Pagination } from "./pagination";
 import { Modal } from "./modal";
+import { PurchaserRecoveryModal } from "./purchaser-recovery-modal";
 
 const PAGE_SIZE = 20;
 const emptyForm = (): BuyerInput => ({ name: "", phone: "", address: "", default_payment_type: "credit", opening_balance: "0", opening_credit: "0", notes: "", confirm_duplicate: false });
@@ -29,6 +30,7 @@ export function PurchasersView() {
   const [duplicates, setDuplicates] = useState<Purchaser[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<Purchaser | null>(null);
+  const [recovering, setRecovering] = useState<Purchaser | null>(null);
 
   const summary = useQuery({ queryKey: ["buyers-summary"], queryFn: getBuyerSummary });
   const query = useQuery({
@@ -109,14 +111,15 @@ export function PurchasersView() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b text-left text-xs uppercase text-zinc-500">
-              <th className="px-3 py-2"><Bi k="purchaser.id" layout="stacked" /></th><th className="px-3 py-2"><Bi k="purchaser.name" layout="stacked" /></th><th className="px-3 py-2"><Bi k="purchaser.phone" layout="stacked" /></th><th className="px-3 py-2"><Bi k="purchaser.balance" layout="stacked" /></th><th className="px-3 py-2">{t("status")}</th><th className="px-3 py-2"><Bi k="purchaser.edit" layout="stacked" /></th>
+              <th className="px-3 py-2"><Bi k="purchaser.id" layout="stacked" /></th><th className="px-3 py-2"><Bi k="purchaser.name" layout="stacked" /></th><th className="px-3 py-2"><Bi k="purchaser.recoverPayment" layout="stacked" /></th><th className="px-3 py-2"><Bi k="pay.totalReceived" layout="stacked" /></th><th className="px-3 py-2"><Bi k="purchaser.balance" layout="stacked" /></th><th className="px-3 py-2">{t("status")}</th><th className="px-3 py-2"><Bi k="purchaser.edit" layout="stacked" /></th>
             </tr></thead>
             <tbody>
               {query.data?.rows.map((p) => (
                 <tr key={p.id} className="border-b">
                   <td className="px-3 py-2">{p.buyer_number ?? p.code}</td>
                   <td className="px-3 py-2"><Link className="font-medium text-emerald-700 underline" href={`/purchasers/${p.id}`}>{p.name}</Link></td>
-                  <td className="px-3 py-2">{p.phone ?? "-"}</td>
+                  <td className="px-3 py-2"><button type="button" className={btnSecondary} onClick={() => setRecovering(p)}><Bi k="purchaser.recoverPayment" layout="stacked" /></button></td>
+                  <td className="px-3 py-2 tabular-nums">{formatPKR(p.total_received ?? "0")}</td>
                   <td className="px-3 py-2 font-semibold">{formatPKR(p.balance ?? "0")}</td>
                   <td className="px-3 py-2"><Pill tone={p.is_active ? "success" : "muted"}>{p.is_active ? t("active") : t("inactive")}</Pill></td>
                   <td className="px-3 py-2"><div className="flex flex-wrap gap-2">
@@ -126,7 +129,7 @@ export function PurchasersView() {
                   </div></td>
                 </tr>
               ))}
-              {(query.data?.rows.length ?? 0) === 0 && <TableMessage colSpan={6}><Bi k="state.noRecords" /></TableMessage>}
+              {(query.data?.rows.length ?? 0) === 0 && <TableMessage colSpan={7}><Bi k="state.noRecords" /></TableMessage>}
             </tbody>
           </table>
         </div>
@@ -178,6 +181,14 @@ export function PurchasersView() {
         <p className="text-sm text-zinc-700">{confirming?.is_active ? t("deactivateConfirm") : t("reactivateConfirm")}</p>
         {confirming?.is_active && <p className="mt-2 text-xs text-zinc-500">{t("deactivateBlocked")}</p>}
       </Modal>
+
+      {recovering && <PurchaserRecoveryModal
+        key={recovering.id}
+        purchaserId={recovering.id}
+        purchaserName={recovering.name}
+        balance={recovering.balance ?? "0"}
+        onClose={() => setRecovering(null)}
+      />}
     </div>
   );
 }

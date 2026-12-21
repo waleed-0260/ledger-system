@@ -6,11 +6,9 @@ const manualExpenseSchema = z.object({
   category_code: z.enum([
     "commission",
     "munshiana",
-    "bastoori",
     "mazdoori",
     "laaga",
     "local_kiraaya",
-    "other",
   ]),
   amount: z.union([z.string(), z.number()]).transform((value) => String(value)),
   paid_to: z.string().trim().min(1).nullable().optional(),
@@ -26,11 +24,9 @@ const expenseListQuerySchema = z.object({
   category_code: z.enum([
     "commission",
     "munshiana",
-    "bastoori",
     "mazdoori",
     "laaga",
     "local_kiraaya",
-    "other",
   ]).optional(),
   bill_id: idSchema.optional(),
   page: pageSchema,

@@ -1,5 +1,7 @@
 const COLUMNS =
   "id::text AS id, trader_code, name, marka, phone, city, address, notes, is_active, created_at, updated_at";
+const LIST_COLUMNS =
+  "t.id::text AS id, t.trader_code, t.name, t.marka, t.phone, t.city, t.address, t.notes, t.is_active, t.created_at, t.updated_at";
 
 const UPDATABLE = {
   name: "name",
@@ -40,10 +42,20 @@ async function list(db, { search, active, page, limit }) {
   const offsetIdx = listParams.length;
 
   const data = await db.$queryRawUnsafe(
-    `SELECT ${COLUMNS}
-       FROM traders
+    `WITH trader_balances AS (
+       SELECT trader_id,
+              round(COALESCE(SUM(credit - debit), 0), 2)::text AS current_balance,
+              round(COALESCE(SUM(credit), 0), 2)::text AS credit_amount
+         FROM v_trader_ledger
+        GROUP BY trader_id
+     )
+     SELECT ${LIST_COLUMNS},
+            COALESCE(tb.current_balance, '0.00') AS current_balance,
+            COALESCE(tb.credit_amount, '0.00') AS credit_amount
+       FROM traders t
+       LEFT JOIN trader_balances tb ON tb.trader_id = t.id
        ${whereSql}
-       ORDER BY name ASC, id ASC
+       ORDER BY t.name ASC, t.id ASC
        LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
     ...listParams
   );

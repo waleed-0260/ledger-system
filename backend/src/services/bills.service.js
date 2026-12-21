@@ -99,8 +99,14 @@ async function auditLaagaRecalculation(tx, billId, oldBill, newBill, actorId) {
   });
 }
 
-async function list({ status, trader_id, page, limit }) {
-  const result = await repo.list(prisma, { status, trader_id, page, limit });
+async function list({ status, trader_id, vehicle_number, page, limit }) {
+  const result = await repo.list(prisma, {
+    status,
+    trader_id,
+    vehicle_number,
+    page,
+    limit,
+  });
   return { ...result, page, limit };
 }
 
@@ -176,12 +182,12 @@ async function create(payload, actorId) {
             marka: textOrNull(payload.vehicle.marka),
             arrival_date: payload.vehicle.arrival_date ?? businessToday(),
           });
-        }
-        const existingBill = await repo.findActiveBillForVehicle(tx, vehicle.id);
-        if (existingBill) {
-          throw conflict(
-            `Vehicle ${payload.vehicle.vehicle_number} already has a non-void bill`
-          );
+        } else {
+          await repo.updateVehicle(tx, vehicle.id, {
+            trader_id: payload.trader_id,
+            marka: textOrNull(payload.vehicle.marka),
+            arrival_date: payload.vehicle.arrival_date ?? businessToday(),
+          });
         }
         vehicleId = vehicle.id;
       }

@@ -249,9 +249,9 @@ export function NewTransactionWizard() {
                   }}
                 />
                 <span>
-                  <span className="block font-medium">Vehicle bill</span>
+                  <span className="block font-medium">Vehicle-wise bill</span>
                   <span className="text-xs text-zinc-500">
-                    Record vehicle details and incoming stock before adding purchaser-wise sales.
+                    Create a separate bill for this visit. A vehicle can bring goods multiple times in one day.
                   </span>
                 </span>
               </label>
@@ -305,14 +305,16 @@ export function NewTransactionWizard() {
                 {vehicleBill && (
                   <>
                     <div>
-                      <label className={label} htmlFor="vehicle-number">
-                        Vehicle number <span className="text-red-600">*</span>
+                      <label className={`${label} text-sm`} htmlFor="vehicle-number">
+                        Vehicle Number / گاڑی نمبر <span className="text-red-600">*</span>
                       </label>
                       <input
                         id="vehicle-number"
-                        className={input}
+                        className={`${input} border-emerald-500 font-medium`}
                         value={vehicleNumber}
                         onChange={(event) => setVehicleNumber(event.target.value)}
+                        placeholder="e.g. ABC-123"
+                        autoComplete="off"
                         required
                       />
                     </div>

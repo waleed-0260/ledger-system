@@ -17,11 +17,9 @@ const PAGE_SIZE = 20;
 type ExpenseCategoryCode =
   | "commission"
   | "munshiana"
-  | "bastoori"
   | "mazdoori"
   | "laaga"
-  | "local_kiraaya"
-  | "other";
+  | "local_kiraaya";
 
 export function ExpenseLedgerView() {
   const queryClient = useQueryClient();
@@ -30,7 +28,7 @@ export function ExpenseLedgerView() {
   const [page, setPage] = useState(1);
   const [filterCategoryCode, setFilterCategoryCode] = useState<"all" | ExpenseCategoryCode>("all");
   const [entryDate, setEntryDate] = useState("");
-  const [categoryCode, setCategoryCode] = useState<ExpenseCategoryCode>("other");
+  const [categoryCode, setCategoryCode] = useState<ExpenseCategoryCode>("commission");
   const [amount, setAmount] = useState("");
   const [paidTo, setPaidTo] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank">("cash");
@@ -113,7 +111,11 @@ export function ExpenseLedgerView() {
               }}
             >
               <option value="all">All categories</option>
-              <option value="laaga">Laaga / لاگا</option>
+              <option value="commission">Commission / کمیشن</option>
+              <option value="munshiana">Munshiana / منشیانہ</option>
+              <option value="mazdoori">Mazdoori / مزدوری</option>
+              <option value="laaga">Laga / لگا</option>
+              <option value="local_kiraaya">Local Kiraya / لوکل کرایہ</option>
             </select>
           </FormField>
           <FormField label="Entry date" htmlFor="expense-entry-date">
@@ -123,11 +125,9 @@ export function ExpenseLedgerView() {
             <select id="expense-category" className={input} value={categoryCode} onChange={(e) => setCategoryCode(e.target.value as ExpenseCategoryCode)}>
               <option value="commission">Commission / کمیشن</option>
               <option value="munshiana">Munshiana / منشیانہ</option>
-              <option value="bastoori">Bastoori / بسٹری</option>
               <option value="mazdoori">Mazdoori / مزدوری</option>
-              <option value="laaga">Laaga / لاگا</option>
+              <option value="laaga">Laga / لگا</option>
               <option value="local_kiraaya">Local Kiraaya / لوکل کرایہ</option>
-              <option value="other">Other / دیگر</option>
             </select>
           </FormField>
           <FormField label="Amount" htmlFor="expense-amount">
@@ -170,17 +170,15 @@ export function ExpenseLedgerView() {
                 <th className="px-3 py-2">Date</th>
                 <th className="px-3 py-2">Commission</th>
                 <th className="px-3 py-2">Munshiana</th>
-                <th className="px-3 py-2">Bastoori</th>
                 <th className="px-3 py-2">Mazdoori</th>
-                <th className="px-3 py-2">Laaga</th>
-                <th className="px-3 py-2">Local Kiraaya</th>
-                <th className="px-3 py-2">Other</th>
+                <th className="px-3 py-2">Laga</th>
+                <th className="px-3 py-2">Local Kiraya</th>
                 <th className="px-3 py-2">Grand total</th>
               </tr>
             </thead>
             <tbody>
               {[...daily.entries()].map(([date, values]) => {
-                const codes = ["commission", "munshiana", "bastoori", "mazdoori", "laaga", "local_kiraaya", "other"];
+                const codes = ["commission", "munshiana", "mazdoori", "laaga", "local_kiraaya"];
                 let total = 0;
                 for (const code of codes) total += Number(values[code] ?? 0);
                 return (
@@ -211,7 +209,7 @@ export function ExpenseLedgerView() {
                   </tr>
                 );
               })}
-              {daily.size === 0 && <TableMessage colSpan={9}>No expense entries.</TableMessage>}
+              {daily.size === 0 && <TableMessage colSpan={7}>No expense entries.</TableMessage>}
             </tbody>
           </table>
         </div>
