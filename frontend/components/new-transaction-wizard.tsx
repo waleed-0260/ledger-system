@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createBill, type CreateBillInput } from "@/lib/api/bills";
@@ -38,7 +38,7 @@ function Stepper({ step }: { step: number }) {
                     : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400")
               }
             >
-              {state === "done" ? "✓" : number}
+              {state === "done" ? "ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ" : number}
             </span>
             <span
               className={
@@ -68,13 +68,14 @@ export function NewTransactionWizard() {
   const [trader, setTrader] = useState<TraderSummary | null>(null);
   const [purchaser, setPurchaser] = useState<Purchaser | null>(null);
   const [direction, setDirection] = useState<BillDirection>("payable_to_trader");
-  const [billDate, setBillDate] = useState(todayISO);
+  const [billDate, setBillDate] = useState("");
   const [notes, setNotes] = useState("");
   const [vehicleBill, setVehicleBill] = useState(false);
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [vehicleMarka, setVehicleMarka] = useState("");
-  const [arrivalDate, setArrivalDate] = useState(todayISO);
+  const [arrivalDate, setArrivalDate] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => { const d = todayISO(); setBillDate((v) => v || d); setArrivalDate((v) => v || d); }, []);
 
 
 
@@ -170,7 +171,7 @@ export function NewTransactionWizard() {
                   )}
                   <div className="text-xs text-zinc-500">
                     {trader.trader_code}
-                    {trader.phone ? ` · ${trader.phone}` : ""}
+                    {trader.phone ? ` ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· ${trader.phone}` : ""}
                   </div>
                 </div>
                 <button
@@ -254,7 +255,7 @@ export function NewTransactionWizard() {
                   <>
                     <div>
                       <label className={`${label} text-sm`} htmlFor="vehicle-number">
-                        Vehicle Number / گاڑی نمبر <span className="text-red-600">*</span>
+                        Vehicle Number / ÃƒÆ’Ã…Â¡Ãƒâ€šÃ‚Â¯ÃƒÆ’Ã‹Å“Ãƒâ€šÃ‚Â§ÃƒÆ’Ã…Â¡ÃƒÂ¢Ã¢â€šÂ¬Ã‹Å“ÃƒÆ’Ã¢â‚¬ÂºÃƒâ€¦Ã¢â‚¬â„¢ ÃƒÆ’Ã¢â€žÂ¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã¢â€žÂ¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‹Å“Ãƒâ€šÃ‚Â¨ÃƒÆ’Ã‹Å“Ãƒâ€šÃ‚Â± <span className="text-red-600">*</span>
                       </label>
                       <input
                         id="vehicle-number"

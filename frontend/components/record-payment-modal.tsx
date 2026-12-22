@@ -21,7 +21,7 @@ function newIdempotencyKey(): string {
 }
 
 function todayISO(): string {
-  const now = new Date();
+  const now = new Date(); // prerender-safe in effect/init only
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${month}-${day}`;
@@ -45,7 +45,7 @@ export function RecordPaymentModal({
   const queryClient = useQueryClient();
 
   const [amount, setAmount] = useState("");
-  const [paymentDate, setPaymentDate] = useState(todayISO());
+  const [paymentDate, setPaymentDate] = useState("");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState("");
@@ -107,8 +107,8 @@ export function RecordPaymentModal({
   return (
     <Modal
       open={open}
-      title={<span><Bi k="billpage.recordPayment" /> — {billNo}</span>}
-      ariaLabel={`${biText("billpage.recordPayment")} — ${billNo}`}
+      title={<span><Bi k="billpage.recordPayment" /> â€” {billNo}</span>}
+      ariaLabel={`${biText("billpage.recordPayment")} â€” ${billNo}`}
       onClose={onClose}
       footer={
         <>

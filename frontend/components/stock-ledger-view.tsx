@@ -1,7 +1,7 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTraders } from "@/lib/api/traders";
 import type { Trader } from "@/lib/api/types";
@@ -24,7 +24,7 @@ const PAGE_SIZE = 20;
 const NEW_PRODUCT = "__new__";
 
 function todayISO(): string {
-  const now = new Date();
+  const now = new Date(); // prerender-safe in effect/init only
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, 10);
 }
@@ -54,7 +54,8 @@ function StockSetupForm() {
   const [threshold, setThreshold] = useState("");
   const [traderId, setTraderId] = useState("");
   const [vehicleNo, setVehicleNo] = useState("");
-  const [receivedDate, setReceivedDate] = useState(todayISO);
+  const [receivedDate, setReceivedDate] = useState("");
+  useEffect(() => { setReceivedDate((v) => v || todayISO()); }, []);
   const [quantity, setQuantity] = useState("");
   const [result, setResult] = useState<StockReceivingResult | null>(null);
   const [createdName, setCreatedName] = useState<string | null>(null);
@@ -246,7 +247,7 @@ export function StockLedgerView() {
   return (
     <div className="space-y-4" dir="ltr">
       <PageHeader
-        title="Stock ledger / اسٹاک کھاتہ"
+        title="Stock ledger / ????? ?????"
         description="Product setup, stock in, balances, stock settings, and per-trader allocation."
       />
 
@@ -327,9 +328,9 @@ export function StockLedgerView() {
                         {product.name_en}
                       </Link>
                       {product.name_ur && <p className="text-xs text-zinc-500" dir="rtl">{product.name_ur}</p>}
-                      <p className="text-xs text-zinc-500">{product.code} · {product.unit_name}</p>
+                      <p className="text-xs text-zinc-500">{product.code} Â· {product.unit_name}</p>
                     </td>
-                    <td className="px-3 py-2">{product.category || "—"}</td>
+                    <td className="px-3 py-2">{product.category || "â€”"}</td>
                     <td className="px-3 py-2 text-right font-semibold tabular-nums">{product.current_stock} {product.unit_code}</td>
                     <td className="px-3 py-2">
                       <ul className="space-y-0.5 text-xs">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { receivePurchaserReceipt } from "@/lib/api/purchasers";
 import { ApiError } from "@/lib/api/client";
@@ -21,7 +21,7 @@ function newIdempotencyKey(): string {
 }
 
 function todayISO(): string {
-  const now = new Date();
+  const now = new Date(); // prerender-safe in effect/init only
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${month}-${day}`;
@@ -41,9 +41,10 @@ export function PurchaserRecoveryModal({
   const queryClient = useQueryClient();
   const [amount, setAmount] = useState("");
   const [slipNo, setSlipNo] = useState("");
-  const [receiptDate, setReceiptDate] = useState(todayISO());
+  const [receiptDate, setReceiptDate] = useState("");
   const [idempotencyKey] = useState(() => newIdempotencyKey());
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => { setReceiptDate((v) => v || todayISO()); }, []);
 
   const save = useMutation({
     mutationFn: () =>
@@ -82,8 +83,8 @@ export function PurchaserRecoveryModal({
   return (
     <Modal
       open
-      title={<span><Bi k="pay.paymentEntry" /> — {purchaserName}</span>}
-      ariaLabel={`${biText("pay.paymentEntry")} — ${purchaserName}`}
+      title={<span><Bi k="pay.paymentEntry" /> ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â {purchaserName}</span>}
+      ariaLabel={`${biText("pay.paymentEntry")} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â ${purchaserName}`}
       onClose={onClose}
       footer={
         <>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTraders } from "@/lib/api/traders";
 import type { Trader } from "@/lib/api/types";
@@ -21,7 +21,7 @@ type ReceivingLine = {
 };
 
 function todayISO(): string {
-  const now = new Date();
+  const now = new Date(); // prerender-safe in effect/init only
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, 10);
 }
@@ -50,9 +50,10 @@ export function StockReceivingView() {
   });
   const [traderId, setTraderId] = useState("");
   const [vehicleNo, setVehicleNo] = useState("");
-  const [receivedDate, setReceivedDate] = useState(todayISO);
+  const [receivedDate, setReceivedDate] = useState("");
   const [lines, setLines] = useState<ReceivingLine[]>([emptyLine()]);
   const [result, setResult] = useState<StockReceivingResult | null>(null);
+  useEffect(() => { setReceivedDate((v) => v || todayISO()); }, []);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: createStockReceiving,
@@ -107,7 +108,7 @@ export function StockReceivingView() {
   return (
     <section className={`${card} space-y-4 p-4`}>
       <div>
-        <h2 className="text-sm font-semibold">Stock In / مال وصول</h2>
+        <h2 className="text-sm font-semibold">Stock In / Ãƒâ„¢Ã¢â‚¬Â¦ÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Å¾ Ãƒâ„¢Ã‹â€ ÃƒËœÃ‚ÂµÃƒâ„¢Ã‹â€ Ãƒâ„¢Ã¢â‚¬Å¾</h2>
         <p className="mt-1 text-xs text-zinc-500">Record received quantities, their trader allocation, and vehicle registration.</p>
       </div>
 
@@ -136,7 +137,7 @@ export function StockReceivingView() {
               <option value="">Select trader</option>
               {traders.data?.rows.map((trader) => (
                 <option key={trader.id} value={trader.id}>
-                  {trader.trader_code} · {trader.name}
+                  {trader.trader_code} Ãƒâ€šÃ‚Â· {trader.name}
                 </option>
               ))}
             </select>
@@ -169,7 +170,7 @@ export function StockReceivingView() {
                   >
                     <option value="">Select product</option>
                     {products.data?.rows.map((product) => (
-                      <option key={product.id} value={product.id}>{product.code} · {product.name_en}</option>
+                      <option key={product.id} value={product.id}>{product.code} Ãƒâ€šÃ‚Â· {product.name_en}</option>
                     ))}
                   </select>
                 </FormField>
@@ -183,7 +184,7 @@ export function StockReceivingView() {
                   >
                     <option value="">Select unit</option>
                     {units.data?.map((unit) => (
-                      <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>
+                      <option key={unit.id} value={unit.id}>{unit.code} Ãƒâ€šÃ‚Â· {unit.name}</option>
                     ))}
                   </select>
                 </FormField>

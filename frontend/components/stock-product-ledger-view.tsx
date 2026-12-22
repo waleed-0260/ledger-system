@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createStockAdjustment,
@@ -16,7 +16,7 @@ import { Pagination } from "./pagination";
 const PAGE_SIZE = 25;
 
 function todayISO(): string {
-  const now = new Date();
+  const now = new Date(); // prerender-safe in effect/init only
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, 10);
 }
@@ -24,10 +24,11 @@ function todayISO(): string {
 export function StockProductLedgerView({ productId }: { productId: string }) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [entryDate, setEntryDate] = useState(todayISO);
+  const [entryDate, setEntryDate] = useState("");
   const [direction, setDirection] = useState<"increase" | "decrease">("increase");
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
+  useEffect(() => { setEntryDate((v) => v || todayISO()); }, []);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const ledger = useQuery({
     queryKey: ["stock-product-ledger", productId, page],
@@ -65,7 +66,7 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
     <div className="space-y-4" dir="ltr">
       <PageHeader
         title={ledger.data?.product.name_en ?? "Product stock ledger"}
-        description={ledger.data ? `${ledger.data.product.code} · ${ledger.data.product.current_stock} ${ledger.data.product.unit_code} on hand` : "View product movements and post a stock adjustment."}
+        description={ledger.data ? `${ledger.data.product.code} Ãƒâ€šÃ‚Â· ${ledger.data.product.current_stock} ${ledger.data.product.unit_code} on hand` : "View product movements and post a stock adjustment."}
         actions={<Link className={btnSecondary} href="/ledgers/stock">Back to stock</Link>}
       />
 
@@ -158,10 +159,10 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
                     {row.is_reversal && <Pill className="ml-1" tone="warning">Reversal</Pill>}
                   </td>
                   <td className="px-3 py-2">
-                    <div>{row.trader_name || "—"}</div>
+                    <div>{row.trader_name || "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"}</div>
                     {row.receiving_no && <div className="text-xs text-zinc-500">{row.receiving_no}</div>}
                   </td>
-                  <td className="px-3 py-2">{row.vehicle_no || "—"}</td>
+                  <td className="px-3 py-2">{row.vehicle_no || "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{row.stock_in}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{row.stock_out}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{row.returned}</td>
@@ -170,7 +171,7 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
                   <td className="px-3 py-2">
                     {row.bill_no ? <div>{row.bill_no}</div> : null}
                     {row.notes && <div className="max-w-56 whitespace-normal text-xs text-zinc-500">{row.notes}</div>}
-                    {!row.bill_no && !row.notes && "—"}
+                    {!row.bill_no && !row.notes && "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"}
                   </td>
                 </tr>
               ))}
