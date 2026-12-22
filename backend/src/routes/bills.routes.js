@@ -21,6 +21,9 @@ router.patch("/:id/inayat", controller.updateInayat);
 router.post("/:id/inayat/apply", controller.applyInayat);
 router.post("/:id/inayat/preview", controller.previewInayat);
 
+router.post("/:id/incoming-items", controller.addIncomingItem);
+router.patch("/:id/incoming-items/:itemId", controller.updateIncomingItem);
+router.delete("/:id/incoming-items/:itemId", controller.deleteIncomingItem);
 router.post("/:id/items", controller.addItem);
 router.patch("/:id/items/:itemId", controller.updateItem);
 router.delete("/:id/items/:itemId", controller.deleteItem);

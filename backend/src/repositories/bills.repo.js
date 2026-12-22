@@ -252,65 +252,181 @@ async function updateVehicle(db, vehicleId, { trader_id, marka, arrival_date }) 
   return rows[0];
 }
 
-async function insertIncomingItem(db, { bill_id, vehicle_id, product_id, item_name, unit, quantity }) {
+const INCOMING_ITEM_COLUMNS = `vii.id::text AS id,
+       vii.bill_id::text AS bill_id,
+       vii.vehicle_id::text AS vehicle_id,
+       vii.bill_item_id::text AS bill_item_id,
+       vii.product_id::text AS product_id,
+       vii.item_name,
+       vii.unit,
+       vii.quantity::text AS quantity,
+       COALESCE(bi.rate, vii.rate)::text AS rate,
+       COALESCE(bi.payment_type::text, 'cash') AS payment_type,
+       bi.purchaser_id::text AS purchaser_id,
+       p.name AS purchaser_name,
+       p.code AS purchaser_code,
+       bi.inayat_sale_method,
+       COALESCE(bi.inayat_sale_value, 0)::text AS inayat_sale_value,
+       COALESCE(bi.actual_sales_rate, bi.rate, vii.rate)::text AS actual_sales_rate,
+       COALESCE(bi.inayat_sale_rate, 0)::text AS inayat_sale_rate,
+       COALESCE(bi.inayat_sale_amount, 0)::text AS inayat_sale_amount,
+       COALESCE(bi.rate_with_inayat, bi.rate, vii.rate)::text AS rate_with_inayat,
+       COALESCE(bi.actual_sales_amount, round(vii.quantity * COALESCE(vii.rate, 0), 2))::text AS actual_sales_amount,
+       COALESCE(bi.displayed_sales_amount, round(vii.quantity * COALESCE(vii.rate, 0), 2))::text AS displayed_sales_amount,
+       vii.created_at,
+       bi.updated_at AS bill_item_updated_at`;
+
+async function insertIncomingItem(db, { bill_id, vehicle_id, bill_item_id, product_id, item_name, unit, quantity, rate }) {
   const rows = await db.$queryRawUnsafe(
     `INSERT INTO vehicle_incoming_items
-       (bill_id, vehicle_id, product_id, item_name, unit, quantity)
-     VALUES ($1::bigint, $2::bigint, $3::bigint, $4, $5, $6::numeric)
+       (bill_id, vehicle_id, bill_item_id, product_id, item_name, unit, quantity, rate)
+     VALUES ($1::bigint, $2::bigint, $3::bigint, $4::bigint, $5, $6, $7::numeric, $8::numeric)
      RETURNING id::text AS id, bill_id::text AS bill_id,
                vehicle_id::text AS vehicle_id,
+               bill_item_id::text AS bill_item_id,
                product_id::text AS product_id, item_name, unit,
-               quantity::text AS quantity, created_at`,
+               quantity::text AS quantity, rate::text AS rate, created_at`,
     bill_id,
     vehicle_id,
+    bill_item_id ?? null,
     product_id ?? null,
     item_name,
     unit,
-    quantity
+    quantity,
+    rate ?? null
   );
   return rows[0];
 }
 
 async function listIncomingItems(db, billId) {
   return db.$queryRawUnsafe(
-    `SELECT id::text AS id, bill_id::text AS bill_id,
-            vehicle_id::text AS vehicle_id,
-            product_id::text AS product_id, item_name, unit,
-            quantity::text AS quantity, created_at
-       FROM vehicle_incoming_items
-      WHERE bill_id = $1::bigint
-      ORDER BY id ASC`,
+    `SELECT ${INCOMING_ITEM_COLUMNS}
+       FROM vehicle_incoming_items vii
+       LEFT JOIN bill_items bi ON bi.id = vii.bill_item_id
+       LEFT JOIN purchasers p ON p.id = bi.purchaser_id
+      WHERE vii.bill_id = $1::bigint
+      ORDER BY vii.id ASC`,
     billId
   );
+}
+
+async function findIncomingItem(db, billId, itemId) {
+  const rows = await db.$queryRawUnsafe(
+    `SELECT ${INCOMING_ITEM_COLUMNS}
+       FROM vehicle_incoming_items vii
+       LEFT JOIN bill_items bi ON bi.id = vii.bill_item_id
+       LEFT JOIN purchasers p ON p.id = bi.purchaser_id
+      WHERE vii.id = $1::bigint AND vii.bill_id = $2::bigint`,
+    itemId,
+    billId
+  );
+  return rows[0] ?? null;
+}
+
+async function updateIncomingItem(db, { bill_id, item_id, fields }) {
+  const set = [];
+  const params = [];
+  if (fields.product_id !== undefined) {
+    params.push(fields.product_id);
+    set.push(`product_id = $${params.length}::bigint`);
+  }
+  if (fields.item_name !== undefined) {
+    params.push(fields.item_name);
+    set.push(`item_name = $${params.length}`);
+  }
+  if (fields.unit !== undefined) {
+    params.push(fields.unit);
+    set.push(`unit = $${params.length}`);
+  }
+  if (fields.quantity !== undefined) {
+    params.push(fields.quantity);
+    set.push(`quantity = $${params.length}::numeric`);
+  }
+  if (fields.rate !== undefined) {
+    params.push(fields.rate);
+    set.push(`rate = $${params.length}::numeric`);
+  }
+  if (fields.bill_item_id !== undefined) {
+    params.push(fields.bill_item_id);
+    set.push(`bill_item_id = $${params.length}::bigint`);
+  }
+  if (set.length === 0) return null;
+
+  params.push(item_id);
+  const itemIdx = params.length;
+  params.push(bill_id);
+  const billIdx = params.length;
+  await db.$queryRawUnsafe(
+    `UPDATE vehicle_incoming_items
+        SET ${set.join(", ")}
+      WHERE id = $${itemIdx}::bigint AND bill_id = $${billIdx}::bigint`,
+    ...params
+  );
+  return findIncomingItem(db, bill_id, item_id);
+}
+
+async function deleteIncomingItem(db, billId, itemId) {
+  const rows = await db.$queryRawUnsafe(
+    `DELETE FROM vehicle_incoming_items
+      WHERE id = $1::bigint AND bill_id = $2::bigint
+      RETURNING id::text AS id, bill_item_id::text AS bill_item_id`,
+    itemId,
+    billId
+  );
+  return rows[0] ?? null;
 }
 
 async function listVehicleWarnings(db, billId) {
   return db.$queryRawUnsafe(
     `WITH sold AS (
-       SELECT product_id, SUM(quantity) AS sold_nags
+       SELECT product_id,
+              lower(btrim(item_name)) AS item_key,
+              MIN(item_name) AS item_name,
+              SUM(quantity) AS sold_nags
          FROM bill_items
         WHERE bill_id = $1::bigint
-          AND product_id IS NOT NULL
           AND lower(btrim(unit)) IN ('nag', 'nags')
-        GROUP BY product_id
+        GROUP BY product_id, lower(btrim(item_name))
      ),
-     incoming AS (
-       SELECT vii.product_id, SUM(vii.quantity) AS incoming_nags
+     incoming_by_product AS (
+       SELECT vii.product_id, SUM(vii.quantity) AS qty
          FROM bills b
          JOIN vehicle_incoming_items vii ON vii.bill_id = b.id
         WHERE b.id = $1::bigint
           AND vii.product_id IS NOT NULL
           AND lower(btrim(vii.unit)) IN ('nag', 'nags')
         GROUP BY vii.product_id
+     ),
+     incoming_by_name AS (
+       SELECT lower(btrim(vii.item_name)) AS item_key, SUM(vii.quantity) AS qty
+         FROM bills b
+         JOIN vehicle_incoming_items vii ON vii.bill_id = b.id
+        WHERE b.id = $1::bigint
+          AND vii.product_id IS NULL
+          AND lower(btrim(vii.unit)) IN ('nag', 'nags')
+        GROUP BY lower(btrim(vii.item_name))
+     ),
+     matched AS (
+       SELECT s.product_id,
+              s.item_key,
+              COALESCE(p.name_en, s.item_name) AS product_name,
+              COALESCE(
+                ip.qty,
+                (SELECT SUM(n.qty) FROM incoming_by_name n WHERE n.item_key = s.item_key),
+                0
+              ) AS incoming_nags,
+              s.sold_nags
+         FROM sold s
+         LEFT JOIN products p ON p.id = s.product_id
+         LEFT JOIN incoming_by_product ip ON ip.product_id = s.product_id
      )
-     SELECT s.product_id::text AS product_id, p.name_en AS product_name,
-            COALESCE(i.incoming_nags, 0)::text AS incoming_nags,
-            s.sold_nags::text AS sold_nags
-       FROM sold s
-       JOIN products p ON p.id = s.product_id
-       LEFT JOIN incoming i ON i.product_id = s.product_id
-      WHERE s.sold_nags > COALESCE(i.incoming_nags, 0)
-      ORDER BY p.name_en, s.product_id`,
+     SELECT product_id::text AS product_id,
+            product_name,
+            incoming_nags::text AS incoming_nags,
+            sold_nags::text AS sold_nags
+       FROM matched
+      WHERE sold_nags > incoming_nags
+      ORDER BY product_name, product_id`,
     billId
   );
 }
@@ -831,6 +947,9 @@ module.exports = {
   updateVehicle,
   insertIncomingItem,
   listIncomingItems,
+  findIncomingItem,
+  updateIncomingItem,
+  deleteIncomingItem,
   listVehicleWarnings,
   purchaserSummary,
   findForUpdate,

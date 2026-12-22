@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +17,6 @@ import {
   getBill,
   getBillHistory,
   getPostingPreview,
-  getPurchaserSummary,
   recalculate,
   updateBill,
   updateDeduction,
@@ -40,7 +39,6 @@ import type {
   BillDue,
   BillItem,
   BillWriteResult,
-  BillPurchaserSummaryRow,
   DeductionType,
   Payment,
   PostingPreview,
@@ -56,6 +54,7 @@ import { Pill } from "./primitives";
 import { RecordPaymentModal } from "./record-payment-modal";
 import { PurchaserCombobox } from "./purchaser-combobox";
 import { VehicleBillSalesSection } from "./vehicle-bill-sales-section";
+import { VehicleIncomingSection } from "./vehicle-incoming-section";
 import {
   btnDanger,
   btnPrimary,
@@ -576,7 +575,7 @@ function NewItemRow({
           >
             <option value="">{biText("billpage.manualNonStock")}</option>
             {stockProducts.data?.rows.map((product) => (
-              <option key={product.id} value={product.id}>{product.code} · {product.name_en}</option>
+              <option key={product.id} value={product.id}>{product.code} Â· {product.name_en}</option>
             ))}
           </select>
           <input
@@ -728,8 +727,8 @@ function LaagaSection({
           </label>
           <div className="text-sm text-zinc-600 dark:text-zinc-300">
             {enabled
-              ? `${trimDecimal(totalQuantity.toFixed(3))} ${biText(unitOption.quantityLabelKey)} × Rs. ${trimDecimal(rate)} = ${formatPKR(previewAmount)}`
-              : `${biText("billpage.excluded")} · ${formatPKR("0.00")}`}
+              ? `${trimDecimal(totalQuantity.toFixed(3))} ${biText(unitOption.quantityLabelKey)} Ã— Rs. ${trimDecimal(rate)} = ${formatPKR(previewAmount)}`
+              : `${biText("billpage.excluded")} Â· ${formatPKR("0.00")}`}
           </div>
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
@@ -926,7 +925,7 @@ function DeductionAmountCell({
         </>
       ) : (
         <span className="whitespace-nowrap font-medium tabular-nums">
-          {deductions.length ? formatPKR(total) : "—"}
+          {deductions.length ? formatPKR(total) : "â€”"}
         </span>
       )}
     </td>
@@ -1003,7 +1002,7 @@ function DeductionColumns({
                   />
                 );
               })}
-              <td className="px-3 py-2 text-right text-zinc-400">—</td>
+              <td className="px-3 py-2 text-right text-zinc-400">â€”</td>
             </tr>
             <tr className="bg-zinc-50/60 dark:bg-zinc-950/40">
               <th className={rowLabel}><Bi k="billpage.calculatedAmount" layout="stacked" /></th>
@@ -1373,8 +1372,8 @@ function ReversePaymentModal({
   return (
     <Modal
       open={Boolean(payment)}
-      title={<span><Bi k="billpage.reversePayment" /> — {payment?.payment_no ?? ""}</span>}
-      ariaLabel={`${biText("billpage.reversePayment")} — ${payment?.payment_no ?? ""}`}
+      title={<span><Bi k="billpage.reversePayment" /> â€” {payment?.payment_no ?? ""}</span>}
+      ariaLabel={`${biText("billpage.reversePayment")} â€” ${payment?.payment_no ?? ""}`}
       onClose={onClose}
       footer={
         <>
@@ -1855,9 +1854,6 @@ export function BillDetailView({ billId }: { billId: string }) {
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [preview, setPreview] = useState<PostingPreview | null>(null);
-  const [purchaserPreviewRows, setPurchaserPreviewRows] = useState<
-    BillPurchaserSummaryRow[]
-  >([]);
   const [previewLoading, setPreviewLoading] = useState(false);
 
   const [voidOpen, setVoidOpen] = useState(false);
@@ -1969,7 +1965,6 @@ export function BillDetailView({ billId }: { billId: string }) {
   async function openConfirm() {
     setActionError(null);
     setPreview(null);
-    setPurchaserPreviewRows([]);
     setConfirmOpen(true);
     setPreviewLoading(true);
     try {
@@ -1977,14 +1972,7 @@ export function BillDetailView({ billId }: { billId: string }) {
       queryClient.setQueryData<BillDetail>(["bill", id], (old) =>
         old ? { ...old, ...updated } : old
       );
-      const [postingResult, purchaserResult] = await Promise.all([
-        getPostingPreview(id as string),
-        bill?.vehicle_id
-          ? getPurchaserSummary(id as string)
-          : Promise.resolve(null),
-      ]);
-      setPreview(postingResult);
-      setPurchaserPreviewRows(purchaserResult?.rows ?? []);
+      setPreview(await getPostingPreview(id as string));
     } catch (err) {
       setActionError(
         err instanceof ApiError ? err.message : biText("billpage.couldNotLoadPostingPreview")
@@ -2040,7 +2028,7 @@ export function BillDetailView({ billId }: { billId: string }) {
               )}
               <span className="ml-2 text-zinc-500">
                 {bill.trader.trader_code}
-                {bill.trader.phone ? ` · ${bill.trader.phone}` : ""}
+                {bill.trader.phone ? ` Â· ${bill.trader.phone}` : ""}
               </span>
             </div>
             {bill.vehicle_id ? (
@@ -2057,12 +2045,12 @@ export function BillDetailView({ billId }: { billId: string }) {
                       {bill.vehicle.vehicle_number}
                     </Link>
                   ) : (
-                    <div>—</div>
+                    <div>â€”</div>
                   )}
                 </div>
                 <div>
                   <div className="text-xs font-medium text-zinc-500"><Bi k="billpage.marka" /></div>
-                  <div>{bill.vehicle?.marka || "—"}</div>
+                  <div>{bill.vehicle?.marka || "â€”"}</div>
                 </div>
                 <div>
                   <div className="text-xs font-medium text-zinc-500">
@@ -2071,7 +2059,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                   <div>
                     {bill.vehicle?.arrival_date
                       ? formatDate(bill.vehicle.arrival_date)
-                      : "—"}
+                      : "â€”"}
                   </div>
                 </div>
               </div>
@@ -2110,10 +2098,10 @@ export function BillDetailView({ billId }: { billId: string }) {
                         className="text-sm font-medium text-emerald-700 underline dark:text-emerald-400"
                         href={`/ledgers/purchasers/${bill.purchaser_id}`}
                       >
-                        {bill.purchaser_code} · {bill.purchaser_name}
+                        {bill.purchaser_code} Â· {bill.purchaser_name}
                       </Link>
                     ) : (
-                      <div className="text-sm text-zinc-500">—</div>
+                      <div className="text-sm text-zinc-500">â€”</div>
                     )}
                   </div>
                 )}
@@ -2172,7 +2160,7 @@ export function BillDetailView({ billId }: { billId: string }) {
             {bill.status === "void" && (
               <div className="mt-2 max-w-xs text-xs text-red-700 dark:text-red-400">
                 <Bi k="billpage.voidedAtLabel" /> {bill.voided_at ? formatDate(bill.voided_at) : ""}
-                {bill.void_reason ? ` · ${bill.void_reason}` : ""}
+                {bill.void_reason ? ` Â· ${bill.void_reason}` : ""}
               </div>
             )}
             {bill.status === "cancelled" && (
@@ -2191,11 +2179,14 @@ export function BillDetailView({ billId }: { billId: string }) {
       />
 
       {bill.vehicle_id ? (
-        <VehicleBillSalesSection
-          bill={bill}
-          editable={Boolean(editable)}
-          onChanged={onItemChanged}
-        />
+        <>
+          <VehicleIncomingSection bill={bill} editable={Boolean(editable)} />
+          <VehicleBillSalesSection
+            bill={bill}
+            editable={Boolean(editable)}
+            onChanged={onItemChanged}
+          />
+        </>
       ) : (
       <section className={card}>
         <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
@@ -2367,52 +2358,6 @@ export function BillDetailView({ billId }: { billId: string }) {
             </div>
             <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
               <BillSummary bill={bill} />
-
-              {bill.vehicle_id && (
-                <div>
-                  <div className={label}><Bi k="billpage.purchaserWisePosting" /></div>
-                  {purchaserPreviewRows.length > 0 ? (
-                    <div className="overflow-x-auto rounded border border-zinc-200 dark:border-zinc-800">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                            <th className="px-2 py-2 font-medium"><Bi k="billpage.purchaser" layout="stacked" /></th>
-                            <th className="px-2 py-2 font-medium"><Bi k="billpage.purchaserType" layout="stacked" /></th>
-                            <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.nags" layout="stacked" /></th>
-                            <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.displayedAmount" layout="stacked" /></th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                          {purchaserPreviewRows.map((row) => (
-                            <tr
-                              key={`${row.payment_type}:${row.purchaser_id ?? "naqad"}`}
-                            >
-                              <td className="px-2 py-2">
-                                {row.purchaser_id
-                                  ? `${row.purchaser_code ?? ""} · ${row.purchaser_name}`
-                                  : biText("field.naqad")}
-                              </td>
-                              <td className="px-2 py-2">
-                                {row.payment_type === "cash" ? <Bi k="billpage.cash" /> : <Bi k="billpage.credit" />}
-                              </td>
-                              <td className="px-2 py-2 text-right tabular-nums">
-                                {row.nags}
-                              </td>
-                              <td className="px-2 py-2 text-right tabular-nums">
-                                {formatPKR(row.displayed_amount)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-zinc-500">
-                      <Bi k="billpage.noPurchaserLines" />
-                    </p>
-                  )}
-                </div>
-              )}
 
               <div>
                 <div className={label}><Bi k="billpage.postingPreview" /></div>

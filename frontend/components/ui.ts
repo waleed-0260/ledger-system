@@ -1,23 +1,23 @@
 export const card =
-  "rounded-lg border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900";
+  "rounded-2xl border border-border-main bg-surface shadow-[var(--shadow-card)]";
 
 export const input =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:disabled:bg-zinc-800";
+  "h-10 w-full rounded-xl border border-border-main bg-surface px-3 text-sm text-foreground outline-none transition placeholder:text-text-secondary/70 focus:border-primary-green focus:ring-4 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-secondary";
 
 export const label =
-  "mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
+  "mb-1.5 block text-sm font-medium text-foreground/85";
 
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-2 rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-green px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1b9168] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
 
 export const btnSecondary =
-  "inline-flex items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border-main bg-surface px-4 text-sm font-semibold text-foreground transition hover:bg-surface-muted active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
 
 export const btnGhost =
-  "inline-flex items-center justify-center gap-2 rounded-md px-2 py-1 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800";
+  "inline-flex items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium text-text-secondary transition hover:bg-surface-muted hover:text-foreground";
 
 export const btnDanger =
-  "inline-flex items-center justify-center gap-2 rounded-md border border-red-200 bg-white px-3 py-1 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:bg-zinc-900 dark:hover:bg-red-950";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-danger/25 bg-surface px-4 text-sm font-semibold text-danger transition hover:bg-danger/5 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(" ");

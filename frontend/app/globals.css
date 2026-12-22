@@ -1,28 +1,82 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f7fa;
+  --foreground: #182230;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --sidebar: #101d2d;
+  --sidebar-foreground: #e7edf5;
+  --sidebar-muted: #9fb0c3;
+  --primary-navy: #101d2d;
+  --primary-green: #20a477;
+  --primary-green-soft: #e9f7f2;
+  --text-secondary: #64748b;
+  --border-main: #e2e8f0;
+  --warning: #e9a23b;
+  --danger: #dc5555;
+  --ring: rgba(32, 164, 119, 0.18);
+  --shadow-card: 0 1px 2px rgba(16, 29, 45, 0.04), 0 8px 24px rgba(16, 29, 45, 0.04);
+}
+
+html.dark {
+  --background: #0b1220;
+  --foreground: #e8eef6;
+  --surface: #121c2a;
+  --surface-muted: #172334;
+  --sidebar: #0a1420;
+  --sidebar-foreground: #e8eef6;
+  --sidebar-muted: #93a7bd;
+  --primary-navy: #16263a;
+  --primary-green: #2fbe8f;
+  --primary-green-soft: rgba(47, 190, 143, 0.14);
+  --text-secondary: #9aacc0;
+  --border-main: #24364a;
+  --warning: #f0b45a;
+  --danger: #f07171;
+  --ring: rgba(47, 190, 143, 0.22);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 28px rgba(0, 0, 0, 0.24);
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-primary-navy: var(--primary-navy);
+  --color-primary-green: var(--primary-green);
+  --color-primary-green-soft: var(--primary-green-soft);
+  --color-text-secondary: var(--text-secondary);
+  --color-border-main: var(--border-main);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  border-color: var(--border-main);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+::selection {
+  background: rgba(32, 164, 119, 0.18);
 }
 
 .bi {

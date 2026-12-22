@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTraders } from "@/lib/api/traders";
@@ -13,7 +12,7 @@ import {
 } from "@/lib/api/stock";
 import { ApiError } from "@/lib/api/client";
 import { btnPrimary, btnSecondary, card, input } from "./ui";
-import { FormField, PageHeader } from "./primitives";
+import { FormField } from "./primitives";
 
 type ReceivingLine = {
   productId: string;
@@ -106,26 +105,25 @@ export function StockReceivingView() {
   const dependenciesFailed = products.isError || units.isError || traders.isError;
 
   return (
-    <div className="space-y-4" dir="ltr">
-      <PageHeader
-        title="Receive stock / مال وصول"
-        description="Record received quantities, their trader allocation, and vehicle registration."
-        actions={<Link className={btnSecondary} href="/ledgers/stock">Stock ledger</Link>}
-      />
+    <section className={`${card} space-y-4 p-4`}>
+      <div>
+        <h2 className="text-sm font-semibold">Stock In / مال وصول</h2>
+        <p className="mt-1 text-xs text-zinc-500">Record received quantities, their trader allocation, and vehicle registration.</p>
+      </div>
 
       {dependenciesFailed && (
-        <section className={`${card} p-4 text-sm text-red-600`}>
+        <p className="text-sm text-red-600">
           Could not load {products.isError ? "products" : units.isError ? "units" : "active traders"}. Refresh the page to try again.
-        </section>
+        </p>
       )}
       {result && (
-        <section className={`${card} p-4 text-sm text-emerald-700`}>
+        <p className="text-sm text-emerald-700">
           Receiving {result.receiving_no} recorded for {result.received_date}.
-        </section>
+        </p>
       )}
       {submitError && <p className="text-sm text-red-600">{submitError}</p>}
 
-      <form className={`${card} space-y-4 p-4`} onSubmit={submit}>
+      <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <FormField label="Trader">
             <select
@@ -219,6 +217,6 @@ export function StockReceivingView() {
           {create.isPending ? "Recording..." : "Record receiving"}
         </button>
       </form>
-    </div>
+    </section>
   );
 }

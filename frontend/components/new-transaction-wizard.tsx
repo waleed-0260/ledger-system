@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createBill, type CreateBillInput } from "@/lib/api/bills";
 import type { Purchaser } from "@/lib/api/purchasers";
-import { listStockProducts } from "@/lib/api/stock";
 import type { BillDirection, TraderSummary } from "@/lib/api/types";
 import { ApiError } from "@/lib/api/client";
 import { TraderCombobox } from "./trader-combobox";
@@ -20,13 +19,6 @@ function todayISO(): string {
 }
 
 const STEPS = ["Trader", "Bill", "Details"] as const;
-
-type IncomingDraft = {
-  key: number;
-  productId: string;
-  quantity: string;
-};
-
 function Stepper({ step }: { step: number }) {
   return (
     <ol className="flex items-center gap-2">
@@ -82,25 +74,15 @@ export function NewTransactionWizard() {
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [vehicleMarka, setVehicleMarka] = useState("");
   const [arrivalDate, setArrivalDate] = useState(todayISO);
-  const [incomingItems, setIncomingItems] = useState<IncomingDraft[]>([
-    { key: 0, productId: "", quantity: "" },
-  ]);
-  const [nextIncomingKey, setNextIncomingKey] = useState(1);
   const [error, setError] = useState<string | null>(null);
 
-  const stockProducts = useQuery({
-    queryKey: ["stock-products", "vehicle-bill-incoming"],
-    queryFn: () => listStockProducts({ page: 1, limit: 100 }),
-    enabled: step === 2 && vehicleBill,
-  });
-  const nagProducts = (stockProducts.data?.rows ?? []).filter(
-    (product) => product.unit_code.toLowerCase() === "nag"
-  );
+
 
   const create = useMutation({
     mutationFn: createBill,
     onSuccess: (bill) => {
       queryClient.invalidateQueries({ queryKey: ["bills"] });
+      queryClient.invalidateQueries({ queryKey: ["stock-products"] });
       router.push(`/bills/${bill.id}`);
     },
   });
@@ -121,44 +103,10 @@ export function NewTransactionWizard() {
         setError("Vehicle number is required");
         return;
       }
-      if (stockProducts.isError) {
-        setError("Could not load stock products for incoming goods");
-        return;
-      }
-
-      const enteredItems = incomingItems.filter(
-        (item) => item.productId || item.quantity.trim()
-      );
-      if (
-        enteredItems.length === 0 ||
-        enteredItems.some(
-          (item) =>
-            !item.productId ||
-            !item.quantity.trim() ||
-            !Number.isFinite(Number(item.quantity)) ||
-            Number(item.quantity) <= 0 ||
-            !nagProducts.some((product) => product.id === item.productId)
-        )
-      ) {
-        setError("Add at least one valid product with a positive incoming nags quantity");
-        return;
-      }
-
       vehicle = {
         vehicle_number: vehicleNumber.trim(),
         ...(vehicleMarka.trim() ? { marka: vehicleMarka.trim() } : {}),
         arrival_date: arrivalDate,
-        incoming_items: enteredItems.map((item) => {
-          const product = nagProducts.find(
-            (candidate) => candidate.id === item.productId
-          );
-          return {
-            product_id: item.productId,
-            item_name: product?.name_en ?? "",
-            unit: product?.unit_code ?? "nag",
-            quantity: item.quantity.trim(),
-          };
-        }),
       };
     }
 
@@ -341,136 +289,6 @@ export function NewTransactionWizard() {
                         onChange={(event) => setArrivalDate(event.target.value)}
                       />
                     </div>
-                    <div className="sm:col-span-2">
-                      <div className="mb-2 flex items-center justify-between">
-                        <div>
-                          <div className={label}>Incoming goods</div>
-                          <p className="text-xs text-zinc-500">
-                            Select stock products measured in nags.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          className={btnSecondary}
-                          onClick={() => {
-                            setIncomingItems((items) => [
-                              ...items,
-                              {
-                                key: nextIncomingKey,
-                                productId: "",
-                                quantity: "",
-                              },
-                            ]);
-                            setNextIncomingKey((key) => key + 1);
-                          }}
-                        >
-                          Add incoming row
-                        </button>
-                      </div>
-                      {stockProducts.isPending && (
-                        <p className="py-2 text-sm text-zinc-500">
-                          Loading stock products...
-                        </p>
-                      )}
-                      {stockProducts.isError && (
-                        <p className="py-2 text-sm text-red-600">
-                          Could not load stock products. Check the stock-products API and retry.
-                        </p>
-                      )}
-                      {!stockProducts.isPending &&
-                        !stockProducts.isError &&
-                        nagProducts.length === 0 && (
-                          <p className="py-2 text-sm text-amber-700">
-                            No active stock products use the nags unit.
-                          </p>
-                        )}
-                      <div className="space-y-2">
-                        {incomingItems.map((item, index) => {
-                          const product = nagProducts.find(
-                            (candidate) => candidate.id === item.productId
-                          );
-                          return (
-                            <div
-                              key={item.key}
-                              className="grid gap-2 rounded-md border border-zinc-200 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_auto] sm:items-end dark:border-zinc-700"
-                            >
-                              <div>
-                                <label
-                                  className={label}
-                                  htmlFor={`incoming-product-${item.key}`}
-                                >
-                                  Product {index + 1}
-                                </label>
-                                <select
-                                  id={`incoming-product-${item.key}`}
-                                  className={input}
-                                  value={item.productId}
-                                  disabled={stockProducts.isPending || stockProducts.isError}
-                                  onChange={(event) =>
-                                    setIncomingItems((items) =>
-                                      items.map((row) =>
-                                        row.key === item.key
-                                          ? { ...row, productId: event.target.value }
-                                          : row
-                                      )
-                                    )
-                                  }
-                                >
-                                  <option value="">Select product...</option>
-                                  {nagProducts.map((candidate) => (
-                                    <option key={candidate.id} value={candidate.id}>
-                                      {candidate.code} · {candidate.name_en}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                              <div>
-                                <div className={label}>Unit</div>
-                                <div className="rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700">
-                                  {product?.unit_code ?? "—"}
-                                </div>
-                              </div>
-                              <div>
-                                <label
-                                  className={label}
-                                  htmlFor={`incoming-quantity-${item.key}`}
-                                >
-                                  Nags
-                                </label>
-                                <input
-                                  id={`incoming-quantity-${item.key}`}
-                                  className={`${input} text-right tabular-nums`}
-                                  type="number"
-                                  min="0.001"
-                                  step="0.001"
-                                  value={item.quantity}
-                                  onChange={(event) =>
-                                    setIncomingItems((items) =>
-                                      items.map((row) =>
-                                        row.key === item.key
-                                          ? { ...row, quantity: event.target.value }
-                                          : row
-                                      )
-                                    )
-                                  }
-                                />
-                              </div>
-                              <button
-                                type="button"
-                                className={btnSecondary}
-                                onClick={() =>
-                                  setIncomingItems((items) =>
-                                    items.filter((row) => row.key !== item.key)
-                                  )
-                                }
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
                   </>
                 )}
                 <div>
@@ -511,10 +329,7 @@ export function NewTransactionWizard() {
                   type="button"
                   className={btnPrimary}
                   onClick={submit}
-                  disabled={
-                    create.isPending ||
-                    (vehicleBill && stockProducts.isPending)
-                  }
+                  disabled={create.isPending}
                 >
                   {create.isPending ? "Creating..." : "Create bill"}
                 </button>

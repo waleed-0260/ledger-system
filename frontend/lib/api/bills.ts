@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { apiRequest, buildQuery } from "./client";
 import type {
   Bill,
@@ -5,6 +6,7 @@ import type {
   BillDetail,
   BillDirection,
   BillDue,
+  BillIncomingWriteResult,
   BillHistoryEntry,
   BillItem,
   BillPaymentType,
@@ -41,10 +43,17 @@ export type CreateBillInput = {
     marka?: string | null;
     arrival_date?: string;
     incoming_items?: Array<{
-      product_id?: string;
+      product_id?: string | null;
+      product_code?: string | null;
+      create_product?: boolean;
       item_name: string;
       unit: string;
       quantity: string;
+      rate?: string | null;
+      payment_type?: BillPaymentType;
+      purchaser_id?: string | null;
+      inayat_sale_method?: InayatMethod;
+      inayat_sale_value?: string;
     }>;
   };
 };
@@ -148,6 +157,91 @@ export function updateBill(id: string, input: UpdateBillInput): Promise<Bill> {
 
 export function cancelBill(id: string): Promise<Bill> {
   return apiRequest<Bill>(`/api/bills/${id}/cancel`, { method: "POST" });
+}
+
+export type CreateIncomingItemInput = {
+  product_id?: string | null;
+  product_code?: string | null;
+  create_product?: boolean;
+  item_name: string;
+  unit: string;
+  quantity: string;
+  rate?: string | null;
+  payment_type?: BillPaymentType;
+  purchaser_id?: string | null;
+  inayat_sale_method?: InayatMethod | null;
+  inayat_sale_value?: string;
+};
+
+export type UpdateIncomingItemInput = {
+  product_id?: string | null;
+  item_name?: string;
+  unit?: string;
+  quantity?: string;
+  rate?: string | null;
+  payment_type?: BillPaymentType;
+  purchaser_id?: string | null;
+  inayat_sale_method?: InayatMethod | null;
+  inayat_sale_value?: string;
+};
+
+export function addIncomingItem(
+  billId: string,
+  input: CreateIncomingItemInput
+): Promise<BillIncomingWriteResult> {
+  return apiRequest<BillIncomingWriteResult>(`/api/bills/${billId}/incoming-items`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function updateIncomingItem(
+  billId: string,
+  itemId: string,
+  input: UpdateIncomingItemInput
+): Promise<BillIncomingWriteResult> {
+  return apiRequest<BillIncomingWriteResult>(
+    `/api/bills/${billId}/incoming-items/${itemId}`,
+    { method: "PATCH", body: input }
+  );
+}
+
+export function deleteIncomingItem(
+  billId: string,
+  itemId: string
+): Promise<BillIncomingWriteResult> {
+  return apiRequest<BillIncomingWriteResult>(
+    `/api/bills/${billId}/incoming-items/${itemId}`,
+    { method: "DELETE" }
+  );
+}
+
+export function applyIncomingWriteResult(
+  queryClient: QueryClient,
+  billId: string,
+  result: BillIncomingWriteResult
+) {
+  queryClient.setQueryData<BillDetail>(["bill", billId], (old) => {
+    if (!old) return old;
+    let items = old.items;
+    if (result.bill_item) {
+      const exists = items.some((it) => it.id === result.bill_item?.id);
+      items = exists
+        ? items.map((it) => (it.id === result.bill_item?.id ? result.bill_item! : it))
+        : [...items, result.bill_item];
+    } else if (result.removed_bill_item_id) {
+      items = items.filter((it) => it.id !== result.removed_bill_item_id);
+    }
+    return {
+      ...old,
+      ...result.bill,
+      items,
+      deductions: result.deductions,
+      vehicle_incoming_items: result.vehicle_incoming_items ?? old.vehicle_incoming_items,
+      warnings: result.warnings ?? old.warnings,
+    };
+  });
+  queryClient.invalidateQueries({ queryKey: ["bills"] });
 }
 
 export function addItem(

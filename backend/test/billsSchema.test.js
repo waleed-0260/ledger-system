@@ -39,6 +39,42 @@ test("vehicle bill payload accepts arrival and incoming item details", () => {
   assert.equal(parsed.vehicle.incoming_items[0].product_id, "2");
 });
 
+test("vehicle bill incoming items allow new products with a code and an optional rate", () => {
+  const parsed = createBillSchema.parse({
+    trader_id: "1",
+    vehicle: {
+      vehicle_number: "ABC-123",
+      incoming_items: [
+        {
+          create_product: true,
+          product_code: "MIRCH-01",
+          item_name: "Mirch",
+          unit: "nag",
+          quantity: "3.500",
+          rate: "12.50",
+        },
+      ],
+    },
+  });
+
+  assert.equal(parsed.vehicle.incoming_items[0].create_product, true);
+  assert.equal(parsed.vehicle.incoming_items[0].product_code, "MIRCH-01");
+  assert.equal(parsed.vehicle.incoming_items[0].product_id, undefined);
+  assert.equal(parsed.vehicle.incoming_items[0].rate, "12.50");
+  assert.equal(
+    createBillSchema.safeParse({
+      trader_id: "1",
+      vehicle: {
+        vehicle_number: "ABC-123",
+        incoming_items: [
+          { item_name: "Custom item", unit: "nag", quantity: "1", rate: "-2" },
+        ],
+      },
+    }).success,
+    false
+  );
+});
+
 test("legacy bills and items remain valid without vehicle sale fields", () => {
   assert.equal(
     createBillSchema.parse({ trader_id: "1" }).vehicle,

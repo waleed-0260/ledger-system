@@ -8,6 +8,8 @@ const {
   createBillSchema,
   updateBillSchema,
   listBillsQuerySchema,
+  createIncomingItemSchema,
+  updateIncomingItemSchema,
   createItemSchema,
   updateItemSchema,
   updateInayatSchema,
@@ -67,6 +69,25 @@ const update = asyncHandler(async (req, res) => {
 const cancel = asyncHandler(async (req, res) => {
   const id = parse(idSchema, req.params.id);
   res.json(await service.cancel(id, getActor(req)));
+});
+
+const addIncomingItem = asyncHandler(async (req, res) => {
+  const billId = parse(idSchema, req.params.id);
+  const body = parse(createIncomingItemSchema, req.body);
+  res.status(201).json(await service.addIncomingItem(billId, body, getActor(req)));
+});
+
+const updateIncomingItem = asyncHandler(async (req, res) => {
+  const billId = parse(idSchema, req.params.id);
+  const itemId = parse(idSchema, req.params.itemId);
+  const body = parse(updateIncomingItemSchema, req.body);
+  res.json(await service.updateIncomingItem(billId, itemId, body, getActor(req)));
+});
+
+const deleteIncomingItem = asyncHandler(async (req, res) => {
+  const billId = parse(idSchema, req.params.id);
+  const itemId = parse(idSchema, req.params.itemId);
+  res.json(await service.deleteIncomingItem(billId, itemId, getActor(req)));
 });
 
 const addItem = asyncHandler(async (req, res) => {
@@ -195,6 +216,9 @@ module.exports = {
   create,
   update,
   cancel,
+  addIncomingItem,
+  updateIncomingItem,
+  deleteIncomingItem,
   addItem,
   updateItem,
   deleteItem,

@@ -1,122 +1,221 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { listTraders } from "@/lib/api/traders";
+import type { Trader } from "@/lib/api/types";
+import { ApiError } from "@/lib/api/client";
 import {
   createStockProduct,
+  createStockReceiving,
   getStockSettings,
   listStockProducts,
   listStockUnits,
   updateStockSettings,
+  type StockReceivingResult,
 } from "@/lib/api/stock";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
-import { btnPrimary, btnSecondary, card, input } from "./ui";
+import { btnPrimary, card, input } from "./ui";
 import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
 import { Pagination } from "./pagination";
 
 const PAGE_SIZE = 20;
+const NEW_PRODUCT = "__new__";
 
-function ProductSetupForm() {
+function todayISO(): string {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+function StockSetupForm() {
   const queryClient = useQueryClient();
-  const units = useQuery({
-    queryKey: ["stock-units"],
-    queryFn: listStockUnits,
+  const products = useQuery({
+    queryKey: ["stock-products", "setup-selector"],
+    queryFn: () => listStockProducts({ page: 1, limit: 100 }),
   });
+  const units = useQuery({ queryKey: ["stock-units"], queryFn: listStockUnits });
+  const traders = useQuery({
+    queryKey: ["traders", "active", "stock-setup"],
+    queryFn: async () => {
+      const response = await listTraders({ active: true, page: 1, limit: 100 });
+      const rows = (response as typeof response & { rows?: Trader[] }).rows ?? response.data;
+      return { ...response, rows };
+    },
+  });
+
+  const [productId, setProductId] = useState(NEW_PRODUCT);
   const [code, setCode] = useState("");
   const [nameEn, setNameEn] = useState("");
   const [nameUr, setNameUr] = useState("");
   const [category, setCategory] = useState("");
   const [unitId, setUnitId] = useState("");
-  const [currentStock, setCurrentStock] = useState("0");
   const [threshold, setThreshold] = useState("");
-  const create = useMutation({
-    mutationFn: createStockProduct,
-    onSuccess: () => {
-      setCode("");
-      setNameEn("");
-      setNameUr("");
-      setCategory("");
-      setUnitId("");
-      setCurrentStock("0");
-      setThreshold("");
-      queryClient.invalidateQueries({ queryKey: ["stock-products"] });
-    },
-  });
+  const [traderId, setTraderId] = useState("");
+  const [vehicleNo, setVehicleNo] = useState("");
+  const [receivedDate, setReceivedDate] = useState(todayISO);
+  const [quantity, setQuantity] = useState("");
+  const [result, setResult] = useState<StockReceivingResult | null>(null);
+  const [createdName, setCreatedName] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isPending, setIsPending] = useState(false);
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    create.mutate({
-      ...(code.trim() ? { code: code.trim() } : {}),
-      name_en: nameEn.trim(),
-      ...(nameUr.trim() ? { name_ur: nameUr.trim() } : {}),
-      ...(category.trim() ? { category: category.trim() } : {}),
-      default_unit_id: unitId,
-      current_stock: currentStock.trim() || "0",
-      ...(threshold.trim() ? { low_stock_threshold: threshold.trim() } : {}),
-    });
+  const isNew = productId === NEW_PRODUCT;
+  const selectedProduct = products.data?.rows.find((row) => row.id === productId);
+  const effectiveUnitId = isNew ? unitId : (selectedProduct?.default_unit_id ?? "");
+
+  function reset() {
+    setProductId(NEW_PRODUCT);
+    setCode("");
+    setNameEn("");
+    setNameUr("");
+    setCategory("");
+    setUnitId("");
+    setThreshold("");
+    setQuantity("");
+    setVehicleNo("");
   }
 
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitError(null);
+    setResult(null);
+    setCreatedName(null);
+    if (!traderId) { setSubmitError("Select a trader for this stock."); return; }
+    if (!quantity.trim() || Number(quantity) <= 0) { setSubmitError("Enter a quantity greater than zero."); return; }
+    if (isNew && (!nameEn.trim() || !unitId)) { setSubmitError("Enter product name and unit."); return; }
+    if (!isNew && !productId) { setSubmitError("Select a product."); return; }
+
+    setIsPending(true);
+    try {
+      let targetProductId = productId;
+      let targetUnitId = effectiveUnitId;
+      let productLabel = selectedProduct?.name_en ?? nameEn.trim();
+
+      if (isNew) {
+        const created = await createStockProduct({
+          ...(code.trim() ? { code: code.trim() } : {}),
+          name_en: nameEn.trim(),
+          ...(nameUr.trim() ? { name_ur: nameUr.trim() } : {}),
+          ...(category.trim() ? { category: category.trim() } : {}),
+          default_unit_id: unitId,
+          ...(threshold.trim() ? { low_stock_threshold: threshold.trim() } : {}),
+        });
+        targetProductId = created.id;
+        targetUnitId = created.default_unit_id;
+        productLabel = created.name_en;
+      }
+
+      const receiving = await createStockReceiving({
+        trader_id: traderId,
+        ...(vehicleNo.trim() ? { vehicle_no: vehicleNo.trim() } : {}),
+        received_date: receivedDate,
+        lines: [{ product_id: targetProductId, unit_id: targetUnitId, quantity: quantity.trim() }],
+      });
+
+      setResult(receiving);
+      setCreatedName(productLabel);
+      reset();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["stock-products"] }),
+        queryClient.invalidateQueries({ queryKey: ["stock-product-ledger"] }),
+      ]);
+    } catch (error) {
+      setSubmitError(error instanceof ApiError ? error.message : "Could not save stock.");
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  const depsLoading = products.isPending || units.isPending || traders.isPending;
+  const depsFailed = products.isError || units.isError || traders.isError;
+
   return (
-    <section className={`${card} p-4`}>
-      <h2 className="text-sm font-semibold">Set up a stock product</h2>
-      <form className="mt-3 space-y-3" onSubmit={submit}>
+    <section className={`${card} space-y-4 p-4`}>
+      <div>
+        <h2 className="text-sm font-semibold">Add Product / Stock In</h2>
+        <p className="mt-1 text-xs text-zinc-500">Create a product (if needed) and record received stock with trader allocation in one step.</p>
+      </div>
+
+      {depsFailed && (
+        <p className="text-sm text-red-600">
+          Could not load {products.isError ? "products" : units.isError ? "units" : "active traders"}. Refresh to try again.
+        </p>
+      )}
+      {result && (
+        <p className="text-sm text-emerald-700">
+          {createdName ? `${createdName} saved and ` : ""}receiving {result.receiving_no} recorded for {result.received_date}.
+        </p>
+      )}
+      {submitError && <p className="text-sm text-red-600">{submitError}</p>}
+
+      <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <FormField label="Product code">
-            <input className={input} value={code} onChange={(event) => setCode(event.target.value)} />
-          </FormField>
-          <FormField label="English name">
-            <input className={input} required value={nameEn} onChange={(event) => setNameEn(event.target.value)} />
-          </FormField>
-          <FormField label="Urdu name">
-            <input className={input} value={nameUr} onChange={(event) => setNameUr(event.target.value)} />
-          </FormField>
-          <FormField label="Category">
-            <input className={input} value={category} onChange={(event) => setCategory(event.target.value)} />
-          </FormField>
-          <FormField label="Default unit">
-            <select
-              className={input}
-              required
-              value={unitId}
-              onChange={(event) => setUnitId(event.target.value)}
-              disabled={units.isPending || !units.data?.length}
-            >
-              <option value="">Select unit</option>
-              {units.data?.map((unit) => (
-                <option key={unit.id} value={unit.id}>{unit.code} — {unit.name}</option>
+          <FormField label="Product">
+            <select className={input} value={productId} onChange={(e) => { setProductId(e.target.value); }} disabled={products.isPending}>
+              <option value={NEW_PRODUCT}>+ New product</option>
+              {products.data?.rows.map((product) => (
+                <option key={product.id} value={product.id}>{product.code} - {product.name_en}</option>
               ))}
             </select>
-            {units.isError && <p className="mt-1 text-xs text-red-600">Could not load units.</p>}
           </FormField>
-          <FormField label="Current stock">
-            <input
-              className={input}
-              inputMode="decimal"
-              min="0"
-              type="number"
-              step="0.001"
-              value={currentStock}
-              onChange={(event) => setCurrentStock(event.target.value)}
-            />
-            <p className="mt-1 text-xs text-zinc-500">Saved as the opening stock balance in the selected unit.</p>
+
+          {isNew ? (
+            <>
+              <FormField label="Product code">
+                <input className={input} value={code} onChange={(e) => setCode(e.target.value)} />
+              </FormField>
+              <FormField label="English name">
+                <input className={input} required={isNew} value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
+              </FormField>
+              <FormField label="Urdu name">
+                <input className={input} value={nameUr} onChange={(e) => setNameUr(e.target.value)} />
+              </FormField>
+              <FormField label="Category">
+                <input className={input} value={category} onChange={(e) => setCategory(e.target.value)} />
+              </FormField>
+              <FormField label="Unit">
+                <select className={input} required={isNew} value={unitId} onChange={(e) => setUnitId(e.target.value)} disabled={units.isPending || !units.data?.length}>
+                  <option value="">Select unit</option>
+                  {units.data?.map((unit) => (
+                    <option key={unit.id} value={unit.id}>{unit.code} - {unit.name}</option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField label="Low-stock threshold">
+                <input className={input} inputMode="decimal" min="0" type="number" step="0.001" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+              </FormField>
+            </>
+          ) : (
+            <FormField label="Unit">
+              <input className={input} value={selectedProduct ? `${selectedProduct.unit_code} - ${selectedProduct.unit_name}` : ""} disabled readOnly />
+            </FormField>
+          )}
+
+          <FormField label="Trader">
+            <select className={input} required value={traderId} onChange={(e) => setTraderId(e.target.value)} disabled={depsLoading || traders.isError}>
+              <option value="">Select trader</option>
+              {traders.data?.rows.map((trader) => (
+                <option key={trader.id} value={trader.id}>{trader.trader_code} - {trader.name}</option>
+              ))}
+            </select>
           </FormField>
-          <FormField label="Low-stock threshold">
-            <input
-              className={input}
-              inputMode="decimal"
-              min="0"
-              type="number"
-              step="0.001"
-              value={threshold}
-              onChange={(event) => setThreshold(event.target.value)}
-            />
+          <FormField label="Quantity received">
+            <input className={input} type="number" min="0" step="0.001" required value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          </FormField>
+          <FormField label="Vehicle registration">
+            <input className={input} value={vehicleNo} onChange={(e) => setVehicleNo(e.target.value)} placeholder="e.g. ABC-123" />
+          </FormField>
+          <FormField label="Received date">
+            <input className={input} type="date" required value={receivedDate} onChange={(e) => setReceivedDate(e.target.value)} />
           </FormField>
         </div>
-        {create.isError && <p className="text-sm text-red-600">{create.error.message || "Could not create product."}</p>}
-        {create.isSuccess && <p className="text-sm text-emerald-700">Product created.</p>}
-        <button className={btnPrimary} type="submit" disabled={create.isPending || units.isPending || !units.data?.length}>
-          {create.isPending ? "Creating..." : "Add product"}
+
+        <p className="text-xs text-zinc-500">Stock is recorded against the selected trader so it is not left unallocated. To record more of an existing product, select it from the Product list.</p>
+
+        <button className={btnPrimary} type="submit" disabled={isPending || depsLoading || depsFailed || !traders.data?.rows.length || !units.data?.length}>
+          {isPending ? "Saving..." : isNew ? "Create product & record stock" : "Record stock in"}
         </button>
       </form>
     </section>
@@ -148,10 +247,7 @@ export function StockLedgerView() {
     <div className="space-y-4" dir="ltr">
       <PageHeader
         title="Stock ledger / اسٹاک کھاتہ"
-        description="Product balances, stock settings, and per-trader allocation."
-        actions={
-          <Link className={btnSecondary} href="/receiving">Receive stock</Link>
-        }
+        description="Product setup, stock in, balances, stock settings, and per-trader allocation."
       />
 
       <section className={`${card} flex flex-wrap items-center justify-between gap-3 p-4`}>
@@ -177,7 +273,7 @@ export function StockLedgerView() {
         {settingsUpdate.isError && <p className="w-full text-sm text-red-600">{settingsUpdate.error.message || "Could not update setting."}</p>}
       </section>
 
-      <ProductSetupForm />
+      <StockSetupForm />
 
       <section className={`${card} p-4`}>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">

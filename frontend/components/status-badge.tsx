@@ -4,12 +4,10 @@ import type { LabelKey } from "@/lib/i18n/labels";
 import { cn } from "./ui";
 
 const STYLES: Record<BillStatus, string> = {
-  draft:
-    "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-  confirmed:
-    "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
-  cancelled: "bg-zinc-200 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-300",
-  void: "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
+  draft: "bg-warning/12 text-[#a16207] ring-1 ring-inset ring-warning/25 dark:text-[#f3c97a]",
+  confirmed: "bg-primary-green/12 text-[#157a59] ring-1 ring-inset ring-primary-green/20 dark:text-[#7dd8b8]",
+  cancelled: "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10",
+  void: "bg-danger/10 text-danger ring-1 ring-inset ring-danger/20",
 };
 
 const STATUS_KEYS: Record<BillStatus, LabelKey> = {

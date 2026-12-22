@@ -36,12 +36,21 @@ const directionSchema = z.enum([
 ]);
 const calcMethodSchema = z.enum(["fixed", "percent"]);
 
-const vehicleIncomingItemSchema = z.object({
+const vehicleIncomingFields = {
   product_id: idSchema.nullable().optional(),
+  product_code: z.string().trim().max(40).nullable().optional(),
+  create_product: z.boolean().optional(),
   item_name: z.string().trim().min(1, "item_name is required"),
   unit: z.string().trim().min(1, "unit is required"),
   quantity: quantitySchema,
-});
+  rate: rateSchema.nullable().optional(),
+  payment_type: z.enum(["cash", "credit"]).optional(),
+  purchaser_id: idSchema.nullable().optional(),
+  inayat_sale_method: inayatMethodSchema.nullable().optional(),
+  inayat_sale_value: inayatValueSchema.optional(),
+};
+
+const vehicleIncomingItemSchema = z.object(vehicleIncomingFields);
 
 const createBillSchema = z.object({
   trader_id: idSchema,
@@ -111,6 +120,20 @@ const listBillsQuerySchema = z.object({
   limit: limitSchema,
 });
 
+const createIncomingItemSchema = z.object(vehicleIncomingFields);
+
+const updateIncomingItemSchema = z.object({
+  product_id: idSchema.nullable().optional(),
+  item_name: z.string().trim().min(1, "item_name is required").optional(),
+  unit: z.string().trim().min(1, "unit is required").optional(),
+  quantity: quantitySchema.optional(),
+  rate: rateSchema.nullable().optional(),
+  payment_type: z.enum(["cash", "credit"]).optional(),
+  purchaser_id: idSchema.nullable().optional(),
+  inayat_sale_method: inayatMethodSchema.nullable().optional(),
+  inayat_sale_value: inayatValueSchema.optional(),
+});
+
 const createItemSchema = z.object({
   item_name: z.string().trim().min(1, "item_name is required"),
   product_id: idSchema.nullable().optional(),
@@ -173,6 +196,8 @@ module.exports = {
   listBillsQuerySchema,
   createItemSchema,
   updateItemSchema,
+  createIncomingItemSchema,
+  updateIncomingItemSchema,
   updateInayatSchema,
   applyInayatSchema,
   createBillDeductionSchema,

@@ -477,6 +477,64 @@ async function validateBillProduct(tx, productId, unit) {
   return { product_id: product.id, unit: product.unit_code };
 }
 
+async function ensureProductForVehicleBill(tx, { code, name, unit, actorId }) {
+  const normalizedCode = nullableText(code);
+  const normalizedName = String(name ?? "").trim();
+  const normalizedUnit = nullableText(unit)?.toLowerCase() ?? "nag";
+  if (!normalizedCode) throw badRequest("Product code is required for a new product");
+  if (!normalizedName) throw badRequest("Product name is required for a new product");
+
+  const unitRows = await tx.$queryRawUnsafe(
+    `SELECT id::text AS id, code FROM units WHERE lower(btrim(code)) = lower($1)`,
+    normalizedUnit
+  );
+  const unitRow = unitRows[0];
+  if (!unitRow) {
+    throw badRequest(`Unit "${normalizedUnit}" is not configured`);
+  }
+
+  const existingRows = await tx.$queryRawUnsafe(
+    `SELECT p.id::text AS id, p.name_en, p.code,
+            u.code AS unit_code
+       FROM products p
+       JOIN units u ON u.id = p.default_unit_id
+      WHERE upper(btrim(p.code)) = upper($1)
+         OR lower(btrim(p.name_en)) = lower($2)
+      ORDER BY CASE WHEN upper(btrim(p.code)) = upper($1) THEN 0 ELSE 1 END
+      LIMIT 1`,
+    normalizedCode,
+    normalizedName
+  );
+  const existing = existingRows[0];
+  if (existing) {
+    if (existing.unit_code.toLowerCase() !== unitRow.code.toLowerCase()) {
+      throw badRequest(
+        `Product "${existing.name_en}" uses unit ${existing.unit_code}; select a matching unit`
+      );
+    }
+    return { product_id: existing.id, unit: existing.unit_code };
+  }
+
+  const inserted = await tx.$queryRawUnsafe(
+    `INSERT INTO products (code, name_en, default_unit_id, created_by)
+     VALUES ($1, $2, $3::bigint, $4::bigint)
+     RETURNING id::text AS id`,
+    normalizedCode,
+    normalizedName,
+    unitRow.id,
+    actorId ?? null
+  );
+  const product = await repo.findProduct(tx, inserted[0].id);
+  await writeAudit(tx, {
+    entityType: "product",
+    entityId: product.id,
+    action: "create",
+    newData: product,
+    actorId,
+  });
+  return { product_id: product.id, unit: product.unit_code };
+}
+
 async function receiveVehicleBillItems(tx, { bill, actorId }) {
   const incoming = await tx.$queryRawUnsafe(
     `SELECT vii.id::text AS id,
@@ -650,6 +708,7 @@ module.exports = {
   createReceiving,
   createAdjustment,
   validateBillProduct,
+  ensureProductForVehicleBill,
   receiveVehicleBillItems,
   applyBillSale,
   reverseBillSale,

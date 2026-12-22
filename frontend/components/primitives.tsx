@@ -12,25 +12,25 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+    <div className="flex flex-col gap-4 border-b border-border-main pb-5 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
         {description && (
-          <p className="mt-1 text-sm text-zinc-500">{description}</p>
+          <p className="mt-1.5 max-w-3xl text-sm leading-6 text-text-secondary">{description}</p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
 const PILL_TONES = {
   success:
-    "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
-  muted: "bg-zinc-200 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300",
-  danger: "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300",
+    "bg-primary-green/12 text-[#157a59] ring-1 ring-inset ring-primary-green/20 dark:text-[#7dd8b8]",
+  muted: "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10",
+  danger: "bg-danger/10 text-danger ring-1 ring-inset ring-danger/20",
   warning:
-    "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+    "bg-warning/12 text-[#a16207] ring-1 ring-inset ring-warning/25 dark:text-[#f3c97a]",
 };
 
 const PILL_SIZES = {
@@ -124,10 +124,10 @@ export function LinkCard({
   return (
     <Link
       href={href}
-      className={`${card} block p-5 transition hover:border-emerald-400`}
+      className={`${card} block p-5 transition hover:-translate-y-0.5 hover:border-primary-green/40 hover:shadow-md`}
     >
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <p className="mt-1 text-sm text-zinc-500">{description}</p>
+      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+      <p className="mt-1.5 text-sm leading-6 text-text-secondary">{description}</p>
     </Link>
   );
 }

@@ -99,6 +99,53 @@ async function auditLaagaRecalculation(tx, billId, oldBill, newBill, actorId) {
   });
 }
 
+async function insertIncomingSalesItem(tx, bill, payload, actorId) {
+  let productId = payload.product_id ?? null;
+  let incomingUnit = payload.unit.trim();
+  if (payload.create_product) {
+    const ensured = await stockLedger.ensureProductForVehicleBill(tx, {
+      code: payload.product_code,
+      name: payload.item_name,
+      unit: incomingUnit,
+      actorId,
+    });
+    productId = ensured.product_id;
+    incomingUnit = ensured.unit;
+  }
+  const product = await stockLedger.validateBillProduct(tx, productId, incomingUnit);
+  const paymentType = payload.payment_type ?? "cash";
+  const purchaser = await validateItemPurchaser(tx, bill, {
+    ...payload,
+    payment_type: paymentType,
+    purchaser_id: paymentType === "credit" ? payload.purchaser_id ?? null : null,
+  });
+  const unit = product.unit ?? incomingUnit;
+  const rate = payload.rate ?? "0";
+  const billItem = await repo.insertItem(tx, {
+    bill_id: bill.id,
+    product_id: product.product_id,
+    item_name: payload.item_name.trim(),
+    purchaser_id: purchaser?.purchaser_id ?? null,
+    payment_type: paymentType,
+    quantity: payload.quantity,
+    unit,
+    rate,
+    inayat_sale_method: payload.inayat_sale_method ?? null,
+    inayat_sale_value: payload.inayat_sale_value ?? 0,
+  });
+  const item = await repo.insertIncomingItem(tx, {
+    bill_id: bill.id,
+    vehicle_id: bill.vehicle_id,
+    bill_item_id: billItem.id,
+    product_id: product.product_id,
+    item_name: payload.item_name.trim(),
+    unit,
+    quantity: payload.quantity,
+    rate,
+  });
+  return { item, billItem };
+}
+
 async function list({ status, trader_id, vehicle_number, page, limit }) {
   const result = await repo.list(prisma, {
     status,
@@ -209,20 +256,13 @@ async function create(payload, actorId) {
       const incomingItems = [];
       if (payload.vehicle) {
         for (const incoming of payload.vehicle.incoming_items ?? []) {
-          const product = await stockLedger.validateBillProduct(
+          const created = await insertIncomingSalesItem(
             tx,
-            incoming.product_id,
-            incoming.unit
+            { id, vehicle_id: vehicleId },
+            incoming,
+            actorId
           );
-          const item = await repo.insertIncomingItem(tx, {
-            bill_id: id,
-            vehicle_id: vehicleId,
-            product_id: product.product_id,
-            item_name: incoming.item_name,
-            unit: product.unit ?? incoming.unit.trim(),
-            quantity: incoming.quantity,
-          });
-          incomingItems.push(item);
+          incomingItems.push(created.item);
         }
       }
 
@@ -360,7 +400,13 @@ async function cancel(id, actorId) {
   );
 }
 
-async function validateItemPurchaser(tx, bill, payload, oldItem = null) {
+async function validateItemPurchaser(
+  tx,
+  bill,
+  payload,
+  oldItem = null,
+  defaultPaymentType = null
+) {
   const isVehicleBill = Boolean(bill.vehicle_id);
   const hasPaymentInput =
     payload.payment_type !== undefined || payload.purchaser_id !== undefined;
@@ -371,7 +417,8 @@ async function validateItemPurchaser(tx, bill, payload, oldItem = null) {
     return null;
   }
 
-  const paymentType = payload.payment_type ?? oldItem?.payment_type;
+  const paymentType =
+    payload.payment_type ?? oldItem?.payment_type ?? defaultPaymentType;
   const purchaserId =
     payload.purchaser_id !== undefined
       ? payload.purchaser_id
@@ -395,6 +442,215 @@ async function validateItemPurchaser(tx, bill, payload, oldItem = null) {
     }
   }
   return { payment_type: paymentType, purchaser_id: purchaserId };
+}
+
+async function addIncomingItem(billId, payload, actorId) {
+  return prisma.$transaction(
+    async (tx) => {
+      const oldBill = await lockDraft(tx, billId);
+      if (!oldBill.vehicle_id) throw badRequest("Incoming goods are only supported for vehicle bills");
+
+      const { item, billItem } = await insertIncomingSalesItem(
+        tx,
+        oldBill,
+        payload,
+        actorId
+      );
+      const result = await writeResult(tx, billId, billItem);
+
+      await writeAudit(tx, {
+        entityType: "vehicle_incoming_item",
+        entityId: item.id,
+        action: "create",
+        newData: item,
+        actorId,
+      });
+      await writeAudit(tx, {
+        entityType: "bill_item",
+        entityId: billItem.id,
+        action: "create",
+        newData: billItem,
+        actorId,
+      });
+      await auditLaagaRecalculation(tx, billId, oldBill, result.bill, actorId);
+
+      return {
+        item,
+        bill_item: billItem,
+        bill: result.bill,
+        deductions: result.deductions,
+        vehicle_incoming_items: await repo.listIncomingItems(tx, billId),
+        warnings: result.warnings,
+      };
+    },
+    TX_OPTIONS
+  );
+}
+
+async function updateIncomingItem(billId, incomingId, payload, actorId) {
+  return prisma.$transaction(
+    async (tx) => {
+      const oldBill = await lockDraft(tx, billId);
+      const incoming = await repo.findIncomingItem(tx, billId, incomingId);
+      if (!incoming) throw notFound("incoming item not found");
+
+      const oldBillItem = incoming.bill_item_id
+        ? await repo.findItem(tx, billId, incoming.bill_item_id)
+        : null;
+      const purchaser = await validateItemPurchaser(
+        tx,
+        oldBill,
+        payload,
+        oldBillItem ?? incoming,
+        "cash"
+      );
+      const product = await stockLedger.validateBillProduct(
+        tx,
+        payload.product_id === undefined ? incoming.product_id : payload.product_id,
+        payload.unit === undefined ? incoming.unit : payload.unit
+      );
+
+      const incomingFields = {};
+      const billItemFields = {};
+      if (payload.product_id !== undefined) {
+        incomingFields.product_id = product.product_id;
+        billItemFields.product_id = product.product_id;
+      }
+      if (payload.item_name !== undefined) {
+        incomingFields.item_name = payload.item_name.trim();
+        billItemFields.item_name = payload.item_name.trim();
+      }
+      if (payload.product_id !== undefined || payload.unit !== undefined) {
+        incomingFields.unit = product.unit ?? incoming.unit;
+        billItemFields.unit = product.unit ?? incoming.unit;
+      }
+      if (payload.quantity !== undefined) {
+        incomingFields.quantity = payload.quantity;
+        billItemFields.quantity = payload.quantity;
+      }
+      if (payload.rate !== undefined) {
+        incomingFields.rate = payload.rate;
+        billItemFields.rate = payload.rate ?? "0";
+      }
+      if (purchaser) {
+        billItemFields.payment_type = purchaser.payment_type;
+        billItemFields.purchaser_id = purchaser.purchaser_id;
+      }
+      if (payload.inayat_sale_method !== undefined) {
+        billItemFields.inayat_sale_method = payload.inayat_sale_method;
+      }
+      if (payload.inayat_sale_value !== undefined) {
+        billItemFields.inayat_sale_value = payload.inayat_sale_value;
+      }
+
+      let billItemId = incoming.bill_item_id;
+      let billItem;
+      if (!billItemId) {
+        billItem = await repo.insertItem(tx, {
+          bill_id: billId,
+          product_id: incoming.product_id,
+          item_name: incoming.item_name,
+          purchaser_id: purchaser?.purchaser_id ?? null,
+          payment_type: purchaser?.payment_type ?? "cash",
+          quantity: payload.quantity ?? incoming.quantity,
+          unit: incoming.unit,
+          rate: (payload.rate ?? incoming.rate ?? "0") || "0",
+          inayat_sale_method: payload.inayat_sale_method ?? null,
+          inayat_sale_value: payload.inayat_sale_value ?? 0,
+        });
+        incomingFields.bill_item_id = billItem.id;
+        billItemId = billItem.id;
+      } else if (Object.keys(billItemFields).length > 0) {
+        billItem = await repo.updateItem(tx, {
+          bill_id: billId,
+          item_id: billItemId,
+          fields: billItemFields,
+        });
+      }
+      const item = await repo.updateIncomingItem(tx, {
+        bill_id: billId,
+        item_id: incomingId,
+        fields: incomingFields,
+      });
+      const result = await writeResult(tx, billId, billItem);
+
+      await writeAudit(tx, {
+        entityType: "vehicle_incoming_item",
+        entityId: incomingId,
+        action: "update",
+        oldData: incoming,
+        newData: item,
+        actorId,
+      });
+      if (billItem) {
+        await writeAudit(tx, {
+          entityType: "bill_item",
+          entityId: billItem.id,
+          action: oldBillItem ? "update" : "create",
+          oldData: oldBillItem,
+          newData: billItem,
+          actorId,
+        });
+      }
+      await auditLaagaRecalculation(tx, billId, oldBill, result.bill, actorId);
+
+      return {
+        item,
+        bill_item: billItem,
+        bill: result.bill,
+        deductions: result.deductions,
+        vehicle_incoming_items: await repo.listIncomingItems(tx, billId),
+        warnings: result.warnings,
+      };
+    },
+    TX_OPTIONS
+  );
+}
+
+async function deleteIncomingItem(billId, incomingId, actorId) {
+  return prisma.$transaction(
+    async (tx) => {
+      const oldBill = await lockDraft(tx, billId);
+      const incoming = await repo.findIncomingItem(tx, billId, incomingId);
+      if (!incoming) throw notFound("incoming item not found");
+      const oldBillItem = incoming.bill_item_id
+        ? await repo.findItem(tx, billId, incoming.bill_item_id)
+        : null;
+
+      await repo.deleteIncomingItem(tx, billId, incomingId);
+      if (incoming.bill_item_id) {
+        await repo.deleteItem(tx, billId, incoming.bill_item_id);
+      }
+      const result = await writeResult(tx, billId, null);
+
+      await writeAudit(tx, {
+        entityType: "vehicle_incoming_item",
+        entityId: incomingId,
+        action: "delete",
+        oldData: incoming,
+        newData: null,
+        actorId,
+      });
+      if (oldBillItem) {
+        await writeAudit(tx, {
+          entityType: "bill_item",
+          entityId: oldBillItem.id,
+          action: "delete",
+          oldData: oldBillItem,
+          newData: null,
+          actorId,
+        });
+      }
+      await auditLaagaRecalculation(tx, billId, oldBill, result.bill, actorId);
+
+      return {
+        ...result,
+        removed_bill_item_id: incoming.bill_item_id,
+        vehicle_incoming_items: await repo.listIncomingItems(tx, billId),
+      };
+    },
+    TX_OPTIONS
+  );
 }
 
 async function addItem(billId, payload, actorId) {
@@ -1125,6 +1381,9 @@ module.exports = {
   create,
   update,
   cancel,
+  addIncomingItem,
+  updateIncomingItem,
+  deleteIncomingItem,
   addItem,
   updateItem,
   deleteItem,

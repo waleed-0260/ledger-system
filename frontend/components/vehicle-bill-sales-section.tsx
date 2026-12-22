@@ -565,37 +565,40 @@ export function VehicleBillSalesSection({
     );
   }
 
-  const incomingByProduct = new Map<
+  const incomingByKey = new Map<
     string,
     { name: string; quantity: number; unit: string }
   >();
   for (const incoming of bill.vehicle_incoming_items ?? []) {
-    if (!incoming.product_id) continue;
     const unit = String(incoming.unit ?? "").trim().toLowerCase();
-    const current = incomingByProduct.get(incoming.product_id);
-    if (current && current.unit !== unit) continue;
-    incomingByProduct.set(incoming.product_id, {
+    if (!isNagUnit(unit)) continue;
+    const key = incoming.product_id
+      ? `id:${incoming.product_id}`
+      : `name:${String(incoming.item_name ?? "").trim().toLowerCase()}`;
+    const current = incomingByKey.get(key);
+    incomingByKey.set(key, {
       name: current?.name ?? incoming.item_name,
       quantity: (current?.quantity ?? 0) + Number(incoming.quantity),
       unit,
     });
   }
-  const soldByProduct = new Map<string, number>();
+  const soldByKey = new Map<string, number>();
   for (const item of bill.items) {
-    if (!item.product_id) continue;
     const unit = String(item.unit ?? "").trim().toLowerCase();
-    const incoming = incomingByProduct.get(item.product_id);
-    if (incoming && incoming.unit !== unit) continue;
-    soldByProduct.set(
-      item.product_id,
-      (soldByProduct.get(item.product_id) ?? 0) + Number(item.quantity)
-    );
+    if (!isNagUnit(unit)) continue;
+    const idKey = item.product_id ? `id:${item.product_id}` : null;
+    const nameKey = `name:${String(item.item_name ?? "").trim().toLowerCase()}`;
+    const key =
+      idKey &&
+      incomingByKey.get(idKey)?.unit === unit
+        ? idKey
+        : incomingByKey.get(nameKey)?.unit === unit
+          ? nameKey
+          : idKey ?? nameKey;
+    soldByKey.set(key, (soldByKey.get(key) ?? 0) + Number(item.quantity));
   }
-  const allProductIds = new Set([
-    ...incomingByProduct.keys(),
-    ...soldByProduct.keys(),
-  ]);
-  const totalIncomingNags = [...incomingByProduct.values()].reduce(
+  const summaryKeys = new Set([...incomingByKey.keys(), ...soldByKey.keys()]);
+  const totalIncomingNags = [...incomingByKey.values()].reduce(
     (total, row) => total + row.quantity,
     0
   );
@@ -921,15 +924,15 @@ export function VehicleBillSalesSection({
               {formatQuantity(totalIncomingNags)}
             </span>
           </div>
-          {allProductIds.size > 0 ? (
+          {summaryKeys.size > 0 ? (
             <ul className="mt-2 space-y-1 text-xs text-zinc-600 dark:text-zinc-300">
-              {[...allProductIds].map((productId) => {
-                const incoming = incomingByProduct.get(productId);
-                const sold = soldByProduct.get(productId) ?? 0;
+              {[...summaryKeys].map((key) => {
+                const incoming = incomingByKey.get(key);
+                const sold = soldByKey.get(key) ?? 0;
                 const remaining = (incoming?.quantity ?? 0) - sold;
                 return (
                   <li
-                    key={productId}
+                    key={key}
                     className="flex justify-between gap-3"
                   >
                     <span>{incoming?.name ?? biText("billpage.product")}</span>
@@ -949,6 +952,24 @@ export function VehicleBillSalesSection({
             <p className="mt-1 text-xs text-zinc-500">
               No incoming nags have been recorded for this vehicle.
             </p>
+          )}
+          {(bill.vehicle_incoming_items ?? []).length > 0 && (
+            <ul className="mt-2 space-y-1 border-t border-zinc-200 pt-2 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
+              {(bill.vehicle_incoming_items ?? []).map((incoming) => (
+                <li key={incoming.id} className="flex justify-between gap-3">
+                  <span>
+                    {incoming.item_name}
+                    {!incoming.product_id ? " (not in stock)" : ""}
+                  </span>
+                  <span className="shrink-0 tabular-nums">
+                    {formatQuantity(Number(incoming.quantity))} {incoming.unit}
+                    {incoming.rate != null && (
+                      <> · <Bi k="billpage.rate" /> {incoming.rate}</>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </div>

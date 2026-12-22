@@ -83,11 +83,36 @@ export type VehicleIncomingItem = {
   id: string;
   bill_id: string;
   vehicle_id: string;
+  bill_item_id: string | null;
   product_id: string | null;
   item_name: string;
   unit: string;
   quantity: string;
+  rate: string | null;
+  payment_type: BillPaymentType;
+  purchaser_id: string | null;
+  purchaser_name: string | null;
+  purchaser_code: string | null;
+  inayat_sale_method: InayatMethod | null;
+  inayat_sale_value: string;
+  actual_sales_rate: string | null;
+  inayat_sale_rate: string;
+  inayat_sale_amount: string;
+  rate_with_inayat: string | null;
+  actual_sales_amount: string;
+  displayed_sales_amount: string;
   created_at: string;
+  bill_item_updated_at: string | null;
+};
+
+export type BillIncomingWriteResult = {
+  item?: VehicleIncomingItem | null;
+  bill_item?: BillItem | null;
+  removed_bill_item_id?: string | null;
+  bill: BillTotals;
+  deductions: BillDeduction[];
+  vehicle_incoming_items: VehicleIncomingItem[];
+  warnings?: VehicleBillWarning[];
 };
 
 export type VehicleBillWarning = {
