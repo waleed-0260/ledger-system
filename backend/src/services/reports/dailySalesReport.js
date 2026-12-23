@@ -89,7 +89,7 @@ function buildDailySalesReport(records, range) {
       days.set(source.bill_date, day);
     }
 
-    const gross = decimal(source.gross_amount);
+    const gross = decimal(source.sales_total ?? source.gross_amount);
     const storedNags = decimal(source.nags_sold_total);
     let cashSales = new Decimal(0);
     let creditSales = new Decimal(0);
@@ -139,7 +139,7 @@ function buildDailySalesReport(records, range) {
           quantity: row.quantity,
           unit: row.unit,
           nags: isNag ? decimal(row.quantity).toFixed(3) : "0.000",
-          rate: displayedRate(amount, row.quantity),
+          rate: row.sale_rate ?? displayedRate(amount, row.quantity),
           amount: moneyToFixed(amount),
           payment_type: paymentType,
         });
@@ -294,7 +294,7 @@ function buildDailySalesReport(records, range) {
   const nagsText = quantityToFixed(rangeTotals.total_nags);
   const storedNagsText = quantityToFixed(expectedNagsTotal);
   const checks = [
-    createReportCheck("Sales line amounts equal bill gross", grossText, lineAmountText),
+    createReportCheck("Sales line amounts equal recorded sales", grossText, lineAmountText),
     createReportCheck("Cash plus credit equals total sales", totalSalesText, cashCreditText),
     createReportCheck("Nags match stored bill totals", storedNagsText, nagsText),
     createReportCheck("No draft or void bill included", "0", "0"),

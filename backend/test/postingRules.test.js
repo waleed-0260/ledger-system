@@ -350,3 +350,47 @@ test("payment rules reject non-positive amounts and unknown directions", () => {
     /unknown payment direction/
   );
 });
+
+test("vehicle stock can be split among buyers without changing trader amounts", () => {
+  const { allocateSales } = require("../src/services/vehicleSales");
+  const bill = Object.freeze({
+    id: "7", vehicle_id: "5", trader_id: "1", direction: "payable_to_trader",
+    net_amount: "1100.00", gross_amount: "1100.00", displayed_sales_total: "1100.00",
+    actual_sales_total: "1000.00", inayat_sale_total: "100.00",
+    cash_sales_total: "1100.00", credit_sales_total: "0.00",
+  });
+  const item = Object.freeze({
+    id: "3", product_id: "9", item_name: "Peas", quantity: "10",
+    displayed_sales_amount: "1100.00", payment_type: "cash",
+  });
+  const sale = { bill_item_id: "3", product_id: "9", purchaser_id: "1", quantity: "2", rate: "100" };
+  const second = { ...sale, purchaser_id: "2", quantity: "5", rate: "120" };
+  const allocation = allocateSales(bill, [item], [sale, second]);
+  assert.equal(allocation.cash_sales_total, "330.00");
+  assert.equal(allocation.credit_sales_total, "800.00");
+  assert.equal(allocation.sale_difference, "30.00");
+  assert.equal(sum(allocation.splits, "quantity").toNumber(), 10);
+  const lines = buildBillPostingLines({ ...bill, ...allocation }, [], accountsByCode());
+  assert.equal(sum(lines, "debit").toFixed(2), sum(lines, "credit").toFixed(2));
+  assert.equal(find(lines, "2000")[0].credit, "1100.00");
+  assert.equal(find(lines, "1200")[0].debit, "800.00");
+  assert.throws(() => allocateSales(bill, [item], [sale, second, second]), /exceeds/);
+  assert.throws(() => allocateSales(bill, [item], [{ ...sale, product_id: "20" }]), /available/);
+  const naqad = { ...sale, purchaser_id: null, rate: "125" };
+  const mixed = allocateSales(bill, [item], [sale, naqad]);
+  assert.equal(mixed.cash_sales_total, "910.00"); // 2 x 125 and 6 x 110
+  assert.equal(mixed.credit_sales_total, "200.00");
+  const posted = buildBillPostingLines({ ...bill, ...mixed }, [], accountsByCode());
+  assert.equal(find(posted, "1000")[0].debit, "910.00");
+  assert.equal(find(posted, "1200")[0].debit, "200.00");
+  assert.equal(find(posted, "2000")[0].credit, "1100.00");
+  const cashOnly = allocateSales(bill, [item], [{ ...naqad, quantity: "10" }]);
+  assert.equal(cashOnly.cash_sales_total, "1250.00");
+  assert.equal(cashOnly.credit_sales_total, "0.00");
+  assert.equal(cashOnly.splits.length, 1);
+  assert.throws(() => allocateSales(bill, [item], [sale, { ...naqad, quantity: "9" }]), /exceeds/);
+  const full = allocateSales(bill, [item], [{ ...sale, quantity: "10" }]);
+  assert.equal(full.cash_sales_total, "0.00");
+  assert.equal(full.splits.length, 1);
+  assert.equal(find(buildBillPostingLines({ ...bill, ...full }, [], accountsByCode()), "4000")[0].debit, "100.00");
+});

@@ -4,102 +4,62 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ReportShell } from "@/components/report-shell";
 import { getDailySalesReport } from "@/lib/api/reports";
-import type {
-  DailySalesReportResponse,
-  DailySalesSummaryCheck,
-} from "@/lib/api/types";
+import type { DailySalesReportResponse } from "@/lib/api/types";
 import { businessToday, type ReportRange } from "@/lib/report-dates";
 import { reportLabels } from "@/lib/i18n/reports";
 import { formatDate, formatPKR } from "@/lib/format";
 
 const labels = reportLabels.en;
-const checkLabels: Record<string, string> = {
-  "Sales line amounts equal bill gross": labels.checkSalesLines,
-  "Cash plus credit equals total sales": labels.checkCashCredit,
-  "Nags match stored bill totals": labels.checkNags,
-  "No draft or void bill included": labels.checkConfirmedOnly,
-};
-
-function CheckStrip({ checks }: { checks: DailySalesSummaryCheck[] }) {
-  const allPassed = checks.every((check) => check.ok);
-  return (
-    <section
-      role={allPassed ? "status" : "alert"}
-      aria-live="polite"
-      className={`rounded-lg border p-3 ${
-        allPassed
-          ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
-          : "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100"
-      }`}
-    >
-      <h2 className="font-semibold">
-        {allPassed ? labels.allChecksPassed : labels.checksFailed}
-      </h2>
-      <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
-        {checks.map((check) => (
-          <li key={check.name} className="flex items-start gap-2">
-            <span className="font-semibold">
-              {check.ok ? labels.passed : labels.failed}
-            </span>
-            <span>
-              {checkLabels[check.name] ?? check.name}
-              <span className="block text-xs">
-                {labels.expected}: {check.expected} · {labels.actual}: {check.actual}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 function TotalsBar({ data }: { data: DailySalesReportResponse }) {
   const values = [
-    { label: labels.nags, value: data.totals.total_nags },
-    { label: labels.cash, value: formatPKR(data.totals.cash_sales) },
-    { label: labels.credit, value: formatPKR(data.totals.credit_sales) },
-    { label: labels.totalSales, value: formatPKR(data.totals.total_sales) },
+    { label: labels.totalSales, value: formatPKR(data.totals.total_sales), color: "bg-[#11354a] text-white" },
+    { label: labels.cash, value: formatPKR(data.totals.cash_sales), color: "bg-surface text-emerald-800 dark:text-emerald-300" },
+    { label: labels.credit, value: formatPKR(data.totals.credit_sales), color: "bg-surface text-amber-800 dark:text-amber-300" },
+    { label: labels.nags, value: data.totals.total_nags, color: "bg-surface text-foreground" },
   ];
   return (
-    <footer className="daily-sales-sticky-totals sticky bottom-0 z-10 rounded-t-lg border border-zinc-300 bg-white/95 p-3 shadow-lg backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/95">
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {values.map((item) => (
-          <div key={item.label}>
-            <dt className="text-xs text-zinc-500">{item.label}</dt>
-            <dd className="font-semibold tabular-nums">{item.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </footer>
+    <dl className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+      {values.map((item, index) => (
+        <div key={item.label} className={item.color + " min-w-0 rounded-xl border p-3 shadow-sm sm:p-4"}>
+          <dt className={index ? "text-xs font-medium text-text-secondary" : "text-xs font-medium text-emerald-100"}>{item.label}</dt>
+          <dd className="mt-1 break-words text-base font-bold tracking-tight tabular-nums sm:text-xl">
+            {index < 3 ? <><span className="block text-xs font-medium sm:inline">PKR </span>{item.value.replace("PKR ", "")}</> : item.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 function VehicleBill({ bill }: { bill: Extract<DailySalesReportResponse["rows"][number]["bills"][number], { type: "vehicle" }> }) {
   return (
-    <details className="daily-sales-bill border-b border-zinc-200 last:border-b-0 dark:border-zinc-800">
-      <summary className="grid cursor-pointer list-none gap-2 px-3 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 sm:grid-cols-[minmax(12rem,2fr)_repeat(4,minmax(6rem,1fr))]">
-        <div>
-          <div className="font-semibold">{bill.vehicle_number}</div>
-          <div className="text-xs text-zinc-500">
+    <details className="daily-sales-bill group break-words border-b border-zinc-200 last:border-b-0 dark:border-zinc-800">
+      <summary className="grid cursor-pointer list-none grid-cols-2 items-center gap-3 px-4 py-3 text-sm hover:bg-surface-muted xl:grid-cols-[1.6fr_.55fr_1fr_1fr_1fr] xl:[&>div]:text-right">
+        <div className="col-span-2 text-left! xl:col-span-1">
+          <div className="flex items-center gap-2 font-semibold">
+            <svg aria-hidden="true" className="size-4 text-emerald-600 transition-transform group-open:rotate-90" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m7 4 6 6-6 6"/></svg>
+            {bill.vehicle_number}
+          </div>
+          <div className="text-xs text-text-secondary">
             {bill.bill_no} · {bill.trader_name}
             {bill.marka ? ` · ${bill.marka}` : ""}
           </div>
         </div>
         <div>
-          <div className="text-xs text-zinc-500">{labels.nags}</div>
+          <div className="text-xs text-text-secondary">{labels.nags}</div>
           <div className="tabular-nums">{bill.total_nags}</div>
         </div>
         <div>
-          <div className="text-xs text-zinc-500">{labels.cash}</div>
+          <div className="text-xs text-text-secondary">{labels.cash}</div>
           <div className="tabular-nums">{formatPKR(bill.cash_sales)}</div>
         </div>
         <div>
-          <div className="text-xs text-zinc-500">{labels.credit}</div>
+          <div className="text-xs text-text-secondary">{labels.credit}</div>
           <div className="tabular-nums">{formatPKR(bill.credit_sales)}</div>
         </div>
         <div>
-          <div className="text-xs text-zinc-500">{labels.gross}</div>
+          <div className="text-xs text-text-secondary">{labels.gross}</div>
           <div className="font-semibold tabular-nums">{formatPKR(bill.gross)}</div>
         </div>
       </summary>
@@ -112,7 +72,7 @@ function VehicleBill({ bill }: { bill: Extract<DailySalesReportResponse["rows"][
             <div className="flex flex-wrap items-baseline justify-between gap-2 bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-800/60">
               <h3 className="font-semibold">
                 {group.purchaser_name}
-                <span className="ml-2 font-normal text-zinc-500">
+                <span className="ml-2 font-normal text-text-secondary">
                   {group.payment_type === "cash" ? labels.cash : labels.credit}
                 </span>
               </h3>
@@ -121,9 +81,9 @@ function VehicleBill({ bill }: { bill: Extract<DailySalesReportResponse["rows"][
               </span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-zinc-200 text-left text-xs text-zinc-500 dark:border-zinc-800">
+                  <tr className="border-b border-zinc-200 text-left text-xs text-text-secondary dark:border-zinc-800">
                     <th className="px-3 py-2">{labels.product}</th>
                     <th className="px-3 py-2 text-right">{labels.nags}</th>
                     <th className="px-3 py-2 text-right">{labels.rate}</th>
@@ -168,22 +128,22 @@ function LegacyBill({
   bill: Extract<DailySalesReportResponse["rows"][number]["bills"][number], { type: "unclassified" }>;
 }) {
   return (
-    <div className="grid gap-2 border-b border-zinc-200 px-3 py-3 last:border-b-0 sm:grid-cols-[minmax(12rem,2fr)_repeat(3,minmax(6rem,1fr))] dark:border-zinc-800">
+    <div className="grid grid-cols-2 gap-2 border-b border-zinc-200 px-4 py-3 text-sm last:border-b-0 lg:grid-cols-4 dark:border-zinc-800">
       <div>
         <div className="font-semibold">{labels.unclassified}</div>
-        <div className="text-xs text-zinc-500">
+        <div className="text-xs text-text-secondary">
           {bill.bill_no} · {bill.trader_name}
         </div>
       </div>
       <div>
-        <div className="text-xs text-zinc-500">{labels.nags}</div>
+        <div className="text-xs text-text-secondary">{labels.nags}</div>
         <div className="tabular-nums">{bill.total_nags}</div>
       </div>
       <div>
-        <div className="text-xs text-zinc-500">{labels.amount}</div>
+        <div className="text-xs text-text-secondary">{labels.amount}</div>
         <div className="tabular-nums">{formatPKR(bill.amount)}</div>
       </div>
-      <div className="text-xs text-zinc-500">
+      <div className="text-xs text-text-secondary">
         {labels.paymentType}: {labels.unclassified}
       </div>
     </div>
@@ -215,17 +175,17 @@ function SummaryTable({
       }));
 
   return (
-    <section className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+    <section className="overflow-x-auto rounded-lg border border-zinc-200 bg-surface shadow-sm">
       <h2 className="border-b border-zinc-200 px-3 py-2 font-semibold dark:border-zinc-800">
         {purchaserSummary ? labels.purchaserSummary : labels.productSummary}
       </h2>
-      <table className="w-full text-sm">
+      <table className="w-full text-sm tabular-nums">
         <thead>
-          <tr className="border-b border-zinc-200 text-left text-xs text-zinc-500 dark:border-zinc-800">
+          <tr className="border-b border-zinc-200 text-left text-xs text-text-secondary dark:border-zinc-800">
             <th className="px-3 py-2">
               {purchaserSummary ? labels.purchaser : labels.product}
             </th>
-            <th className="px-3 py-2">{labels.paymentType}</th>
+            {purchaserSummary && <th className="px-3 py-2">{labels.paymentType}</th>}
             <th className="px-3 py-2 text-right">{labels.nags}</th>
             <th className="px-3 py-2 text-right">{labels.amount}</th>
           </tr>
@@ -237,7 +197,7 @@ function SummaryTable({
               className="border-b border-zinc-100 last:border-b-0 dark:border-zinc-800"
             >
               <td className="px-3 py-2">{row.name}</td>
-              <td className="px-3 py-2">
+              {purchaserSummary && <td className="px-3 py-2">
                 {row.type === "cash"
                   ? labels.cash
                   : row.type === "credit"
@@ -245,7 +205,7 @@ function SummaryTable({
                     : row.type === "unclassified"
                       ? labels.unclassified
                       : "-"}
-              </td>
+              </td>}
               <td className="px-3 py-2 text-right tabular-nums">{row.nags}</td>
               <td className="px-3 py-2 text-right tabular-nums">
                 {formatPKR(row.amount)}
@@ -264,15 +224,18 @@ function DailySalesContent({ data }: { data: DailySalesReportResponse }) {
 
   return (
     <div className="space-y-4">
-      <CheckStrip checks={data.checks} />
-      <p className="report-print-hide text-xs text-zinc-500">
+      <TotalsBar data={data} />
+      {data.rows.some(day => day.bills.some(bill => bill.type === "unclassified")) && (
+      <p className="report-print-hide text-xs text-text-secondary">
         {labels.legacyTotalsNote}
-      </p>
+      </p>)}
+      {data.rows.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{labels.bills} ({data.totals.bill_count})</h2>
       <div className="report-print-hide flex flex-wrap gap-2">
         <button
           type="button"
           aria-pressed={showPurchaserSummary}
-          className="rounded-md border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700"
+          className="rounded-lg border bg-surface px-3 py-2 text-sm font-medium hover:bg-surface-muted aria-pressed:border-emerald-600 aria-pressed:bg-primary-green-soft"
           onClick={() => setShowPurchaserSummary((visible) => !visible)}
         >
           {labels.purchaserSummary}
@@ -280,35 +243,35 @@ function DailySalesContent({ data }: { data: DailySalesReportResponse }) {
         <button
           type="button"
           aria-pressed={showProductSummary}
-          className="rounded-md border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700"
+          className="rounded-lg border bg-surface px-3 py-2 text-sm font-medium hover:bg-surface-muted aria-pressed:border-emerald-600 aria-pressed:bg-primary-green-soft"
           onClick={() => setShowProductSummary((visible) => !visible)}
         >
           {labels.productSummary}
         </button>
-      </div>
+      </div></div>}
       {showPurchaserSummary && (
         <SummaryTable data={data} summaryType="purchaser" />
       )}
       {showProductSummary && <SummaryTable data={data} summaryType="product" />}
 
       {data.rows.length === 0 && (
-        <p className="rounded-lg border border-zinc-200 p-4 text-sm text-zinc-500 dark:border-zinc-800">
+        <p className="rounded-xl border border-dashed bg-surface px-4 py-10 text-center text-sm font-medium text-text-secondary">
           {labels.noBillsInRange}
         </p>
       )}
       {data.rows.map((day) => (
         <section
           key={day.date}
-          className="daily-sales-day overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+          className="daily-sales-day overflow-hidden rounded-xl border bg-surface shadow-sm"
         >
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-3 py-3 dark:border-zinc-800">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-surface-muted px-4 py-3">
             <div>
               <h2 className="font-semibold">{formatDate(day.date)}</h2>
-              <p className="text-xs text-zinc-500">
-                {day.totals.bill_count} {labels.bills}
+              <p className="text-xs text-text-secondary">
+                {day.totals.bill_count} {day.totals.bill_count === 1 ? labels.billNumber : labels.bills}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs font-medium tabular-nums xl:grid-cols-4">
               <span>{labels.nags}: {day.totals.total_nags}</span>
               <span>{labels.cash}: {formatPKR(day.totals.cash_sales)}</span>
               <span>{labels.credit}: {formatPKR(day.totals.credit_sales)}</span>
@@ -324,7 +287,7 @@ function DailySalesContent({ data }: { data: DailySalesReportResponse }) {
           )}
         </section>
       ))}
-      <TotalsBar data={data} />
+
     </div>
   );
 }
@@ -337,6 +300,7 @@ export function DailySalesReportView() {
   const query = useQuery({
     queryKey: ["daily-sales-report", range.from, range.to],
     queryFn: () => getDailySalesReport(range),
+    enabled: !!range.from && !!range.to && range.from <= range.to,
   });
 
   return (
@@ -347,9 +311,9 @@ export function DailySalesReportView() {
       to={range.to}
       onRangeChange={setRange}
       initialPreset="today"
-      loading={query.isPending}
+      loading={query.isLoading}
       error={
-        query.isError
+        !range.from || !range.to ? "Choose both dates to view sales." : query.isError
           ? query.error instanceof Error
             ? query.error.message
             : labels.reportLoadError

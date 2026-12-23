@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLocalDate } from "@/lib/use-local-date";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTraders } from "@/lib/api/traders";
 import type { Trader } from "@/lib/api/types";
@@ -19,12 +20,6 @@ type ReceivingLine = {
   unitId: string;
   quantity: string;
 };
-
-function todayISO(): string {
-  const now = new Date(); // prerender-safe in effect/init only
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-}
 
 function emptyLine(): ReceivingLine {
   return { productId: "", unitId: "", quantity: "" };
@@ -50,10 +45,9 @@ export function StockReceivingView() {
   });
   const [traderId, setTraderId] = useState("");
   const [vehicleNo, setVehicleNo] = useState("");
-  const [receivedDate, setReceivedDate] = useState("");
+  const [receivedDate, setReceivedDate] = useLocalDate();
   const [lines, setLines] = useState<ReceivingLine[]>([emptyLine()]);
   const [result, setResult] = useState<StockReceivingResult | null>(null);
-  useEffect(() => { setReceivedDate((v) => v || todayISO()); }, []);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: createStockReceiving,

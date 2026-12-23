@@ -188,7 +188,18 @@ const updateItemSchema = z.object({
   }
 });
 
+const billSalesSchema = z.object({
+  sales: z.array(z.object({
+    purchaser_id: idSchema.nullable(),
+    bill_item_id: idSchema,
+    product_id: idSchema,
+    quantity: quantitySchema,
+    rate: rateSchema,
+  }).strict()).default([]),
+}).strict();
+
 module.exports = {
+  billSalesSchema,
   idSchema,
   directionSchema,
   createBillSchema,

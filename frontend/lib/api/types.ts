@@ -187,6 +187,9 @@ export type Account = {
 };
 
 export type JournalLine = {
+  entry_component: string | null;
+  is_memo: boolean;
+  memo_amount: string;
   id: string;
   entry_id: string;
   account_id: string;

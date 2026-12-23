@@ -33,9 +33,11 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
   const receipt = useMutation({
     mutationFn: (input: { receipt_date: string; amount: string; idempotency_key: string; notes: string | null }) => receivePurchaserReceipt(purchaserId, input),
     onSuccess: () => {
+      setPage(1);
       setAmount(""); setNotes(""); receiptKey.current = crypto.randomUUID(); setReceiptFailed(false); setReceiptError(null);
       queryClient.invalidateQueries({ queryKey: ["purchaser-statement", purchaserId] });
       queryClient.invalidateQueries({ queryKey: ["purchasers"] });
+      queryClient.invalidateQueries({ queryKey: ["buyers-summary"] });
     },
     onError: (error) => { setReceiptFailed(true); setReceiptError(error instanceof ApiError ? error.message : "Could not receive payment"); },
   });
@@ -90,11 +92,20 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
                   <td className="px-3 py-2">{formatDate(row.entry_date)}</td>
                   <td className="px-3 py-2">{row.bill_id ? <a className="text-emerald-700 underline" href={`/bills/${row.bill_id}`}>{row.bill_no ?? row.bill_id}</a> : "-"}</td>
                   <td className="px-3 py-2">{row.description ?? row.entry_type}{row.is_reversal ? " (Reversal)" : ""}</td>
-                  <td className="px-3 py-2">{formatPKR(row.debit)}</td>
-                  <td className="px-3 py-2">{formatPKR(row.credit)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                    {Number(row.credit) > 0 && Number(row.debit) === 0 && Number(row.opening_balance) > 0 ? (
+                      <>
+                        <div className="text-xs text-text-secondary"><Bi k="balance.opening" /></div>
+                        {formatPKR(row.opening_balance)}
+                      </>
+                    ) : formatPKR(row.debit)}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formatPKR(row.credit)}</td>
                   <td className="px-3 py-2">{row.slip_no ?? "-"}</td>
                   <td className="px-3 py-2">{row.bill_collection ? <div className="min-w-40"><div><Bi k="pay.amountPaid" />: {formatPKR(row.bill_collection.paid_amount)}</div><div className="text-xs text-zinc-500"><Bi k="amount.outstanding" />: {formatPKR(row.bill_collection.outstanding_amount)}</div></div> : "-"}</td>
-                  <td className="px-3 py-2 font-semibold">{formatPKR(row.closing_balance)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-semibold tabular-nums">
+                    {formatPKR(row.closing_balance)}
+                  </td>
                 </tr>
               ))}
               {((statement.data?.rows.length ?? 0) === 0) && <TableMessage colSpan={8}><Bi k="state.noRecords" /></TableMessage>}

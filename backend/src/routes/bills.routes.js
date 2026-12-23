@@ -13,6 +13,7 @@ router.post("/:id/cancel", controller.cancel);
 router.post("/:id/recalculate", controller.recalculate);
 router.post("/:id/preview-totals", controller.recalculate);
 router.get("/:id/posting-preview", controller.postingPreview);
+router.post("/:id/posting-preview", controller.postingPreview);
 router.get("/:id/history", controller.history);
 router.post("/:id/confirm", controller.confirm);
 router.post("/:id/void", controller.voidBill);

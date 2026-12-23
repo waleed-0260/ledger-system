@@ -128,8 +128,19 @@ function buildBillPostingLines(bill, deductions, accountsByCode) {
 
     const cashTotal = toMoney(bill.cash_sales_total);
     const creditTotal = toMoney(bill.credit_sales_total);
-    if (!new Decimal(cashTotal).plus(creditTotal).eq(displayed)) {
+    const difference = new Decimal(bill.sale_difference ?? 0);
+    if (!new Decimal(cashTotal).plus(creditTotal).minus(difference).eq(displayed)) {
       throw new Error("cash and credit sales totals do not match displayed sales total");
+    }
+
+    // Keep the trader payable intact when the buyer's selling rate differs.
+    if (!difference.isZero()) {
+      addLine(lines, account(ACCOUNT_CODES.GOODS_SOLD), {
+        credit: difference.gt(0) ? difference : 0,
+        debit: difference.lt(0) ? difference.abs() : 0,
+        note: "Purchaser sale price difference",
+        billId,
+      });
     }
 
     addLine(lines, account(ACCOUNT_CODES.PURCHASER_RECEIVABLE), {

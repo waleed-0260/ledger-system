@@ -311,13 +311,22 @@ export function recalculate(billId: string): Promise<Bill> {
   });
 }
 
-export function getPostingPreview(billId: string): Promise<PostingPreview> {
-  return apiRequest<PostingPreview>(`/api/bills/${billId}/posting-preview`);
+export type PurchaserSale = {
+  purchaser_id: string | null;
+  bill_item_id: string;
+  product_id: string;
+  quantity: string;
+  rate: string;
+};
+
+export function getPostingPreview(billId: string, sales: PurchaserSale[] = []): Promise<PostingPreview> {
+  return apiRequest<PostingPreview>(`/api/bills/${billId}/posting-preview`, sales.length ? { method: "POST", body: { sales } } : {});
 }
 
-export function confirmBill(billId: string): Promise<BillConfirmationResult> {
+export function confirmBill(billId: string, sales: PurchaserSale[] = []): Promise<BillConfirmationResult> {
   return apiRequest<BillConfirmationResult>(`/api/bills/${billId}/confirm`, {
     method: "POST",
+    body: { sales },
   });
 }
 

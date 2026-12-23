@@ -8,10 +8,10 @@ export const label =
   "mb-1.5 block text-sm font-medium text-foreground/85";
 
 export const btnPrimary =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-green px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1b9168] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-green px-4 py-6 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1b9168] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
 
 export const btnSecondary =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border-main bg-surface px-4 text-sm font-semibold text-foreground transition hover:bg-surface-muted active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-xl border border-border-main bg-surface p-4 text-sm font-semibold text-foreground transition hover:bg-surface-muted active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
 
 export const btnGhost =
   "inline-flex items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium text-text-secondary transition hover:bg-surface-muted hover:text-foreground";

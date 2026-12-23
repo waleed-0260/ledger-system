@@ -1,7 +1,8 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useLocalDate } from "@/lib/use-local-date";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getDailyCashReport, getDailySalesReport } from "@/lib/api/reports";
 import { getDuesSummary } from "@/lib/api/dues";
@@ -14,12 +15,6 @@ import { formatDate, formatPKR } from "@/lib/format";
 import { btnPrimary, btnSecondary, card, cn } from "./ui";
 import { PageHeader, Pill, TableMessage } from "./primitives";
 import { StatusBadge } from "./status-badge";
-
-function todayISO() {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-}
 
 function n(v: string | number | undefined | null) {
   const x = Number(v ?? 0);
@@ -55,8 +50,7 @@ function Metric({
 }
 
 export function DashboardView() {
-  const [today, setToday] = useState("");
-  useEffect(() => { setToday(todayISO()); }, []);
+  const [today] = useLocalDate();
   const hasDate = today.length > 0;
 
   const sales = useQuery({ queryKey: ["dashboard", "sales", today], queryFn: () => getDailySalesReport({ from: today, to: today }), enabled: hasDate });

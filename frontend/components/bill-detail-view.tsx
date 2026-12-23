@@ -28,7 +28,6 @@ import {
   type UpdateItemInput,
 } from "@/lib/api/bills";
 import { listDeductionTypes } from "@/lib/api/deductions";
-import type { Purchaser } from "@/lib/api/purchasers";
 import { listStockProducts } from "@/lib/api/stock";
 import { ApiError } from "@/lib/api/client";
 import { reversePayment, setDueDate } from "@/lib/api/payments";
@@ -52,8 +51,7 @@ import { StatusBadge } from "./status-badge";
 import { Modal } from "./modal";
 import { Pill } from "./primitives";
 import { RecordPaymentModal } from "./record-payment-modal";
-import { PurchaserCombobox } from "./purchaser-combobox";
-import { VehicleBillSalesSection } from "./vehicle-bill-sales-section";
+import { VehicleBillSalesSection, BuyerTotals, saleError, saleInputs, type BuyerGroup } from "./vehicle-bill-sales-section";
 import { VehicleIncomingSection } from "./vehicle-incoming-section";
 import {
   btnDanger,
@@ -178,7 +176,7 @@ function addMoneyStrings(left: string, right: string): string {
   return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
 }
 
-function confirmationPreviewLines(lines: PostingPreviewLine[]): PostingPreviewLine[] {
+function billPostingLines(lines: PostingPreviewLine[]): PostingPreviewLine[] {
   const visible: PostingPreviewLine[] = [];
   const traderSales = new Map<string, PostingPreviewLine>();
   let salesDebit = "0.00";
@@ -188,6 +186,8 @@ function confirmationPreviewLines(lines: PostingPreviewLine[]): PostingPreviewLi
     if (line.is_memo) continue;
 
     if (
+      line.entry_component === "CASH_SALES" ||
+      line.entry_component === "PURCHASER_CREDIT_SALES" ||
       line.entry_component === "ACTUAL_SALES" ||
       line.entry_component === "INAYAT_SALE"
     ) {
@@ -202,7 +202,7 @@ function confirmationPreviewLines(lines: PostingPreviewLine[]): PostingPreviewLi
                 debit: addMoneyStrings(existing.debit, line.debit),
                 credit: addMoneyStrings(existing.credit, line.credit),
               }
-            : line
+            : { ...line, note: null }
         );
       } else {
         salesDebit = addMoneyStrings(salesDebit, line.debit);
@@ -239,7 +239,7 @@ function BillSummary({
   bill: BillDetail;
   showInayatBreakdown?: boolean;
 }) {
-  const showBreakdown = bill.inayat_sale_enabled && showInayatBreakdown;
+  const showBreakdown = bill.status === "draft" && showInayatBreakdown;
   const negative = bill.net_amount.startsWith("-");
   const traderName = `${bill.trader.name}${bill.trader.marka ? ` (${bill.trader.marka})` : ""}`;
   const message = negative
@@ -253,12 +253,12 @@ function BillSummary({
       {showBreakdown && (
         <>
           <div className="flex justify-between">
-            <span className="text-zinc-500"><Bi k="billpage.actualSalesRate2" /></span>
+            <span className="text-zinc-500"><Bi k="billpage.grossAmount" /></span>
             <span className="tabular-nums">{formatPKR(bill.actual_sales_total)}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-zinc-500"><Bi k="billpage.inayatSale" /></span>
-            <span className="tabular-nums">{formatPKR(bill.inayat_sale_total)}</span>
+            <span className="tabular-nums">+{formatPKR(bill.inayat_sale_total)}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-zinc-500"><Bi k="billpage.grossShownToTrader" /></span>
@@ -297,10 +297,12 @@ function BillSummary({
           {formatPKR(bill.net_amount)}
         </span>
       </div>
+      {showBreakdown && (
       <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
         <span><Bi k="billpage.laagaInternal" /></span>
         <span className="tabular-nums">{formatPKR(bill.laaga_amount)}</span>
       </div>
+      )}
       {bill.due && (
         <>
           <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
@@ -313,22 +315,6 @@ function BillSummary({
             <span className="text-zinc-500"><Bi k="billpage.outstanding" /></span>
             <span className="tabular-nums">
               {formatPKR(bill.due.outstanding_amount)}
-            </span>
-          </div>
-        </>
-      )}
-      {bill.purchaser_collection && (
-        <>
-          <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
-            <span><Bi k="billpage.purchaserPaid" /></span>
-            <span className="tabular-nums">
-              {formatPKR(bill.purchaser_collection.paid_amount)}
-            </span>
-          </div>
-          <div className="flex justify-between font-semibold">
-            <span className="text-zinc-500"><Bi k="billpage.purchaserOutstanding" /></span>
-            <span className="tabular-nums">
-              {formatPKR(bill.purchaser_collection.outstanding_amount)}
             </span>
           </div>
         </>
@@ -460,7 +446,7 @@ function ItemRow({
           <input
             className={`${input} text-right tabular-nums`}
             inputMode="decimal"
-            value={rate}
+            value={editable ? rate : item.rate_with_inayat ?? item.rate}
             disabled={!editable}
             onChange={(e) => setRate(e.target.value)}
             onBlur={save}
@@ -473,7 +459,7 @@ function ItemRow({
           />
         </td>
         <td className="whitespace-nowrap px-2 py-1 text-right font-medium tabular-nums">
-          {formatPKR(item.amount)}
+          {formatPKR(editable ? item.amount : item.displayed_sales_amount)}
         </td>
         <td className="whitespace-nowrap px-2 py-1 text-right">
           {editable && (
@@ -557,7 +543,7 @@ function NewItemRow({
 
   return (
     <>
-      <tr className="bg-zinc-50/60 dark:bg-zinc-950/40">
+      <tr className="bg-surface-muted">
         <td className="px-2 py-2">
           <select
             className={`${input} mb-1`}
@@ -951,7 +937,7 @@ function DeductionColumns({
     byType.set(deduction.deduction_type_id, rows);
   }
   const rowLabel = cn(
-    "sticky left-0 z-10 bg-white px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400"
+    "sticky left-0 z-10 bg-surface px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-foreground"
   );
 
   return (
@@ -970,7 +956,7 @@ function DeductionColumns({
               <th className={rowLabel}><Bi k="billpage.deductionType" layout="stacked" /></th>
               {columns.map((type) => (
                 <th key={type.id} className="min-w-[150px] px-3 py-2 text-right font-medium">
-                  <span className="block normal-case text-zinc-900 dark:text-zinc-100">
+                  <span className="block normal-case text-foreground">
                     {type.name}
                   </span>
                   <span className="mt-0.5 block text-[10px] font-normal normal-case text-zinc-400">
@@ -1004,7 +990,7 @@ function DeductionColumns({
               })}
               <td className="px-3 py-2 text-right text-zinc-400">â€”</td>
             </tr>
-            <tr className="bg-zinc-50/60 dark:bg-zinc-950/40">
+            <tr className="bg-surface-muted">
               <th className={rowLabel}><Bi k="billpage.calculatedAmount" layout="stacked" /></th>
               {columns.map((type) => (
                 <td key={type.id} className="px-3 py-2 text-right font-medium tabular-nums">
@@ -1034,6 +1020,9 @@ function AccountingTab({ bill }: { bill: BillDetail }) {
       <p className="text-sm text-zinc-500"><Bi k="billpage.noJournal" /></p>
     );
   }
+  const lines = billPostingLines(
+    entry.lines.map((line) => ({ ...line, note: line.line_note }))
+  );
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -1052,8 +1041,8 @@ function AccountingTab({ bill }: { bill: BillDetail }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {entry.lines.map((line) => (
-              <tr key={line.id}>
+            {lines.map((line, index) => (
+              <tr key={index}>
                 <td className="px-2 py-2">
                   <span className="font-mono text-xs text-zinc-500">
                     {line.account_code}
@@ -1065,7 +1054,7 @@ function AccountingTab({ bill }: { bill: BillDetail }) {
                     </span>
                   ) : null}
                 </td>
-                <td className="px-2 py-2 text-zinc-500">{line.line_note ?? "-"}</td>
+                <td className="px-2 py-2 text-zinc-500">{line.note ?? "-"}</td>
                 <td className="px-2 py-2 text-right tabular-nums">
                   {formatPKR(line.debit)}
                 </td>
@@ -1079,6 +1068,13 @@ function AccountingTab({ bill }: { bill: BillDetail }) {
       </div>
     </div>
   );
+}
+
+function billHistoryField(key: string, value: unknown) {
+  if (/inayat|laaga|purchaser|^(payment_type|cash_sales_total|credit_sales_total|actual_sales_.*|journal_entry)$/i.test(key)) {
+    return undefined;
+  }
+  return value;
 }
 
 function HistoryTab({ billId }: { billId: string }) {
@@ -1103,7 +1099,7 @@ function HistoryTab({ billId }: { billId: string }) {
         <details key={row.id} className="py-2">
           <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm">
             <span>
-              <span className="font-medium capitalize">{row.action}</span>{" "}
+              <span className="font-medium capitalize">{/inayat|laaga|purchaser/i.test(row.action) ? "Update" : row.action}</span>{" "}
               <span className="text-zinc-500">{row.entity_type}</span>
             </span>
             <span className="text-xs text-zinc-500">
@@ -1113,14 +1109,14 @@ function HistoryTab({ billId }: { billId: string }) {
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <div>
               <div className={label}><Bi k="billpage.before" /></div>
-              <pre className="max-h-48 overflow-auto rounded bg-zinc-50 p-2 text-xs dark:bg-zinc-950">
-                {row.old_data ? JSON.stringify(row.old_data, null, 2) : "-"}
+              <pre className="max-h-48 overflow-auto rounded bg-surface-muted p-2 text-xs">
+                {row.old_data ? JSON.stringify(row.old_data, billHistoryField, 2) : "-"}
               </pre>
             </div>
             <div>
               <div className={label}><Bi k="billpage.after" /></div>
-              <pre className="max-h-48 overflow-auto rounded bg-zinc-50 p-2 text-xs dark:bg-zinc-950">
-                {row.new_data ? JSON.stringify(row.new_data, null, 2) : "-"}
+              <pre className="max-h-48 overflow-auto rounded bg-surface-muted p-2 text-xs">
+                {row.new_data ? JSON.stringify(row.new_data, billHistoryField, 2) : "-"}
               </pre>
             </div>
           </div>
@@ -1846,12 +1842,11 @@ export function BillDetailView({ billId }: { billId: string }) {
   );
   const [directionError, setDirectionError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [purchaserError, setPurchaserError] = useState<string | null>(null);
-  const [ledgerMessage, setLedgerMessage] = useState<string | null>(null);
 
   const [recordOpen, setRecordOpen] = useState(false);
   const [reverseTarget, setReverseTarget] = useState<Payment | null>(null);
 
+  const [groups, setGroups] = useState<BuyerGroup[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [preview, setPreview] = useState<PostingPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -1901,37 +1896,20 @@ export function BillDetailView({ billId }: { billId: string }) {
     },
   });
 
-  const changePurchaser = useMutation({
-    mutationFn: (purchaser: Purchaser | null) =>
-      updateBill(id as string, { purchaser_id: purchaser?.id ?? null }),
-    onSuccess: (updated) => {
-      setPurchaserError(null);
-      queryClient.setQueryData<BillDetail>(["bill", id], (old) =>
-        old ? { ...old, ...updated } : old
-      );
-      queryClient.invalidateQueries({ queryKey: ["bills"] });
-    },
-    onError: (err) => {
-      setPurchaserError(
-        err instanceof ApiError ? err.message : biText("billpage.couldNotChangePurchaser")
-      );
-    },
-  });
+  function refreshSales() {
+    for (const key of ["purchasers", "buyers-summary", "purchaser-statement", "daily-sales-report",
+      "report-daily-cash", "cash-book", "dashboard", "stock-products", "stock-product-ledger", "bill-purchaser-summary"]) {
+      queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  }
 
   const confirm = useMutation({
-    mutationFn: () => confirmBill(id as string),
-    onSuccess: (result) => {
+    mutationFn: () => confirmBill(id, saleInputs(groups)),
+    onSuccess: () => {
+      refreshSales();
+      setGroups([]);
       setConfirmOpen(false);
       setActionError(null);
-      setLedgerMessage(
-        result.purchaser_entries?.length
-          ? biText("billpage.postedToPurchasers").replace("{count}", String(result.purchaser_entries.length))
-          : result.purchaser_entry
-            ? biText("billpage.addedToLedger")
-                .replace("{name}", result.bill.purchaser_name ?? bill?.purchaser_name ?? biText("billpage.purchaser"))
-                .replace("{amount}", formatPKR(result.purchaser_entry.debit))
-            : null
-      );
       queryClient.invalidateQueries({ queryKey: ["bill", id] });
       queryClient.invalidateQueries({ queryKey: ["bills"] });
       queryClient.invalidateQueries({ queryKey: ["traders"] });
@@ -1944,15 +1922,11 @@ export function BillDetailView({ billId }: { billId: string }) {
 
   const voidMutation = useMutation({
     mutationFn: () => voidBill(id as string, voidReason.trim()),
-    onSuccess: (result) => {
+    onSuccess: () => {
+      refreshSales();
       setVoidOpen(false);
       setVoidReason("");
       setVoidError(null);
-      setLedgerMessage(
-        result.purchaser_reversal
-          ? biText("billpage.reversalPostedToLedger").replace("{name}", result.bill.purchaser_name ?? bill?.purchaser_name ?? biText("billpage.purchaser"))
-          : null
-      );
       queryClient.invalidateQueries({ queryKey: ["bill", id] });
       queryClient.invalidateQueries({ queryKey: ["bills"] });
       queryClient.invalidateQueries({ queryKey: ["traders"] });
@@ -1972,7 +1946,7 @@ export function BillDetailView({ billId }: { billId: string }) {
       queryClient.setQueryData<BillDetail>(["bill", id], (old) =>
         old ? { ...old, ...updated } : old
       );
-      setPreview(await getPostingPreview(id as string));
+      setPreview(await getPostingPreview(id, saleInputs(groups)));
     } catch (err) {
       setActionError(
         err instanceof ApiError ? err.message : biText("billpage.couldNotLoadPostingPreview")
@@ -1998,12 +1972,7 @@ export function BillDetailView({ billId }: { billId: string }) {
     applyWriteResult(queryClient, bill.id, result, removedId);
 
   return (
-    <div className="space-y-4">
-      {ledgerMessage && (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-          {ledgerMessage}
-        </div>
-      )}
+    <div className="space-y-4 text-foreground [&_.text-zinc-400]:text-text-secondary [&_.text-zinc-500]:text-foreground/80 [&_.text-zinc-600]:text-foreground/85 [&_input:disabled]:text-foreground [&_select:disabled]:text-foreground">
       <section className={card}>
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -2031,7 +2000,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 {bill.trader.phone ? ` Â· ${bill.trader.phone}` : ""}
               </span>
             </div>
-            {bill.vehicle_id ? (
+            {bill.vehicle_id && (
               <div className="mt-4 grid max-w-xl gap-2 text-sm sm:grid-cols-3">
                 <div>
                   <div className="text-xs font-medium text-zinc-500">
@@ -2062,49 +2031,6 @@ export function BillDetailView({ billId }: { billId: string }) {
                       : "â€”"}
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div className="mt-4 max-w-xl">
-                {editable ? (
-                  <>
-                    <PurchaserCombobox
-                      value={
-                        bill.purchaser_id
-                          ? {
-                              id: bill.purchaser_id,
-                              code: bill.purchaser_code ?? "",
-                              name: bill.purchaser_name ?? biText("billpage.purchaser"),
-                            }
-                          : null
-                      }
-                      onChange={(purchaser) =>
-                        changePurchaser.mutate(purchaser)
-                      }
-                      disabled={changePurchaser.isPending}
-                    />
-                    {purchaserError && (
-                      <p className="mt-1 text-xs text-red-600">
-                        {purchaserError}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <div>
-                    <div className="text-xs font-medium text-zinc-500">
-                      <Bi k="billpage.purchaser" />
-                    </div>
-                    {bill.purchaser_id ? (
-                      <Link
-                        className="text-sm font-medium text-emerald-700 underline dark:text-emerald-400"
-                        href={`/ledgers/purchasers/${bill.purchaser_id}`}
-                      >
-                        {bill.purchaser_code} Â· {bill.purchaser_name}
-                      </Link>
-                    ) : (
-                      <div className="text-sm text-zinc-500">â€”</div>
-                    )}
-                  </div>
-                )}
               </div>
             )}
             {bill.notes && (
@@ -2172,20 +2098,16 @@ export function BillDetailView({ billId }: { billId: string }) {
 
       {bill.status === "confirmed" && <BillDocumentActions bill={bill} />}
 
-      <LaagaSection
+      {editable && <LaagaSection
         key={`${bill.laaga_enabled}:${bill.laaga_rate}:${bill.laaga_unit}`}
         bill={bill}
         editable={editable}
-      />
+      />}
 
       {bill.vehicle_id ? (
         <>
-          <VehicleIncomingSection bill={bill} editable={Boolean(editable)} />
-          <VehicleBillSalesSection
-            bill={bill}
-            editable={Boolean(editable)}
-            onChanged={onItemChanged}
-          />
+          <VehicleIncomingSection bill={bill} editable={editable} />
+          {editable && <VehicleBillSalesSection items={bill.items} groups={groups} onChange={setGroups} />}
         </>
       ) : (
       <section className={card}>
@@ -2244,7 +2166,7 @@ export function BillDetailView({ billId }: { billId: string }) {
         onChanged={(result) => applyWriteResult(queryClient, bill.id, result)}
       />
 
-      {!confirmOpen && (
+      {editable && !confirmOpen && (
         <InayatSection
           bill={bill}
           onChanged={(result) => applyWriteResult(queryClient, bill.id, result)}
@@ -2252,10 +2174,10 @@ export function BillDetailView({ billId }: { billId: string }) {
       )}
 
       {editable ? (
-        <div className="sticky bottom-0 z-10 -mx-4 border-t border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+        <div className="sticky bottom-0 z-10 -mx-4 border-t border-zinc-200 bg-surface px-4 py-3 text-foreground">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0 flex-1">
-              <BillSummary bill={bill} showInayatBreakdown={!confirmOpen} />
+              <BillSummary bill={bill} />
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -2266,7 +2188,7 @@ export function BillDetailView({ billId }: { billId: string }) {
               >
                 {recalc.isPending ? <Bi k="billpage.recalculating" layout="stacked" /> : <Bi k="billpage.recalculate" layout="stacked" />}
               </button>
-              <button type="button" className={btnPrimary} onClick={openConfirm}>
+              <button type="button" className={btnPrimary} disabled={!!saleError(groups, bill.items)} onClick={openConfirm}>
                 <Bi k="billpage.saveAndConfirm" layout="stacked" />
               </button>
             </div>
@@ -2301,7 +2223,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 className={cn(
                   "px-3 py-2 text-sm font-medium",
                   tab === "accounting"
-                    ? "border-b-2 border-emerald-500 text-zinc-900 dark:text-white"
+                    ? "border-b-2 border-emerald-500 text-foreground"
                     : "text-zinc-500"
                 )}
                 onClick={() => setTab("accounting")}
@@ -2313,7 +2235,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 className={cn(
                   "px-3 py-2 text-sm font-medium",
                   tab === "payments"
-                    ? "border-b-2 border-emerald-500 text-zinc-900 dark:text-white"
+                    ? "border-b-2 border-emerald-500 text-foreground"
                     : "text-zinc-500"
                 )}
                 onClick={() => setTab("payments")}
@@ -2325,7 +2247,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                 className={cn(
                   "px-3 py-2 text-sm font-medium",
                   tab === "history"
-                    ? "border-b-2 border-emerald-500 text-zinc-900 dark:text-white"
+                    ? "border-b-2 border-emerald-500 text-foreground"
                     : "text-zinc-500"
                 )}
                 onClick={() => setTab("history")}
@@ -2358,6 +2280,7 @@ export function BillDetailView({ billId }: { billId: string }) {
             </div>
             <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
               <BillSummary bill={bill} />
+              <BuyerTotals groups={groups} />
 
               <div>
                 <div className={label}><Bi k="billpage.postingPreview" /></div>
@@ -2375,7 +2298,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                        {confirmationPreviewLines(preview.lines).map((line, index) => (
+                        {billPostingLines(preview.lines).map((line, index) => (
                           <tr key={`${line.account_id}-${index}`}>
                             <td className="px-2 py-2">
                               {line.account_code && (

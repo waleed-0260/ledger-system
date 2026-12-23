@@ -11,7 +11,7 @@ import { btnGhost, btnPrimary, btnSecondary, cn } from "./ui";
 function ThemeToggle({ className }: { className?: string }) {
   const { theme, toggle } = useTheme();
   return (
-    <button type="button" onClick={toggle} className={cn(btnSecondary, "h-9 w-9 px-0", className)} aria-label="Toggle theme" title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+    <button type="button" onClick={toggle} className={cn(btnSecondary, "size-10 shrink-0 px-0!", className)} aria-label="Toggle theme" title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
       {theme === "dark" ? (
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.22 4.22l1.77 1.77M17.01 17.01l1.77 1.77M2 12h2.5M19.5 12H22M4.22 19.78l1.77-1.77M17.01 6.99l1.77-1.77"/></svg>
       ) : (
@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
       <div className="flex min-h-screen">
-        <aside className={cn("sticky top-0 hidden h-screen shrink-0 flex-col border-r border-white/10 bg-sidebar text-sidebar-foreground lg:flex", collapsed ? "w-[88px]" : "w-[280px]")}>
+        <aside className={cn("print:hidden! sticky top-0 hidden h-screen shrink-0 flex-col border-r border-white/10 bg-sidebar text-sidebar-foreground lg:flex", collapsed ? "w-[88px]" : "w-[280px]")}>
           <div className={cn("flex h-[72px] items-center border-b border-white/10 px-5", collapsed && "justify-center px-3")}>
             <Brand collapsed={collapsed} />
           </div>
@@ -89,9 +89,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 border-b border-border-main/80 bg-background/90 backdrop-blur">
+          <header className="print:hidden sticky top-0 z-30 border-b border-border-main/80 bg-background/90 backdrop-blur">
             <div className="flex h-[72px] items-center gap-3 px-4 sm:px-6">
-              <button type="button" className={cn(btnSecondary, "h-10 w-10 px-0 lg:hidden")} onClick={() => setMobileOpen(true)} aria-label="Open menu">
+              <button type="button" className={cn(btnSecondary, "size-10 shrink-0 px-0! lg:hidden")} onClick={() => setMobileOpen(true)} aria-label="Open menu">
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
               </button>
               <div className="min-w-0">
@@ -102,16 +102,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
               <div className="ml-auto flex items-center gap-2">
                 <ThemeToggle />
-                <Link href="/transactions/new" className={cn(btnPrimary, "hidden sm:inline-flex")}>
+                <Link href="/transactions/new" className={cn(btnPrimary, "max-sm:hidden!")}>
                   <Bi k="navx.newTransaction" layout="inline" />
                 </Link>
-                <Link href="/transactions/new" className={cn(btnPrimary, "h-10 w-10 px-0 sm:hidden")} aria-label="New transaction">
+                <Link href="/transactions/new" className={cn(btnPrimary, "size-10 shrink-0 px-0! sm:hidden!")} aria-label="New transaction">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 5v14M5 12h14"/></svg>
                 </Link>
               </div>
             </div>
           </header>
-          <main className="flex-1 px-4 py-6 sm:px-6 sm:py-8">
+          <main className="min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-6 print:p-0">
             <div className="mx-auto w-full max-w-[1600px]">{children}</div>
           </main>
         </div>

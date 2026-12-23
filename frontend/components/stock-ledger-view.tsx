@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useLocalDate } from "@/lib/use-local-date";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTraders } from "@/lib/api/traders";
 import type { Trader } from "@/lib/api/types";
@@ -22,12 +23,6 @@ import { Pagination } from "./pagination";
 
 const PAGE_SIZE = 20;
 const NEW_PRODUCT = "__new__";
-
-function todayISO(): string {
-  const now = new Date(); // prerender-safe in effect/init only
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-}
 
 function StockSetupForm() {
   const queryClient = useQueryClient();
@@ -54,8 +49,7 @@ function StockSetupForm() {
   const [threshold, setThreshold] = useState("");
   const [traderId, setTraderId] = useState("");
   const [vehicleNo, setVehicleNo] = useState("");
-  const [receivedDate, setReceivedDate] = useState("");
-  useEffect(() => { setReceivedDate((v) => v || todayISO()); }, []);
+  const [receivedDate, setReceivedDate] = useLocalDate();
   const [quantity, setQuantity] = useState("");
   const [result, setResult] = useState<StockReceivingResult | null>(null);
   const [createdName, setCreatedName] = useState<string | null>(null);

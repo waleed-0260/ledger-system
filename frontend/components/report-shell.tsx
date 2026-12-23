@@ -19,6 +19,7 @@ import { reportLabels } from "../lib/i18n/reports";
 export type ReportPreset =
   | "today"
   | "yesterday"
+  | "last-seven-days"
   | "this-cycle"
   | "last-cycle"
   | "custom";
@@ -65,6 +66,7 @@ export function ReportShell({
   empty = false,
   children,
 }: ReportShellProps) {
+  const invalid = !!from && !!to && from > to;
   const [preset, setPreset] = useState<ReportPreset>(initialPreset);
   const queryClient = useQueryClient();
   const settingsQuery = useQuery({
@@ -91,6 +93,8 @@ export function ReportShell({
     } else if (nextPreset === "yesterday") {
       const yesterday = shiftDate(today, -1);
       range = { from: yesterday, to: yesterday };
+    } else if (nextPreset === "last-seven-days") {
+      range = { from: shiftDate(today, -6), to: today };
     } else if (nextPreset === "this-cycle" && startWeekday !== undefined) {
       range = getSixDayCycle(today, startWeekday);
     } else if (nextPreset === "last-cycle" && startWeekday !== undefined) {
@@ -110,6 +114,7 @@ export function ReportShell({
   const presetButtons: { key: ReportPreset; label: ReactNode; disabled?: boolean }[] = [
     { key: "today", label: <Bi k="date.today" layout="stacked" /> },
     { key: "yesterday", label: <Bi k="date.yesterday" layout="stacked" /> },
+    { key: "last-seven-days", label: "Last 7 days" },
     {
       key: "this-cycle",
       label: labels.thisCycle,
@@ -125,23 +130,43 @@ export function ReportShell({
 
   return (
     <div className="report-shell space-y-4">
-      <header className="space-y-1">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="text-sm text-zinc-500">{description}</p>}
+        {description && <p className="text-sm text-text-secondary">{description}</p>}
+        <p className="hidden print:block">{from || "Start"} to {to || "Present"}</p>
+        </div>
+          <div className="report-print-hide grid grid-cols-2 gap-2 max-sm:w-full [&_.bi]:items-center [&_.bi-en]:whitespace-nowrap">
+            <button
+              type="button"
+              className="flex items-center justify-center gap-1.5 rounded-lg px-1 sm:px-3 py-2 text-xs font-semibold border bg-surface hover:bg-surface-muted"
+              onClick={() => window.print()}
+            >
+              <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM16 11h2"/></svg><Bi k="report.print" layout="stacked" />
+            </button>
+            <button
+              type="button"
+              title={labels.pdfHint}
+              className="flex items-center justify-center gap-1.5 rounded-lg px-1 sm:px-3 py-2 text-xs font-semibold bg-primary-green text-white hover:bg-emerald-800"
+              onClick={() => window.print()}
+            >
+              <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><Bi k="report.download" layout="stacked" />
+            </button>
+          </div>
       </header>
 
-      <section className="report-print-hide space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex flex-wrap gap-2" aria-label={labels.datePresets}>
+      <section className="report-print-hide space-y-3 rounded-xl border bg-surface p-3 shadow-sm sm:p-4">
+        <div className="grid grid-cols-3 gap-1.5 md:grid-cols-6 [&_.bi]:items-center" aria-label={labels.datePresets}>
           {presetButtons.map((item) => (
             <button
               key={item.key}
               type="button"
               disabled={item.disabled}
               aria-pressed={preset === item.key}
-              className={`rounded-md border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`flex items-center justify-center rounded-lg border px-1 py-2 text-xs font-semibold sm:text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
                 preset === item.key
                   ? "border-emerald-700 bg-emerald-700 text-white"
-                  : "border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  : "border-border-main bg-surface-muted text-foreground hover:bg-primary-green-soft"
               }`}
               onClick={() => applyPreset(item.key)}
             >
@@ -150,30 +175,30 @@ export function ReportShell({
           ))}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="grid gap-1 text-sm">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 max-sm:[&_.bi]:flex-col max-sm:[&_.bi-sep]:hidden">
+          <label className="grid min-w-0 content-end gap-1 text-xs font-medium text-text-secondary">
             <span><Bi k="report.dateFrom" /></span>
             <input
               type="date"
               value={from}
-              className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+              className="h-10 w-full min-w-0 rounded-lg border bg-surface px-2 text-sm text-foreground focus:ring-2 focus:ring-emerald-500 dark:border-zinc-700"
               onChange={(event) =>
                 updateDateRange({ from: event.target.value, to })
               }
             />
           </label>
-          <label className="grid gap-1 text-sm">
+          <label className="grid min-w-0 content-end gap-1 text-xs font-medium text-text-secondary">
             <span><Bi k="report.dateTo" /></span>
             <input
               type="date"
               value={to}
-              className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+              className="h-10 w-full min-w-0 rounded-lg border bg-surface px-2 text-sm text-foreground focus:ring-2 focus:ring-emerald-500 dark:border-zinc-700"
               onChange={(event) =>
                 updateDateRange({ from, to: event.target.value })
               }
             />
           </label>
-          <label className="grid gap-1 text-sm">
+          <label className="col-span-2 grid min-w-0 content-end gap-1 text-xs font-medium text-text-secondary sm:col-span-1">
             <span>{labels.cycleStartWeekday}</span>
             <select
               value={startWeekday ?? 1}
@@ -181,7 +206,7 @@ export function ReportShell({
                 settingsQuery.isPending || settingsQuery.isError ||
                 settingsMutation.isPending
               }
-              className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 disabled:opacity-50 dark:border-zinc-700"
+              className="h-10 w-full min-w-0 rounded-lg border bg-surface px-2 text-sm text-foreground focus:ring-2 focus:ring-emerald-500 disabled:opacity-50 dark:border-zinc-700"
               onChange={(event) =>
                 settingsMutation.mutate(Number(event.target.value))
               }
@@ -193,23 +218,7 @@ export function ReportShell({
               ))}
             </select>
           </label>
-          <div className="flex flex-wrap items-end gap-2">
-            <button
-              type="button"
-              className="rounded-md border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-              onClick={() => window.print()}
-            >
-              <Bi k="report.print" layout="stacked" />
-            </button>
-            <button
-              type="button"
-              title={labels.pdfHint}
-              className="rounded-md border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-              onClick={() => window.print()}
-            >
-              <Bi k="report.download" layout="stacked" />
-            </button>
-          </div>
+
         </div>
 
         {settingsQuery.isError && (
@@ -220,7 +229,7 @@ export function ReportShell({
           </p>
         )}
         {settingsMutation.isPending && (
-          <p role="status" className="text-sm text-zinc-500">
+          <p role="status" className="text-sm text-text-secondary">
             {labels.savingSettings}
           </p>
         )}
@@ -234,7 +243,7 @@ export function ReportShell({
       </section>
 
       <section className="report-shell-content space-y-4">
-        {loading ? (
+        {invalid ? <p role="alert" className="rounded-xl border bg-surface p-4 text-danger">Choose an end date on or after the start date.</p> : loading ? (
           <p role="status" className="rounded-lg border border-zinc-200 bg-white p-4 text-sm dark:border-zinc-800 dark:bg-zinc-900">
             <Bi k="state.loading" />
           </p>
@@ -243,7 +252,7 @@ export function ReportShell({
             {error}
           </p>
         ) : empty ? (
-          <p className="rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
+          <p className="rounded-lg border border-zinc-200 bg-white p-4 text-sm text-text-secondary dark:border-zinc-800 dark:bg-zinc-900">
             <Bi k="state.noRecords" />
           </p>
         ) : (

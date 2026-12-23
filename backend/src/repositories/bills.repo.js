@@ -442,7 +442,7 @@ async function purchaserSummary(db, billId) {
                    THEN bi.quantity ELSE 0 END
             ), 0)::text AS nags,
             COALESCE(SUM(bi.displayed_sales_amount), 0)::text AS displayed_amount
-       FROM bill_items bi
+       FROM v_bill_sales_lines bi
        LEFT JOIN purchasers p ON p.id = bi.purchaser_id
       WHERE bi.bill_id = $1::bigint
       GROUP BY COALESCE(bi.payment_type::text, 'cash'),

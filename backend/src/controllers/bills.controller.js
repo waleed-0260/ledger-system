@@ -5,6 +5,7 @@ const { conflict } = require("../lib/errors");
 const service = require("../services/bills.service");
 const {
   idSchema,
+  billSalesSchema,
   createBillSchema,
   updateBillSchema,
   listBillsQuerySchema,
@@ -139,12 +140,14 @@ const recalculate = asyncHandler(async (req, res) => {
 
 const postingPreview = asyncHandler(async (req, res) => {
   const id = parse(idSchema, req.params.id);
-  res.json(await service.postingPreview(id));
+  const { sales } = parse(billSalesSchema, req.body ?? {});
+  res.json(await service.postingPreview(id, sales));
 });
 
 const confirm = asyncHandler(async (req, res) => {
   const id = parse(idSchema, req.params.id);
-  res.json(await service.confirm(id, getActor(req)));
+  const { sales } = parse(billSalesSchema, req.body ?? {});
+  res.json(await service.confirm(id, getActor(req), sales));
 });
 
 const voidBill = asyncHandler(async (req, res) => {

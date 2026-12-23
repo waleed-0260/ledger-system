@@ -1,6 +1,5 @@
 ﻿"use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,28 +15,18 @@ import {
   type StockProduct,
   type StockUnit,
 } from "@/lib/api/stock";
-import type { Purchaser } from "@/lib/api/purchasers";
 import type {
   BillDetail,
   BillIncomingWriteResult,
-  BillPaymentType,
   InayatMethod,
   VehicleIncomingItem,
 } from "@/lib/api/types";
 import { ApiError } from "@/lib/api/client";
 import { formatDate, formatPKR } from "@/lib/format";
 import { Bi, biText } from "@/lib/i18n/bi";
-import { PurchaserCombobox } from "./purchaser-combobox";
 import { btnDanger, btnPrimary, btnSecondary, card, input, label } from "./ui";
 
 const CUSTOM_PRODUCT = "__custom__";
-
-type IncomingGroup = {
-  key: string;
-  paymentType: BillPaymentType;
-  purchaserId: string | null;
-  items: VehicleIncomingItem[];
-};
 
 type IncomingDraft = {
   key: number;
@@ -77,25 +66,6 @@ function emptyRow(defaultUnit: string, key: number): IncomingDraft {
     quantity: "",
     rate: "",
   };
-}
-
-function groupIncoming(items: VehicleIncomingItem[]): IncomingGroup[] {
-  const grouped = new Map<string, IncomingGroup>();
-  for (const item of items) {
-    const paymentType = item.payment_type === "credit" ? "credit" : "cash";
-    const purchaserId = paymentType === "credit" ? item.purchaser_id : null;
-    const key =
-      paymentType === "cash"
-        ? "cash"
-        : `credit:${purchaserId ?? `missing:${item.id}`}`;
-    const existing = grouped.get(key);
-    if (existing) {
-      existing.items.push(item);
-    } else {
-      grouped.set(key, { key, paymentType, purchaserId, items: [item] });
-    }
-  }
-  return [...grouped.values()];
 }
 
 function IncomingRow({
@@ -222,10 +192,11 @@ function IncomingRow({
             />
           ) : (
             <div className="text-right tabular-nums">
-              {item.rate != null ? formatPKR(item.rate) : "—"}
+              {item.rate_with_inayat != null ? formatPKR(item.rate_with_inayat) : "?"}
             </div>
           )}
         </td>
+        {editable && <>
         <td className="w-36 px-2 py-2">
           {editable ? (
             <select
@@ -273,6 +244,7 @@ function IncomingRow({
         <td className="w-28 px-2 py-2 text-right tabular-nums">
           {formatPKR(item.inayat_sale_amount)}
         </td>
+        </>}
         <td className="w-32 px-2 py-2 text-right font-medium tabular-nums">
           {formatPKR(item.displayed_sales_amount)}
         </td>
@@ -306,8 +278,6 @@ function IncomingRow({
 
 function NewIncomingRow({
   billId,
-  paymentType,
-  purchaserId,
   products,
   units,
   defaultUnit,
@@ -315,11 +285,8 @@ function NewIncomingRow({
   onAdded,
   onCancel,
   onComplete,
-  onSavingChange,
 }: {
   billId: string;
-  paymentType: BillPaymentType;
-  purchaserId: string | null;
   products: StockProduct[];
   units: StockUnit[];
   defaultUnit: string;
@@ -327,7 +294,6 @@ function NewIncomingRow({
   onAdded: (result: BillIncomingWriteResult) => void;
   onCancel: () => void;
   onComplete: () => void;
-  onSavingChange: (saving: boolean) => void;
 }) {
   const [nextKey, setNextKey] = useState(1);
   const [rows, setRows] = useState<IncomingDraft[]>([emptyRow(defaultUnit, 0)]);
@@ -356,10 +322,6 @@ function NewIncomingRow({
       setError("Add at least one product with quantity.");
       return;
     }
-    if (paymentType === "credit" && !purchaserId) {
-      setError("Select a purchaser for credit sales.");
-      return;
-    }
     for (const row of entered) {
       const isCustom = row.productId === CUSTOM_PRODUCT;
       const product = nagProducts.find((candidate) => candidate.id === row.productId);
@@ -384,7 +346,6 @@ function NewIncomingRow({
       }
     }
     setSaving(true);
-    onSavingChange(true);
     setError(null);
     const submittedKeys = new Set<number>();
     let completed = false;
@@ -397,8 +358,6 @@ function NewIncomingRow({
           unit: isCustom ? row.customUnit.trim() || defaultUnit : product!.unit_code,
           quantity: row.quantity.trim(),
           rate: row.rate.trim() || "0",
-          payment_type: paymentType,
-          purchaser_id: paymentType === "credit" ? purchaserId : null,
         };
         const result = await addIncomingItem(
           billId,
@@ -417,7 +376,6 @@ function NewIncomingRow({
       setError(err instanceof ApiError ? err.message : "Could not add incoming goods.");
     } finally {
       setSaving(false);
-      onSavingChange(false);
       if (completed) onComplete();
     }
   }
@@ -627,10 +585,6 @@ export function VehicleIncomingSection({
   const queryClient = useQueryClient();
   const items = bill.vehicle_incoming_items ?? [];
   const [addProductOpen, setAddProductOpen] = useState(false);
-  const [newPaymentType, setNewPaymentType] = useState<BillPaymentType>("cash");
-  const [newPurchaser, setNewPurchaser] = useState<Purchaser | null>(null);
-  const [addingProduct, setAddingProduct] = useState(false);
-  const [groupErrors, setGroupErrors] = useState<Record<string, string>>({});
 
   const stockProducts = useQuery({
     queryKey: ["stock-products", "vehicle-bill-incoming"],
@@ -650,125 +604,13 @@ export function VehicleIncomingSection({
     units[0]?.code ??
     "nag";
 
-  const groups = groupIncoming(items);
-  const creditGroups = groups.filter((group) => group.paymentType === "credit");
-  const cashGroup = groups.find((group) => group.key === "cash");
-
   function onChanged(result: BillIncomingWriteResult) {
     applyIncomingWriteResult(queryClient, bill.id, result);
     queryClient.invalidateQueries({ queryKey: ["stock-products"] });
   }
 
-  async function updateGroupPurchaser(
-    group: IncomingGroup,
-    purchaser: Purchaser | null
-  ) {
-    if (!editable || group.paymentType !== "credit") return;
-    if (
-      purchaser &&
-      group.items.every((item) => item.purchaser_id === purchaser.id)
-    ) {
-      return;
-    }
-    try {
-      for (const item of group.items) {
-        onChanged(
-          await updateIncomingItem(bill.id, item.id, {
-            payment_type: purchaser ? "credit" : "cash",
-            purchaser_id: purchaser?.id ?? null,
-          })
-        );
-      }
-      setGroupErrors((errors) => {
-        const next = { ...errors };
-        delete next[group.key];
-        return next;
-      });
-    } catch (err) {
-      queryClient.invalidateQueries({ queryKey: ["bill", bill.id] });
-      setGroupErrors((errors) => ({
-        ...errors,
-        [group.key]:
-          err instanceof ApiError
-            ? err.message
-            : biText("billpage.couldNotUpdatePurchaserGroup"),
-      }));
-    }
-  }
-
-  function renderGroupTable(group: IncomingGroup) {
-    const groupTotal = group.items.reduce(
-      (total, item) => total + Number(item.displayed_sales_amount),
-      0
-    );
-    const first = group.items[0];
-    const displayPurchaser = first
-      ? {
-          id: first.purchaser_id ?? "",
-          code: first.purchaser_code ?? first.purchaser_id ?? "",
-          name: first.purchaser_name ?? biText("billpage.purchaser"),
-        }
-      : null;
-
+  function renderProducts() {
     return (
-      <section
-        key={group.key}
-        className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-700"
-      >
-        <div className="mb-3 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <div className="min-w-0 flex-1">
-            {group.paymentType === "cash" ? (
-              <div>
-                <h3 className="font-medium"><Bi k="billpage.naqadSales" /></h3>
-                <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                  <Bi k="billpage.cash" />
-                </span>
-              </div>
-            ) : (
-              <>
-                <h3 className="mb-1 font-medium">
-                  {displayPurchaser?.name ?? biText("billpage.purchaserSales")}
-                </h3>
-                <span className="mb-2 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
-                  <Bi k="billpage.creditType" />
-                </span>
-                {editable ? (
-                  <PurchaserCombobox
-                    value={displayPurchaser}
-                    onChange={(value) => void updateGroupPurchaser(group, value)}
-                  />
-                ) : group.purchaserId ? (
-                  <div className="text-sm">
-                    <Link
-                      className="text-emerald-700 underline dark:text-emerald-400"
-                      href={`/ledgers/purchasers/${group.purchaserId}`}
-                    >
-                      {displayPurchaser?.code} · {displayPurchaser?.name}
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="text-sm text-red-600">
-                    <Bi k="billpage.creditSalesNeedPurchaser" />
-                  </div>
-                )}
-                {groupErrors[group.key] && (
-                  <p className="mt-1 text-xs text-red-600">
-                    {groupErrors[group.key]}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-          <div className="text-sm md:text-right">
-            <div className="text-xs text-zinc-500">
-              <Bi k="billpage.displayedAmount" />
-            </div>
-            <div className="font-semibold tabular-nums">
-              {formatPKR(groupTotal.toFixed(2))}
-            </div>
-          </div>
-        </div>
-
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -777,15 +619,17 @@ export function VehicleIncomingSection({
                 <th className="px-2 py-2 font-medium">Unit</th>
                 <th className="px-2 py-2 text-right font-medium">Nags</th>
                 <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.rate" layout="stacked" /></th>
+                {editable && <>
                 <th className="px-2 py-2 font-medium"><Bi k="billpage.method" layout="stacked" /></th>
                 <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.value" layout="stacked" /></th>
                 <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.inayatTotal" layout="stacked" /></th>
+                </>}
                 <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.displayedAmount" layout="stacked" /></th>
                 <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.actions" layout="stacked" /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {group.items.map((item) => (
+              {items.map((item) => (
                 <IncomingRow
                   key={`${item.id}:${item.bill_item_updated_at ?? ""}`}
                   billId={bill.id}
@@ -797,33 +641,21 @@ export function VehicleIncomingSection({
             </tbody>
           </table>
         </div>
-      </section>
     );
   }
-
-  const rateTotal = items.reduce((sum, item) => {
-    const n = Number(item.rate);
-    return sum +
-      (item.rate != null && String(item.rate).trim() !== "" && Number.isFinite(n)
-        ? n
-        : 0);
-  }, 0);
 
   return (
     <section className={`${card} p-4`}>
       <div className="flex flex-col gap-3 border-b border-zinc-200 pb-3 sm:flex-row sm:items-start sm:justify-between dark:border-zinc-800">
         <div>
           <h2 className="text-base font-semibold">Vehicle / Incoming goods</h2>
-          <p className="mt-1 text-xs text-zinc-500">
-            Incoming goods are the sale lines of this bill. Purchaser groups and Inayat are set here.
-          </p>
         </div>
         <div className="text-right">
           <div className="text-xs uppercase tracking-wide text-zinc-500">
             Gross amount
           </div>
           <div className="text-xl font-semibold tabular-nums">
-            {formatPKR(bill.gross_amount)}
+            {formatPKR(editable ? bill.actual_sales_total : bill.displayed_sales_total)}
           </div>
         </div>
       </div>
@@ -843,26 +675,6 @@ export function VehicleIncomingSection({
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-end gap-x-6 gap-y-1 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900/40">
-        <span className="text-zinc-600 dark:text-zinc-300">
-          Total rate: <span className="font-semibold tabular-nums">{formatPKR(rateTotal.toFixed(2))}</span>
-        </span>
-        <span className="text-zinc-600 dark:text-zinc-300">
-          Sum (qty × rate): <span className="font-semibold tabular-nums">{formatPKR(bill.actual_sales_total)}</span>
-        </span>
-        <span className="text-zinc-600 dark:text-zinc-300">
-          Inayat: <span className="font-semibold tabular-nums">{formatPKR(bill.inayat_sale_total)}</span>
-        </span>
-        <span className="text-zinc-600 dark:text-zinc-300">
-          Deductions: <span className="font-semibold tabular-nums">{formatPKR(bill.total_deductions)}</span>
-        </span>
-        <span className="text-zinc-600 dark:text-zinc-300">
-          Net: <span className="font-semibold tabular-nums">{formatPKR(bill.net_amount)}</span>
-        </span>
-        <span className="text-zinc-600 dark:text-zinc-300">
-          Laaga (per nag): <span className="font-semibold tabular-nums">{formatPKR(bill.laaga_amount)}</span>
-        </span>
-      </div>
 
       {editable && (
         <div className="mt-4">
@@ -877,15 +689,6 @@ export function VehicleIncomingSection({
           ) : (
             <section className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
               <h3 className="mb-3 text-sm font-semibold">Add incoming products</h3>
-              <div className="mb-3 grid gap-3 sm:grid-cols-2">
-                {newPaymentType === "credit" && (
-                  <PurchaserCombobox
-                    value={newPurchaser}
-                    onChange={setNewPurchaser}
-                    disabled={addingProduct}
-                  />
-                )}
-              </div>
               {stockProducts.isError && (
                 <p className="mb-3 text-sm text-red-600">
                   Product list unavailable. You can still add a new product.
@@ -893,8 +696,6 @@ export function VehicleIncomingSection({
               )}
               <NewIncomingRow
                 billId={bill.id}
-                paymentType={newPaymentType}
-                purchaserId={newPurchaser?.id ?? null}
                 products={products}
                 units={units}
                 defaultUnit={defaultUnit}
@@ -902,15 +703,10 @@ export function VehicleIncomingSection({
                 onAdded={onChanged}
                 onCancel={() => {
                   setAddProductOpen(false);
-                  setNewPaymentType("cash");
-                  setNewPurchaser(null);
                 }}
                 onComplete={() => {
                   setAddProductOpen(false);
-                  setNewPaymentType("cash");
-                  setNewPurchaser(null);
                 }}
-                onSavingChange={setAddingProduct}
               />
             </section>
           )}
@@ -918,9 +714,8 @@ export function VehicleIncomingSection({
       )}
 
       <div className="mt-4 space-y-3">
-        {creditGroups.map((group) => renderGroupTable(group))}
-        {cashGroup && renderGroupTable(cashGroup)}
-        {groups.length === 0 && !addProductOpen && (
+        {items.length > 0 && renderProducts()}
+        {items.length === 0 && !addProductOpen && (
           <p className="rounded-md border border-dashed border-zinc-300 px-3 py-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
             No incoming products yet. Select “Add product” to get started.
           </p>

@@ -73,12 +73,7 @@ function drawInfoBlock(doc: PdfDoc, bill: BillDetail, y: number): number {
     ["TRADER", traderName(bill)],
     ["TRADER CODE", bill.trader.trader_code],
     ["PHONE", bill.trader.phone ?? "-"],
-    [
-      bill.vehicle_id ? "VEHICLE" : "PURCHASER",
-      bill.vehicle_id
-        ? `${bill.vehicle?.vehicle_number ?? "-"}${bill.vehicle?.marka ? ` / ${bill.vehicle.marka}` : ""}`
-        : bill.purchaser_name ?? "-",
-    ],
+    ...(bill.vehicle_id ? [["VEHICLE", [bill.vehicle?.vehicle_number ?? "-", bill.vehicle?.marka].filter(Boolean).join(" / ")]] : []),
   ];
 
   let cursor = y;
@@ -206,14 +201,10 @@ export function buildBillPdf(bill: BillDetail): PdfDoc {
   ];
   y = drawTableHeader(doc, itemColumns, y);
   for (const item of bill.items) {
-    const itemNote = item.payment_type
-      ? `${item.payment_type}${item.purchaser_id ? ` #${item.purchaser_id}` : ""}`
-      : "";
-    const name = itemNote ? `${item.item_name} (${itemNote})` : item.item_name;
     y = drawTableRow(
       doc,
       itemColumns,
-      [name, item.quantity, item.unit ?? "-", formatPKR(item.rate), formatPKR(item.amount)],
+      [item.item_name, item.quantity, item.unit ?? "-", formatPKR(item.rate_with_inayat ?? item.rate), formatPKR(item.displayed_sales_amount)],
       y
     );
   }
@@ -246,14 +237,7 @@ export function buildBillPdf(bill: BillDetail): PdfDoc {
     y += 14;
   }
 
-  if (bill.inayat_sale_enabled) {
-    y = drawSectionTitle(doc, "Sales Breakdown", y);
-    y = drawTotalRow(doc, "Actual sales", formatPKR(bill.actual_sales_total), y);
-    y = drawTotalRow(doc, "Inayat sale", formatPKR(bill.inayat_sale_total), y);
-    y = drawTotalRow(doc, "Gross shown to trader", formatPKR(bill.displayed_sales_total), y);
-  } else {
-    y = drawTotalRow(doc, "Gross amount", formatPKR(bill.gross_amount), y);
-  }
+  y = drawTotalRow(doc, "Gross amount", formatPKR(bill.displayed_sales_total), y);
 
   y = drawTotalRow(doc, "Total deductions", formatPKR(bill.total_deductions), y);
   y = drawTotalRow(doc, "Net amount", formatPKR(bill.net_amount), y, true);
@@ -262,28 +246,6 @@ export function buildBillPdf(bill: BillDetail): PdfDoc {
     y += 8;
     y = drawTotalRow(doc, "Paid", formatPKR(bill.due.paid_amount), y);
     y = drawTotalRow(doc, "Outstanding", formatPKR(bill.due.outstanding_amount), y);
-  }
-
-  if (bill.purchaser_collection) {
-    y += 8;
-    y = drawTotalRow(
-      doc,
-      "Purchaser paid",
-      formatPKR(bill.purchaser_collection.paid_amount),
-      y
-    );
-    y = drawTotalRow(
-      doc,
-      "Purchaser outstanding",
-      formatPKR(bill.purchaser_collection.outstanding_amount),
-      y
-    );
-  }
-
-  if (bill.vehicle_id) {
-    y += 8;
-    y = drawTotalRow(doc, "Cash sales", formatPKR(bill.cash_sales_total), y);
-    y = drawTotalRow(doc, "Credit sales", formatPKR(bill.credit_sales_total), y);
   }
 
   if (bill.notes) {

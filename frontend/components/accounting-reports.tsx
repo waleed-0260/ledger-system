@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   getDailyCashReport,
@@ -14,8 +14,9 @@ import type {
 } from "@/lib/api/types";
 import { DailySalesReportView } from "./daily-sales-report";
 import { formatDate, formatPKR } from "@/lib/format";
-import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
-import { btnSecondary, card, cn, input } from "./ui";
+import { ReportShell } from "./report-shell";
+import { Pill, TableMessage } from "./primitives";
+import { card, cn } from "./ui";
 
 const REPORT_TABS = [
   { href: "/accounting/reports/daily-sales", label: "Daily Sales (Khasra)" },
@@ -32,87 +33,24 @@ export function AccountingReportTabs() {
   return (
     <nav
       aria-label="Accounting reports"
-      className="flex flex-wrap gap-1 border-b border-zinc-200 print:hidden dark:border-zinc-800"
+      className="grid grid-cols-[1fr_1.3fr_.8fr] gap-1 rounded-xl border bg-surface p-1 shadow-sm sm:flex print:hidden"
     >
       {REPORT_TABS.map((tab) => (
         <Link
           key={tab.href}
+          aria-current={pathname === tab.href ? "page" : undefined}
           href={tab.href}
           className={cn(
-            "-mb-px border-b-2 px-3 py-2 text-sm font-medium transition",
+            "flex items-center justify-center rounded-lg px-1 py-2 text-center text-xs font-semibold transition sm:px-4 sm:text-sm",
             pathname === tab.href
-              ? "border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-400"
-              : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+              ? "bg-primary-green-soft text-emerald-800 dark:text-emerald-300"
+              : "text-text-secondary hover:bg-surface-muted hover:text-foreground"
           )}
         >
           {tab.label}
         </Link>
       ))}
     </nav>
-  );
-}
-
-function DateRangeControls({
-  from,
-  to,
-  onFromChange,
-  onToChange,
-}: {
-  from: string;
-  to: string;
-  onFromChange: (value: string) => void;
-  onToChange: (value: string) => void;
-}) {
-  return (
-    <section className={`${card} p-4 print:hidden`}>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <FormField label="From" htmlFor="report-from">
-          <input
-            id="report-from"
-            type="date"
-            className={input}
-            value={from}
-            onChange={(event) => onFromChange(event.target.value)}
-          />
-        </FormField>
-        <FormField label="To" htmlFor="report-to">
-          <input
-            id="report-to"
-            type="date"
-            className={input}
-            value={to}
-            onChange={(event) => onToChange(event.target.value)}
-          />
-        </FormField>
-        <div className="flex items-end justify-end">
-          <button
-            type="button"
-            className={btnSecondary}
-            onClick={() => window.print()}
-          >
-            Print report
-          </button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function ReportFrame({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="space-y-4">
-      <AccountingReportTabs />
-      <PageHeader title={title} description={description} />
-      {children}
-    </div>
   );
 }
 
@@ -126,7 +64,7 @@ function ReportState({
   label: string;
 }) {
   if (isPending) {
-    return <p className="p-6 text-sm text-zinc-500">Loading {label}...</p>;
+    return <p className="p-6 text-sm text-text-secondary">Loading {label}...</p>;
   }
   if (isError) {
     return (
@@ -157,8 +95,8 @@ function Metric({
 }) {
   return (
     <div className={`${card} p-3`}>
-      <div className="text-xs text-zinc-500">{label}</div>
-      <div className="mt-1 text-sm font-semibold tabular-nums">
+      <div className="text-xs text-text-secondary">{label}</div>
+      <div className="mt-1 break-words text-base font-semibold tabular-nums">
         {formatPKR(value)}
       </div>
     </div>
@@ -172,7 +110,7 @@ function VehicleExpenseTotals({
 }) {
   const total = data.totals;
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6">
       <Metric label="Gross" value={total.gross} />
       <Metric label="Commission" value={total.commission} />
       <Metric label="Other deductions" value={total.other_deductions} />
@@ -191,9 +129,9 @@ function VehicleExpenseRows({
   return (
     <section className={card}>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[850px] text-sm">
           <thead>
-            <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+            <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-text-secondary dark:border-zinc-800">
               <th className="px-3 py-2">Date</th>
               <th className="px-3 py-2">Vehicle / bill</th>
               <th className="px-3 py-2">Trader</th>
@@ -285,6 +223,7 @@ export function VehicleExpenseSaafiReportView() {
   const [to, setTo] = useState("");
   const query = useQuery({
     queryKey: ["report-vehicle-expense-saafi", from, to],
+    enabled: !from || !to || from <= to,
     queryFn: () =>
       getVehicleExpenseSaafi({
         from: from || undefined,
@@ -293,22 +232,17 @@ export function VehicleExpenseSaafiReportView() {
   });
 
   return (
-    <ReportFrame
+    <div className="space-y-4">
+      <AccountingReportTabs />
+      <ReportShell from={from} to={to} onRangeChange={range => { setFrom(range.from); setTo(range.to); }}
       title="Vehicle Expense & Saafi"
-      description="Confirmed, non-void vehicle bills using stored gross, deduction, and net amounts."
+      description="Gross sales, deductions and net amounts by vehicle."
     >
-      <DateRangeControls
-        from={from}
-        to={to}
-        onFromChange={setFrom}
-        onToChange={setTo}
-      />
       {query.data && (
         <>
           <VehicleExpenseTotals data={query.data} />
-          <p className="text-xs text-zinc-500">
-            Vehicle expenses are shown separately; total deductions and Saafi
-            use the bill’s stored deduction and net amounts.
+          <p className="text-xs text-text-secondary">
+            Vehicle expenses are shown separately from bill deductions and net amounts.
           </p>
           <VehicleExpenseRows data={query.data} />
         </>
@@ -322,13 +256,14 @@ export function VehicleExpenseSaafiReportView() {
           />
         </section>
       )}
-    </ReportFrame>
+    </ReportShell>
+    </div>
   );
 }
 
 function DailyCashTotals({ data }: { data: DailyCashResponse }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6">
       <Metric label="Opening balance" value={data.opening_balance} />
       <Metric label="Naqad receipts" value={data.totals.naqad_receipts} />
       <Metric label="Other receipts" value={data.totals.other_receipts} />
@@ -343,9 +278,9 @@ function DailyCashRows({ data }: { data: DailyCashResponse }) {
   return (
     <section className={card}>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[850px] text-sm">
           <thead>
-            <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+            <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-text-secondary dark:border-zinc-800">
               <th className="px-3 py-2">Date</th>
               <th className="px-3 py-2 text-right">Opening</th>
               <th className="px-3 py-2 text-right">Naqad receipts</th>
@@ -447,6 +382,7 @@ export function DailyCashReportView() {
   const [to, setTo] = useState("");
   const query = useQuery({
     queryKey: ["report-daily-cash", from, to],
+    enabled: !from || !to || from <= to,
     queryFn: () =>
       getDailyCashReport({
         from: from || undefined,
@@ -455,16 +391,12 @@ export function DailyCashReportView() {
   });
 
   return (
-    <ReportFrame
+    <div className="space-y-4">
+      <AccountingReportTabs />
+      <ReportShell from={from} to={to} onRangeChange={range => { setFrom(range.from); setTo(range.to); }}
       title="Daily Cash"
-      description="Naqad sales receipts, other cash receipts, payments, and cash expenses with running opening and closing balances."
+      description="Opening balance, cash received, payments and closing balance by day."
     >
-      <DateRangeControls
-        from={from}
-        to={to}
-        onFromChange={setFrom}
-        onToChange={setTo}
-      />
       {query.data && (
         <>
           {!query.data.totals.naqad_reconciled && (
@@ -485,6 +417,7 @@ export function DailyCashReportView() {
           />
         </section>
       )}
-    </ReportFrame>
+    </ReportShell>
+    </div>
   );
 }

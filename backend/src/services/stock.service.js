@@ -16,7 +16,7 @@ function nullableText(value) {
 
 async function recalculateProductLedger(tx, productId) {
   await tx.$queryRawUnsafe(
-    "SELECT set_config('app.allow_stock_recalculate', 'true', TRUE)"
+    "SELECT set_config('app.allow_stock_recalculate', 'true', TRUE)",
   );
   await tx.$executeRawUnsafe(
     `WITH movements AS (
@@ -52,7 +52,7 @@ async function recalculateProductLedger(tx, productId) {
             closing_stock = b.closing_stock
        FROM balances b
       WHERE e.id = b.id`,
-    productId
+    productId,
   );
 }
 
@@ -84,7 +84,7 @@ async function insertEntry(tx, entry) {
 
 async function loadLockedProducts(tx, productIds) {
   const uniqueIds = [...new Set(productIds.map(String))].sort(
-    (left, right) => Number(left) - Number(right)
+    (left, right) => Number(left) - Number(right),
   );
   const products = new Map();
   for (const id of uniqueIds) {
@@ -95,22 +95,22 @@ async function loadLockedProducts(tx, productIds) {
   return products;
 }
 
-function ensureProductUnit(product, unitId, unitLabel = null) {
-  if (unitId != null && String(unitId) !== product.default_unit_id) {
-    throw badRequest(
-      `Unit must match ${product.name_en}'s primary unit (${product.unit_code}); unit conversions are not enabled`
-    );
-  }
-  if (
-    unitLabel != null &&
-    String(unitLabel).trim().toLowerCase() !== product.unit_code.toLowerCase() &&
-    String(unitLabel).trim().toLowerCase() !== product.unit_name.toLowerCase()
-  ) {
-    throw badRequest(
-      `Unit must match ${product.name_en}'s primary unit (${product.unit_code}); unit conversions are not enabled`
-    );
-  }
-}
+// function ensureProductUnit(product, unitId, unitLabel = null) {
+//   if (unitId != null && String(unitId) !== product.default_unit_id) {
+//     throw badRequest(
+//       `Unit must match ${product.name_en}'s primary unit (${product.unit_code}); unit conversions are not enabled`
+//     );
+//   }
+//   if (
+//     unitLabel != null &&
+//     String(unitLabel).trim().toLowerCase() !== product.unit_code.toLowerCase() &&
+//     String(unitLabel).trim().toLowerCase() !== product.unit_name.toLowerCase()
+//   ) {
+//     throw badRequest(
+//       `Unit must match ${product.name_en}'s primary unit (${product.unit_code}); unit conversions are not enabled`
+//     );
+//   }
+// }
 
 async function listUnits() {
   return repo.listUnits(prisma);
@@ -129,7 +129,7 @@ async function createProduct(payload, actorId) {
   return prisma.$transaction(async (tx) => {
     const units = await tx.$queryRawUnsafe(
       `SELECT id::text AS id, code FROM units WHERE id = $1::bigint`,
-      payload.default_unit_id
+      payload.default_unit_id,
     );
     if (!units[0]) throw badRequest("Default unit not found");
 
@@ -145,7 +145,7 @@ async function createProduct(payload, actorId) {
       nullableText(payload.category),
       payload.default_unit_id,
       payload.low_stock_threshold ?? null,
-      actorId
+      actorId,
     );
     const openingStock = payload.current_stock ?? "0";
     if (new Decimal(openingStock).gt(0)) {
@@ -206,18 +206,20 @@ async function createReceiving(payload, actorId) {
   return prisma.$transaction(async (tx) => {
     const traders = await tx.$queryRawUnsafe(
       `SELECT id::text AS id, is_active FROM traders WHERE id = $1::bigint`,
-      payload.trader_id
+      payload.trader_id,
     );
-    if (!traders[0]?.is_active) throw badRequest("Trader not found or inactive");
+    if (!traders[0]?.is_active)
+      throw badRequest("Trader not found or inactive");
 
     const products = await loadLockedProducts(
       tx,
-      payload.lines.map((line) => line.product_id)
+      payload.lines.map((line) => line.product_id),
     );
     for (const line of payload.lines) {
       const product = products.get(String(line.product_id));
-      if (!product.is_active) throw badRequest(`${product.name_en} is inactive`);
-      ensureProductUnit(product, line.unit_id);
+      if (!product.is_active)
+        throw badRequest(`${product.name_en} is inactive`);
+      // ensureProductUnit(product, line.unit_id);
     }
 
     const vehicleNo = nullableText(payload.vehicle_no);
@@ -229,13 +231,13 @@ async function createReceiving(payload, actorId) {
          ON CONFLICT (registration_no) DO UPDATE
            SET registration_no = EXCLUDED.registration_no
          RETURNING id::text AS id`,
-        vehicleNo
+        vehicleNo,
       );
       vehicleId = vehicles[0].id;
     }
 
     const numberRows = await tx.$queryRawUnsafe(
-      `SELECT 'GR-' || lpad(nextval('stock_receiving_no_seq')::text, 6, '0') AS receiving_no`
+      `SELECT 'GR-' || lpad(nextval('stock_receiving_no_seq')::text, 6, '0') AS receiving_no`,
     );
     const receivedDate = payload.received_date ?? businessToday();
     const receiving = await repo.insertReceiving(tx, {
@@ -249,6 +251,8 @@ async function createReceiving(payload, actorId) {
 
     const batches = [];
     for (const line of payload.lines) {
+      const unitId =
+        line.unit_id ?? products.get(String(line.product_id)).default_unit_id;
       const batch = await repo.insertBatch(tx, {
         productId: line.product_id,
         traderId: payload.trader_id,
@@ -256,7 +260,7 @@ async function createReceiving(payload, actorId) {
         receivingId: receiving.id,
         receivingNo: receiving.receiving_no,
         receivedDate,
-        unitId: line.unit_id,
+        unitId: unitId,
         quantity: line.quantity,
       });
       batches.push(batch);
@@ -267,7 +271,7 @@ async function createReceiving(payload, actorId) {
         traderId: payload.trader_id,
         vehicleId,
         receivingNo: receiving.receiving_no,
-        unitId: line.unit_id,
+        unitId: unitId,
         entryType: "receive",
         stockIn: line.quantity,
         sourceType: "receiving",
@@ -281,27 +285,35 @@ async function createReceiving(payload, actorId) {
       entityType: "stock_receiving",
       entityId: receiving.id,
       action: "create",
-      newData: { ...receiving, trader_id: payload.trader_id, vehicle_no: vehicleNo, batches },
+      newData: {
+        ...receiving,
+        trader_id: payload.trader_id,
+        vehicle_no: vehicleNo,
+        batches,
+      },
       actorId,
     });
     return receiving;
   }, TX_OPTIONS);
 }
 
-async function consumeQuantity(tx, {
-  product,
-  productId,
-  quantity,
-  entryDate,
-  sourceType,
-  sourceId,
-  billId = null,
-  billItemId = null,
-  notes = null,
-  createdBy = null,
-  allowNegativeStock,
-  receivingId = null,
-}) {
+async function consumeQuantity(
+  tx,
+  {
+    product,
+    productId,
+    quantity,
+    entryDate,
+    sourceType,
+    sourceId,
+    billId = null,
+    billItemId = null,
+    notes = null,
+    createdBy = null,
+    allowNegativeStock,
+    receivingId = null,
+  },
+) {
   const requested = new Decimal(String(quantity));
   let batches;
   let balance;
@@ -310,11 +322,11 @@ async function consumeQuantity(tx, {
       tx,
       productId,
       entryDate,
-      receivingId
+      receivingId,
     );
     balance = batches.reduce(
       (total, batch) => total.plus(batch.qty_remaining),
-      new Decimal(0)
+      new Decimal(0),
     );
   } else {
     balance = new Decimal(await repo.getBalance(tx, productId, entryDate));
@@ -332,7 +344,7 @@ async function consumeQuantity(tx, {
         available: balance.toFixed(3),
         required: requested.toFixed(3),
         unit: product.unit_code,
-      }
+      },
     );
   }
 
@@ -340,7 +352,7 @@ async function consumeQuantity(tx, {
   let unallocated = new Decimal(remainder);
   const batchTotal = batches.reduce(
     (sum, batch) => sum.plus(batch.qty_remaining),
-    new Decimal(0)
+    new Decimal(0),
   );
   const unallocatedAvailable =
     receivingId != null
@@ -354,47 +366,51 @@ async function consumeQuantity(tx, {
     hasPositiveQuantity(unallocated)
   ) {
     throw conflict(
-      `${receivingId != null ? "Insufficient vehicle stock" : "Insufficient stock"} for ${product.name_en}`
+      `${receivingId != null ? "Insufficient vehicle stock" : "Insufficient stock"} for ${product.name_en}`,
     );
   }
 
   const entries = [];
   for (const { batch, quantity: allocated } of allocations) {
     await repo.updateBatchQuantity(tx, batch.id, `-${allocated}`);
-    entries.push(await insertEntry(tx, {
-      entryDate,
-      productId,
-      batchId: batch.id,
-      traderId: batch.trader_id,
-      vehicleId: batch.vehicle_id,
-      receivingNo: batch.receiving_no,
-      unitId: batch.unit_id,
-      entryType: sourceType === "adjustment" ? "adjustment" : "sale",
-      stockOut: allocated,
-      billId,
-      billItemId,
-      sourceType,
-      sourceId,
-      notes,
-      createdBy,
-    }));
+    entries.push(
+      await insertEntry(tx, {
+        entryDate,
+        productId,
+        batchId: batch.id,
+        traderId: batch.trader_id,
+        vehicleId: batch.vehicle_id,
+        receivingNo: batch.receiving_no,
+        unitId: batch.unit_id,
+        entryType: sourceType === "adjustment" ? "adjustment" : "sale",
+        stockOut: allocated,
+        billId,
+        billItemId,
+        sourceType,
+        sourceId,
+        notes,
+        createdBy,
+      }),
+    );
   }
 
   const unallocatedUsedTotal = unallocatedUsed.plus(unallocated);
   if (hasPositiveQuantity(unallocatedUsedTotal)) {
-    entries.push(await insertEntry(tx, {
-      entryDate,
-      productId,
-      unitId: product.default_unit_id,
-      entryType: sourceType === "adjustment" ? "adjustment" : "sale",
-      stockOut: unallocatedUsedTotal.toFixed(3),
-      billId,
-      billItemId,
-      sourceType,
-      sourceId,
-      notes,
-      createdBy,
-    }));
+    entries.push(
+      await insertEntry(tx, {
+        entryDate,
+        productId,
+        unitId: product.default_unit_id,
+        entryType: sourceType === "adjustment" ? "adjustment" : "sale",
+        stockOut: unallocatedUsedTotal.toFixed(3),
+        billId,
+        billItemId,
+        sourceType,
+        sourceId,
+        notes,
+        createdBy,
+      }),
+    );
   }
   return entries;
 }
@@ -417,17 +433,19 @@ async function createAdjustment(payload, actorId) {
 
     let entries;
     if (payload.direction === "increase") {
-      entries = [await insertEntry(tx, {
-        entryDate,
-        productId: payload.product_id,
-        unitId: product.default_unit_id,
-        entryType: "adjustment",
-        stockIn: payload.quantity,
-        sourceType: "adjustment",
-        sourceId: adjustmentId,
-        notes: payload.reason,
-        createdBy: actorId,
-      })];
+      entries = [
+        await insertEntry(tx, {
+          entryDate,
+          productId: payload.product_id,
+          unitId: product.default_unit_id,
+          entryType: "adjustment",
+          stockIn: payload.quantity,
+          sourceType: "adjustment",
+          sourceId: adjustmentId,
+          notes: payload.reason,
+          createdBy: actorId,
+        }),
+      ];
     } else {
       const allowNegativeStock = await repo.getStockSetting(tx);
       entries = await consumeQuantity(tx, {
@@ -462,36 +480,37 @@ async function validateBillProduct(tx, productId, unit) {
        FROM products p
        JOIN units u ON u.id = p.default_unit_id
       WHERE p.id = $1::bigint`,
-    productId
+    productId,
   );
   const product = rows[0];
-  if (!product || !product.is_active) throw badRequest("Product not found or inactive");
-  if (
-    unit != null &&
-    String(unit).trim().toLowerCase() !== product.unit_code.toLowerCase()
-  ) {
-    throw badRequest(
-      `Unit must match ${product.name_en}'s primary unit (${product.unit_code}); unit conversions are not enabled`
-    );
-  }
-  return { product_id: product.id, unit: product.unit_code };
+  if (!product || !product.is_active)
+    throw badRequest("Product not found or inactive");
+return { product_id: product.id, unit: nullableText(unit) ?? product.unit_code };
 }
 
 async function ensureProductForVehicleBill(tx, { code, name, unit, actorId }) {
   const normalizedCode = nullableText(code);
   const normalizedName = String(name ?? "").trim();
-  const normalizedUnit = nullableText(unit)?.toLowerCase() ?? "nag";
-  if (!normalizedCode) throw badRequest("Product code is required for a new product");
-  if (!normalizedName) throw badRequest("Product name is required for a new product");
+const enteredUnit = nullableText(unit);  if (!normalizedCode)
+    throw badRequest("Product code is required for a new product");
+  if (!normalizedName)
+    throw badRequest("Product name is required for a new product");
 
-  const unitRows = await tx.$queryRawUnsafe(
-    `SELECT id::text AS id, code FROM units WHERE lower(btrim(code)) = lower($1)`,
-    normalizedUnit
-  );
+// Use the entered unit if configured, else "nag", else the first unit
+const unitRows = await tx.$queryRawUnsafe(
+  `SELECT id::text AS id, code
+     FROM units
+    ORDER BY CASE
+               WHEN lower(btrim(code)) = lower($1) THEN 0
+               WHEN lower(btrim(code)) = 'nag' THEN 1
+               ELSE 2
+             END, id
+    LIMIT 1`,
+  enteredUnit ?? "nag"
+);
   const unitRow = unitRows[0];
-  if (!unitRow) {
-    throw badRequest(`Unit "${normalizedUnit}" is not configured`);
-  }
+  console.log("unitrow", unitRow)
+  if (!unitRow) throw badRequest("No units are configured");
 
   const existingRows = await tx.$queryRawUnsafe(
     `SELECT p.id::text AS id, p.name_en, p.code,
@@ -503,17 +522,12 @@ async function ensureProductForVehicleBill(tx, { code, name, unit, actorId }) {
       ORDER BY CASE WHEN upper(btrim(p.code)) = upper($1) THEN 0 ELSE 1 END
       LIMIT 1`,
     normalizedCode,
-    normalizedName
+    normalizedName,
   );
   const existing = existingRows[0];
-  if (existing) {
-    if (existing.unit_code.toLowerCase() !== unitRow.code.toLowerCase()) {
-      throw badRequest(
-        `Product "${existing.name_en}" uses unit ${existing.unit_code}; select a matching unit`
-      );
-    }
-    return { product_id: existing.id, unit: existing.unit_code };
-  }
+if (existing) {
+  return { product_id: existing.id, unit: enteredUnit ?? existing.unit_code };
+}
 
   const inserted = await tx.$queryRawUnsafe(
     `INSERT INTO products (code, name_en, default_unit_id, created_by)
@@ -522,7 +536,7 @@ async function ensureProductForVehicleBill(tx, { code, name, unit, actorId }) {
     normalizedCode,
     normalizedName,
     unitRow.id,
-    actorId ?? null
+    actorId ?? null,
   );
   const product = await repo.findProduct(tx, inserted[0].id);
   await writeAudit(tx, {
@@ -532,8 +546,7 @@ async function ensureProductForVehicleBill(tx, { code, name, unit, actorId }) {
     newData: product,
     actorId,
   });
-  return { product_id: product.id, unit: product.unit_code };
-}
+  return { product_id: product.id, unit: enteredUnit ?? product.unit_code };}
 
 async function receiveVehicleBillItems(tx, { bill, actorId }) {
   const incoming = await tx.$queryRawUnsafe(
@@ -548,22 +561,22 @@ async function receiveVehicleBillItems(tx, { bill, actorId }) {
       WHERE vii.bill_id = $1::bigint
         AND vii.product_id IS NOT NULL
       ORDER BY vii.id ASC`,
-    bill.id
+    bill.id,
   );
   if (incoming.length === 0) return null;
 
   const products = await loadLockedProducts(
     tx,
-    incoming.map((item) => item.product_id)
+    incoming.map((item) => item.product_id),
   );
   for (const item of incoming) {
     const product = products.get(String(item.product_id));
     if (!product.is_active) throw badRequest(`${product.name_en} is inactive`);
-    ensureProductUnit(product, null, item.unit);
+    // ensureProductUnit(product, null, item.unit);
   }
 
   const numberRows = await tx.$queryRawUnsafe(
-    `SELECT 'GR-' || lpad(nextval('stock_receiving_no_seq')::text, 6, '0') AS receiving_no`
+    `SELECT 'GR-' || lpad(nextval('stock_receiving_no_seq')::text, 6, '0') AS receiving_no`,
   );
   const receivedDate =
     incoming[0].arrival_date ?? bill.bill_date ?? businessToday();
@@ -591,22 +604,24 @@ async function receiveVehicleBillItems(tx, { bill, actorId }) {
       quantity: item.quantity,
     });
     batches.push(batch);
-    entries.push(await insertEntry(tx, {
-      entryDate: receivedDate,
-      productId: item.product_id,
-      batchId: batch.id,
-      traderId: bill.trader_id,
-      vehicleId: bill.vehicle_id,
-      receivingNo: receiving.receiving_no,
-      unitId: product.default_unit_id,
-      entryType: "receive",
-      stockIn: item.quantity,
-      billId: bill.id,
-      sourceType: "vehicle_bill_receive",
-      sourceId: bill.id,
-      notes: `Vehicle bill ${bill.bill_no}: ${item.item_name}`,
-      createdBy: actorId,
-    }));
+    entries.push(
+      await insertEntry(tx, {
+        entryDate: receivedDate,
+        productId: item.product_id,
+        batchId: batch.id,
+        traderId: bill.trader_id,
+        vehicleId: bill.vehicle_id,
+        receivingNo: receiving.receiving_no,
+        unitId: product.default_unit_id,
+        entryType: "receive",
+        stockIn: item.quantity,
+        billId: bill.id,
+        sourceType: "vehicle_bill_receive",
+        sourceId: bill.id,
+        notes: `Vehicle bill ${bill.bill_no}: ${item.item_name}`,
+        createdBy: actorId,
+      }),
+    );
   }
 
   await writeAudit(tx, {
@@ -634,7 +649,7 @@ async function applyBillSale(tx, { bill, items, actorId, receivingId = null }) {
 
   const products = await loadLockedProducts(
     tx,
-    stockItems.map((item) => item.product_id)
+    stockItems.map((item) => item.product_id),
   );
   const allowNegativeStock = await repo.getStockSetting(tx);
   const stockEntryDate = businessToday();
@@ -642,21 +657,23 @@ async function applyBillSale(tx, { bill, items, actorId, receivingId = null }) {
   for (const item of stockItems) {
     const product = products.get(String(item.product_id));
     if (!product.is_active) throw badRequest(`${product.name_en} is inactive`);
-    ensureProductUnit(product, null, item.unit);
-    entries.push(...await consumeQuantity(tx, {
-      product,
-      productId: item.product_id,
-      quantity: item.quantity,
-      entryDate: stockEntryDate,
-      sourceType: "bill",
-      sourceId: bill.id,
-      billId: bill.id,
-      billItemId: item.id,
-      notes: `Sale on bill ${bill.bill_no}`,
-      createdBy: actorId,
-      allowNegativeStock,
-      receivingId: bill.vehicle_id ? receivingId : null,
-    }));
+    // ensureProductUnit(product, null, item.unit);
+    entries.push(
+      ...(await consumeQuantity(tx, {
+        product,
+        productId: item.product_id,
+        quantity: item.quantity,
+        entryDate: stockEntryDate,
+        sourceType: "bill",
+        sourceId: bill.id,
+        billId: bill.id,
+        billItemId: item.id,
+        notes: `Sale on bill ${bill.bill_no}`,
+        createdBy: actorId,
+        allowNegativeStock,
+        receivingId: bill.vehicle_id ? receivingId : null,
+      })),
+    );
   }
   return entries;
 }
@@ -667,7 +684,7 @@ async function reverseBillSale(tx, { bill, actorId, reason }) {
 
   const products = await loadLockedProducts(
     tx,
-    sales.map((entry) => entry.product_id)
+    sales.map((entry) => entry.product_id),
   );
   const reversals = [];
   const reversalDate = businessToday();
@@ -676,24 +693,26 @@ async function reverseBillSale(tx, { bill, actorId, reason }) {
     if (sale.batch_id) {
       await repo.updateBatchQuantity(tx, sale.batch_id, sale.stock_out);
     }
-    reversals.push(await insertEntry(tx, {
-      entryDate: reversalDate,
-      productId: sale.product_id,
-      batchId: sale.batch_id,
-      traderId: sale.trader_id,
-      vehicleId: sale.vehicle_id,
-      receivingNo: sale.receiving_no,
-      unitId: sale.unit_id ?? product.default_unit_id,
-      entryType: "buyer_return",
-      returned: sale.stock_out,
-      billId: bill.id,
-      sourceType: "bill_void",
-      sourceId: bill.id,
-      isReversal: true,
-      reversesEntryId: sale.id,
-      notes: reason,
-      createdBy: actorId,
-    }));
+    reversals.push(
+      await insertEntry(tx, {
+        entryDate: reversalDate,
+        productId: sale.product_id,
+        batchId: sale.batch_id,
+        traderId: sale.trader_id,
+        vehicleId: sale.vehicle_id,
+        receivingNo: sale.receiving_no,
+        unitId: sale.unit_id ?? product.default_unit_id,
+        entryType: "buyer_return",
+        returned: sale.stock_out,
+        billId: bill.id,
+        sourceType: "bill_void",
+        sourceId: bill.id,
+        isReversal: true,
+        reversesEntryId: sale.id,
+        notes: reason,
+        createdBy: actorId,
+      }),
+    );
   }
   return reversals;
 }

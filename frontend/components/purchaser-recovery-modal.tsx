@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLocalDate } from "@/lib/use-local-date";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { receivePurchaserReceipt } from "@/lib/api/purchasers";
 import { ApiError } from "@/lib/api/client";
@@ -20,13 +21,6 @@ function newIdempotencyKey(): string {
   return `receipt-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-function todayISO(): string {
-  const now = new Date(); // prerender-safe in effect/init only
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
 export function PurchaserRecoveryModal({
   purchaserId,
   purchaserName,
@@ -41,10 +35,9 @@ export function PurchaserRecoveryModal({
   const queryClient = useQueryClient();
   const [amount, setAmount] = useState("");
   const [slipNo, setSlipNo] = useState("");
-  const [receiptDate, setReceiptDate] = useState("");
+  const [receiptDate, setReceiptDate] = useLocalDate();
   const [idempotencyKey] = useState(() => newIdempotencyKey());
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setReceiptDate((v) => v || todayISO()); }, []);
 
   const save = useMutation({
     mutationFn: () =>

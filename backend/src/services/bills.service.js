@@ -23,6 +23,7 @@ const {
   postBillLaaga,
   reverseBillExpenses,
 } = require("./expenseLedger.service");
+const { allocateSales, saveSales } = require("./vehicleSales");
 const purchaserLedger = require("./purchaserLedger.service");
 const stockLedger = require("./stock.service");
 
@@ -936,7 +937,7 @@ async function recalculate(id, actorId) {
   );
 }
 
-async function postingPreview(id) {
+async function postingPreview(id, sales = []) {
   const bill = await repo.findById(prisma, id);
   if (!bill) throw notFound("bill not found");
   if (bill.status !== "draft") {
@@ -946,9 +947,12 @@ async function postingPreview(id) {
   const deductions = await repo.listDeductions(prisma, id);
   const accountsByCode = await loadAccountsByCode(prisma);
 
+  const allocation = sales.length
+    ? allocateSales(bill, await repo.listItems(prisma, id), sales)
+    : null;
   let lines;
   try {
-    lines = buildBillPostingLines(bill, deductions, accountsByCode);
+    lines = buildBillPostingLines({ ...bill, ...allocation }, deductions, accountsByCode);
   } catch (err) {
     throw badRequest(err.message);
   }
@@ -1021,7 +1025,7 @@ async function validateVehicleBillConfirm(tx, bill, items) {
   }
 }
 
-async function confirm(id, actorId) {
+async function confirm(id, actorId, sales = []) {
   return prisma.$transaction(
     async (tx) => {
       const locked = await repo.findForUpdate(tx, id);
@@ -1060,6 +1064,9 @@ async function confirm(id, actorId) {
         }
       }
 
+      const allocation = sales.length ? allocateSales(bill, items, sales) : null;
+      if (allocation) await saveSales(tx, bill, allocation);
+
       const stockReceiving = bill.vehicle_id
         ? await stockLedger.receiveVehicleBillItems(tx, { bill, actorId })
         : null;
@@ -1071,7 +1078,7 @@ async function confirm(id, actorId) {
       });
       await repo.setConfirmed(tx, id, actorId);
       await repo.setVehicleStatus(tx, bill.vehicle_id, "billed");
-      const posting = await postBillConfirmation(tx, id, actorId);
+      const posting = await postBillConfirmation(tx, id, actorId, allocation?.sale_difference);
       const expenseEntries = await postBillExpenses(tx, bill, deductions, actorId);
       const laagaEntry = await postBillLaaga(tx, bill, actorId);
       const purchaserEntry = await purchaserLedger.postBill(tx, bill, actorId);

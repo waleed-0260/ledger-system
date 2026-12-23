@@ -1,0 +1,1045 @@
+{
+  "bills/5": {
+    "id": "5",
+    "bill_no": "B-000005",
+    "trader_id": "1",
+    "purchaser_id": null,
+    "vehicle_id": "2",
+    "cash_sales_total": "250.00",
+    "credit_sales_total": "250.00",
+    "nags_sold_total": "4.00",
+    "purchaser_name": null,
+    "purchaser_code": null,
+    "vehicle": {
+      "id": "2",
+      "vehicle_number": "QA-703",
+      "marka": "T2",
+      "arrival_date": "2026-12-24"
+    },
+    "bill_date": "2026-12-24",
+    "status": "confirmed",
+    "direction": "payable_to_trader",
+    "gross_amount": "500.00",
+    "total_deductions": "0.00",
+    "net_amount": "500.00",
+    "inayat_sale_enabled": false,
+    "laaga_enabled": false,
+    "laaga_rate": "10.00",
+    "laaga_unit": "nag",
+    "laaga_amount": "0.00",
+    "actual_sales_total": "500.00",
+    "inayat_sale_total": "0.00",
+    "displayed_sales_total": "500.00",
+    "notes": null,
+    "confirmed_at": "2026-12-23T21:34:49.412Z",
+    "confirmed_by": null,
+    "voided_at": null,
+    "void_reason": null,
+    "created_at": "2026-12-23T21:33:49.409Z",
+    "updated_at": "2026-12-23T21:34:49.412Z",
+    "trader": {
+      "id": "1",
+      "trader_code": "T-00001",
+      "name": "QA Tariq",
+      "marka": "T2",
+      "phone": "03000000001",
+      "is_active": true
+    },
+    "items": [
+      {
+        "id": "6",
+        "bill_id": "5",
+        "product_id": "3",
+        "item_name": "QA Melon",
+        "purchaser_id": null,
+        "payment_type": "cash",
+        "quantity": "4.000",
+        "unit": "nag",
+        "rate": "125.00",
+        "amount": "500.00",
+        "actual_sales_rate": "125.0000",
+        "inayat_sale_method": null,
+        "inayat_sale_value": "0.0000",
+        "inayat_sale_rate": "0.0000",
+        "inayat_sale_amount": "0.00",
+        "rate_with_inayat": "125.0000",
+        "actual_sales_amount": "500.00",
+        "displayed_sales_amount": "500.00",
+        "created_at": "2026-12-23T21:34:10.858Z",
+        "updated_at": "2026-12-23T21:34:49.412Z"
+      }
+    ],
+    "vehicle_incoming_items": [
+      {
+        "id": "6",
+        "bill_id": "5",
+        "vehicle_id": "2",
+        "bill_item_id": "6",
+        "product_id": "3",
+        "item_name": "QA Melon",
+        "unit": "nag",
+        "quantity": "4.000",
+        "rate": "125.00",
+        "payment_type": "cash",
+        "purchaser_id": null,
+        "purchaser_name": null,
+        "purchaser_code": null,
+        "inayat_sale_method": null,
+        "inayat_sale_value": "0.0000",
+        "actual_sales_rate": "125.0000",
+        "inayat_sale_rate": "0.0000",
+        "inayat_sale_amount": "0.00",
+        "rate_with_inayat": "125.0000",
+        "actual_sales_amount": "500.00",
+        "displayed_sales_amount": "500.00",
+        "created_at": "2026-12-23T21:34:10.858Z",
+        "bill_item_updated_at": "2026-12-23T21:34:49.412Z"
+      }
+    ],
+    "warnings": [],
+    "deductions": [],
+    "journal_entry": {
+      "id": "9",
+      "entry_no": "J-0000009",
+      "entry_date": "2026-12-24",
+      "source_type": "bill",
+      "source_id": "5",
+      "kind": "post",
+      "reverses_entry_id": null,
+      "description": "Bill B-000005 - QA Tariq",
+      "created_by": null,
+      "created_at": "2026-12-23T21:34:49.412Z",
+      "lines": [
+        {
+          "id": "23",
+          "entry_id": "9",
+          "account_id": "12",
+          "account_code": "1200",
+          "account_name": "Purchaser Receivable",
+          "trader_id": null,
+          "debit": "250.00",
+          "credit": "0.00",
+          "entry_component": "PURCHASER_CREDIT_SALES",
+          "is_memo": false,
+          "memo_amount": "0.00",
+          "bill_id": "5",
+          "bill_item_id": null,
+          "line_note": "Credit sales - purchaser receivable"
+        },
+        {
+          "id": "24",
+          "entry_id": "9",
+          "account_id": "1",
+          "account_code": "1000",
+          "account_name": "Cash in Hand",
+          "trader_id": null,
+          "debit": "250.00",
+          "credit": "0.00",
+          "entry_component": "CASH_SALES",
+          "is_memo": false,
+          "memo_amount": "0.00",
+          "bill_id": "5",
+          "bill_item_id": null,
+          "line_note": "Naqad sales"
+        },
+        {
+          "id": "25",
+          "entry_id": "9",
+          "account_id": "3",
+          "account_code": "2000",
+          "account_name": "Trader Payable",
+          "trader_id": "1",
+          "debit": "0.00",
+          "credit": "500.00",
+          "entry_component": "TRADER_PAYABLE",
+          "is_memo": false,
+          "memo_amount": "0.00",
+          "bill_id": "5",
+          "bill_item_id": null,
+          "line_note": "Trader payable"
+        }
+      ]
+    },
+    "due": {
+      "id": "5",
+      "bill_id": "5",
+      "trader_id": "1",
+      "direction": "payable_to_trader",
+      "original_amount": "500.00",
+      "paid_amount": "0.00",
+      "outstanding_amount": "500.00",
+      "status": "open",
+      "due_date": null,
+      "created_at": "2026-12-23T21:34:49.412Z",
+      "updated_at": "2026-12-23T21:34:49.412Z"
+    },
+    "payments": [],
+    "purchaser_collection": null
+  },
+  "purchasers/1/statement": {
+    "purchaser": {
+      "id": "1",
+      "code": "P-000001",
+      "buyer_number": "B-000001",
+      "name": "QA Buyer 2",
+      "phone": "03000000002",
+      "address": "QA Stall 2",
+      "default_payment_type": "credit",
+      "notes": null,
+      "is_active": true,
+      "credit_limit": null,
+      "opening_balance": "0.00",
+      "created_at": "2026-12-23T21:26:08.629Z"
+    },
+    "page": 1,
+    "limit": 20,
+    "total": 6,
+    "balance": "900.00",
+    "rows": [
+      {
+        "id": "8",
+        "entry_date": "2026-12-24",
+        "purchaser_id": "1",
+        "bill_id": "5",
+        "bill_no": "B-000005",
+        "entry_type": "sale",
+        "description": "Bill B-000005 - QA Melon 2.000 nag @ 125.00 = 250.00",
+        "debit": "250.00",
+        "credit": "0.00",
+        "opening_balance": "650.00",
+        "closing_balance": "900.00",
+        "payment_status": "credit",
+        "source_type": "bill",
+        "source_id": "5",
+        "is_reversal": false,
+        "reverses_entry_id": null,
+        "notes": "Auto-posted from bill B-000005",
+        "slip_no": null,
+        "created_by": null,
+        "created_at": "2026-12-23T21:34:49.412Z",
+        "bill_collection": {
+          "billed_amount": "250.00",
+          "paid_amount": "0.00",
+          "outstanding_amount": "250.00"
+        }
+      },
+      {
+        "id": "7",
+        "entry_date": "2026-12-24",
+        "purchaser_id": "1",
+        "bill_id": null,
+        "bill_no": null,
+        "entry_type": "partial_payment",
+        "description": "Purchaser receipt",
+        "debit": "0.00",
+        "credit": "50.00",
+        "opening_balance": "700.00",
+        "closing_balance": "650.00",
+        "payment_status": "partial",
+        "source_type": "receipt",
+        "source_id": "3",
+        "is_reversal": false,
+        "reverses_entry_id": null,
+        "notes": "idempotency:4c61aedc-6d63-4ffb-957b-5466c7e298ea",
+        "slip_no": "UAT-35",
+        "created_by": null,
+        "created_at": "2026-12-23T21:28:25.274Z",
+        "bill_collection": null
+      },
+      {
+        "id": "6",
+        "entry_date": "2026-12-24",
+        "purchaser_id": "1",
+        "bill_id": null,
+        "bill_no": null,
+        "entry_type": "partial_payment",
+        "description": "Purchaser receipt",
+        "debit": "0.00",
+        "credit": "130.00",
+        "opening_balance": "830.00",
+        "closing_balance": "700.00",
+        "payment_status": "partial",
+        "source_type": "receipt",
+        "source_id": "2",
+        "is_reversal": false,
+        "reverses_entry_id": null,
+        "notes": "idempotency:qa-receipt-34",
+        "slip_no": "34",
+        "created_by": null,
+        "created_at": "2026-12-23T21:26:12.720Z",
+        "bill_collection": null
+      },
+      {
+        "id": "5",
+        "entry_date": "2026-12-24",
+        "purchaser_id": "1",
+        "bill_id": null,
+        "bill_no": null,
+        "entry_type": "partial_payment",
+        "description": "Purchaser receipt",
+        "debit": "0.00",
+        "credit": "300.00",
+        "opening_balance": "1130.00",
+        "closing_balance": "830.00",
+        "payment_status": "partial",
+        "source_type": "receipt",
+        "source_id": "1",
+        "is_reversal": false,
+        "reverses_entry_id": null,
+        "notes": "idempotency:qa-receipt-33",
+        "slip_no": "33",
+        "created_by": null,
+        "created_at": "2026-12-23T21:26:12.539Z",
+        "bill_collection": null
+      },
+      {
+        "id": "3",
+        "entry_date": "2026-12-24",
+        "purchaser_id": "1",
+        "bill_id": "4",
+        "bill_no": "B-000004",
+        "entry_type": "sale",
+        "description": "Bill B-000004 - Apples 3.000 nag @ 110.00 = 330.00; Peas 2.000 nag @ 250.00 = 500.00",
+        "debit": "830.00",
+        "credit": "0.00",
+        "opening_balance": "300.00",
+        "closing_balance": "1130.00",
+        "payment_status": "credit",
+        "source_type": "bill",
+        "source_id": "4",
+        "is_reversal": false,
+        "reverses_entry_id": null,
+        "notes": "Auto-posted from bill B-000004",
+        "slip_no": null,
+        "created_by": null,
+        "created_at": "2026-12-23T21:26:11.818Z",
+        "bill_collection": {
+          "billed_amount": "830.00",
+          "paid_amount": "180.00",
+          "outstanding_amount": "650.00"
+        }
+      },
+      {
+        "id": "1",
+        "entry_date": "2026-12-17",
+        "purchaser_id": "1",
+        "bill_id": "1",
+        "bill_no": "B-000001",
+        "entry_type": "sale",
+        "description": "Bill B-000001 - Apples 3.000 nag @ 100.00 = 300.00",
+        "debit": "300.00",
+        "credit": "0.00",
+        "opening_balance": "0.00",
+        "closing_balance": "300.00",
+        "payment_status": "credit",
+        "source_type": "bill",
+        "source_id": "1",
+        "is_reversal": false,
+        "reverses_entry_id": null,
+        "notes": "Auto-posted from bill B-000001",
+        "slip_no": null,
+        "created_by": null,
+        "created_at": "2026-12-23T21:26:09.592Z",
+        "bill_collection": {
+          "billed_amount": "300.00",
+          "paid_amount": "300.00",
+          "outstanding_amount": "0.00"
+        }
+      }
+    ]
+  },
+  "purchasers/summary": {
+    "total": 2,
+    "active": 2,
+    "inactive": 0,
+    "cash_default_count": 0,
+    "credit_default_count": 2,
+    "total_receivable": "2080.00",
+    "totaloutstanding": "2080.00",
+    "inactiveWithBalance": 0
+  },
+  "stock/products": {
+    "rows": [
+      {
+        "id": "1",
+        "code": "PR-000001",
+        "name_en": "Apples",
+        "name_ur": null,
+        "category": null,
+        "default_unit_id": "1",
+        "unit_code": "nag",
+        "unit_name": "Nags",
+        "low_stock_threshold": null,
+        "is_active": true,
+        "current_stock": "5.000",
+        "trader_breakdown": [
+          {
+            "trader_id": "1",
+            "trader_name": "QA Tariq",
+            "quantity": "5.000"
+          }
+        ],
+        "unallocated_stock": "0.000"
+      },
+      {
+        "id": "2",
+        "code": "PR-000002",
+        "name_en": "Peas",
+        "name_ur": null,
+        "category": null,
+        "default_unit_id": "1",
+        "unit_code": "nag",
+        "unit_name": "Nags",
+        "low_stock_threshold": null,
+        "is_active": true,
+        "current_stock": "0.000",
+        "trader_breakdown": [],
+        "unallocated_stock": "0.000"
+      },
+      {
+        "id": "3",
+        "code": "QA99",
+        "name_en": "QA Melon",
+        "name_ur": null,
+        "category": null,
+        "default_unit_id": "1",
+        "unit_code": "nag",
+        "unit_name": "Nags",
+        "low_stock_threshold": null,
+        "is_active": true,
+        "current_stock": "0.000",
+        "trader_breakdown": [],
+        "unallocated_stock": "0.000"
+      }
+    ],
+    "total": 3,
+    "page": 1,
+    "limit": 20
+  },
+  "reports/daily-sales?from=2026-12-24&to=2026-12-24": {
+    "meta": {
+      "from": "2026-12-24",
+      "to": "2026-12-24",
+      "timezone": "Asia/Karachi"
+    },
+    "rows": [
+      {
+        "date": "2026-12-24",
+        "bills": [
+          {
+            "type": "vehicle",
+            "bill_id": "2",
+            "bill_no": "B-000002",
+            "date": "2026-12-24",
+            "trader_id": "1",
+            "trader_name": "QA Tariq",
+            "vehicle_id": "1",
+            "vehicle_number": "QA-701",
+            "marka": null,
+            "total_nags": "10.00",
+            "cash_sales": "1000.00",
+            "credit_sales": "0.00",
+            "gross": "1000.00",
+            "purchaser_groups": [
+              {
+                "purchaser_id": null,
+                "purchaser_name": "Naqad",
+                "payment_type": "cash",
+                "nags": "10.00",
+                "amount": "1000.00",
+                "lines": [
+                  {
+                    "id": "2",
+                    "product_id": "1",
+                    "product_name": "Apples",
+                    "quantity": "10.000",
+                    "unit": "nag",
+                    "nags": "10.000",
+                    "rate": "100.00",
+                    "amount": "1000.00",
+                    "payment_type": "cash"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "vehicle",
+            "bill_id": "3",
+            "bill_no": "B-000003",
+            "date": "2026-12-24",
+            "trader_id": "1",
+            "trader_name": "QA Tariq",
+            "vehicle_id": "1",
+            "vehicle_number": "QA-701",
+            "marka": null,
+            "total_nags": "5.00",
+            "cash_sales": "0.00",
+            "credit_sales": "1000.00",
+            "gross": "1000.00",
+            "purchaser_groups": [
+              {
+                "purchaser_id": "2",
+                "purchaser_name": "QA Buyer 3",
+                "payment_type": "credit",
+                "nags": "5.00",
+                "amount": "1000.00",
+                "lines": [
+                  {
+                    "id": "-2",
+                    "product_id": "2",
+                    "product_name": "Peas",
+                    "quantity": "5.000",
+                    "unit": "nag",
+                    "nags": "5.000",
+                    "rate": "200.00",
+                    "amount": "1000.00",
+                    "payment_type": "credit"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "vehicle",
+            "bill_id": "4",
+            "bill_no": "B-000004",
+            "date": "2026-12-24",
+            "trader_id": "1",
+            "trader_name": "QA Tariq",
+            "vehicle_id": "1",
+            "vehicle_number": "QA-701",
+            "marka": null,
+            "total_nags": "14.00",
+            "cash_sales": "1000.00",
+            "credit_sales": "1010.00",
+            "gross": "2010.00",
+            "purchaser_groups": [
+              {
+                "purchaser_id": null,
+                "purchaser_name": "Naqad",
+                "payment_type": "cash",
+                "nags": "7.00",
+                "amount": "1000.00",
+                "lines": [
+                  {
+                    "id": "-7",
+                    "product_id": "2",
+                    "product_name": "Peas",
+                    "quantity": "2.000",
+                    "unit": "nag",
+                    "nags": "2.000",
+                    "rate": "250.00",
+                    "amount": "500.00",
+                    "payment_type": "cash"
+                  },
+                  {
+                    "id": "-6",
+                    "product_id": "1",
+                    "product_name": "Apples",
+                    "quantity": "5.000",
+                    "unit": "nag",
+                    "nags": "5.000",
+                    "rate": "100.00",
+                    "amount": "500.00",
+                    "payment_type": "cash"
+                  }
+                ]
+              },
+              {
+                "purchaser_id": "1",
+                "purchaser_name": "QA Buyer 2",
+                "payment_type": "credit",
+                "nags": "5.00",
+                "amount": "830.00",
+                "lines": [
+                  {
+                    "id": "-5",
+                    "product_id": "2",
+                    "product_name": "Peas",
+                    "quantity": "2.000",
+                    "unit": "nag",
+                    "nags": "2.000",
+                    "rate": "250.00",
+                    "amount": "500.00",
+                    "payment_type": "credit"
+                  },
+                  {
+                    "id": "-3",
+                    "product_id": "1",
+                    "product_name": "Apples",
+                    "quantity": "3.000",
+                    "unit": "nag",
+                    "nags": "3.000",
+                    "rate": "110.00",
+                    "amount": "330.00",
+                    "payment_type": "credit"
+                  }
+                ]
+              },
+              {
+                "purchaser_id": "2",
+                "purchaser_name": "QA Buyer 3",
+                "payment_type": "credit",
+                "nags": "2.00",
+                "amount": "180.00",
+                "lines": [
+                  {
+                    "id": "-4",
+                    "product_id": "1",
+                    "product_name": "Apples",
+                    "quantity": "2.000",
+                    "unit": "nag",
+                    "nags": "2.000",
+                    "rate": "90.00",
+                    "amount": "180.00",
+                    "payment_type": "credit"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "vehicle",
+            "bill_id": "5",
+            "bill_no": "B-000005",
+            "date": "2026-12-24",
+            "trader_id": "1",
+            "trader_name": "QA Tariq",
+            "vehicle_id": "2",
+            "vehicle_number": "QA-703",
+            "marka": "T2",
+            "total_nags": "4.00",
+            "cash_sales": "250.00",
+            "credit_sales": "250.00",
+            "gross": "500.00",
+            "purchaser_groups": [
+              {
+                "purchaser_id": null,
+                "purchaser_name": "Naqad",
+                "payment_type": "cash",
+                "nags": "2.00",
+                "amount": "250.00",
+                "lines": [
+                  {
+                    "id": "-9",
+                    "product_id": "3",
+                    "product_name": "QA Melon",
+                    "quantity": "2.000",
+                    "unit": "nag",
+                    "nags": "2.000",
+                    "rate": "125.00",
+                    "amount": "250.00",
+                    "payment_type": "cash"
+                  }
+                ]
+              },
+              {
+                "purchaser_id": "1",
+                "purchaser_name": "QA Buyer 2",
+                "payment_type": "credit",
+                "nags": "2.00",
+                "amount": "250.00",
+                "lines": [
+                  {
+                    "id": "-8",
+                    "product_id": "3",
+                    "product_name": "QA Melon",
+                    "quantity": "2.000",
+                    "unit": "nag",
+                    "nags": "2.000",
+                    "rate": "125.00",
+                    "amount": "250.00",
+                    "payment_type": "credit"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "totals": {
+          "bill_count": 4,
+          "total_nags": "33.00",
+          "cash_sales": "2250.00",
+          "credit_sales": "2260.00",
+          "total_sales": "4510.00"
+        }
+      }
+    ],
+    "totals": {
+      "bill_count": 4,
+      "total_nags": "33.00",
+      "cash_sales": "2250.00",
+      "credit_sales": "2260.00",
+      "total_sales": "4510.00"
+    },
+    "checks": [
+      {
+        "name": "Sales line amounts equal recorded sales",
+        "expected": "4510.00",
+        "actual": "4510.00",
+        "ok": true
+      },
+      {
+        "name": "Cash plus credit equals total sales",
+        "expected": "4510.00",
+        "actual": "4510.00",
+        "ok": true
+      },
+      {
+        "name": "Nags match stored bill totals",
+        "expected": "33.00",
+        "actual": "33.00",
+        "ok": true
+      },
+      {
+        "name": "No draft or void bill included",
+        "expected": "0",
+        "actual": "0",
+        "ok": true
+      }
+    ],
+    "summaries": {
+      "by_purchaser": [
+        {
+          "purchaser_id": null,
+          "purchaser_name": "Naqad",
+          "payment_type": "cash",
+          "amount": "2250.00",
+          "nags": "19.00"
+        },
+        {
+          "purchaser_id": "1",
+          "purchaser_name": "QA Buyer 2",
+          "payment_type": "credit",
+          "amount": "1080.00",
+          "nags": "7.00"
+        },
+        {
+          "purchaser_id": "2",
+          "purchaser_name": "QA Buyer 3",
+          "payment_type": "credit",
+          "amount": "1180.00",
+          "nags": "7.00"
+        }
+      ],
+      "by_product": [
+        {
+          "product_id": "1",
+          "product_name": "Apples",
+          "amount": "2010.00",
+          "nags": "20.00"
+        },
+        {
+          "product_id": "2",
+          "product_name": "Peas",
+          "amount": "2000.00",
+          "nags": "9.00"
+        },
+        {
+          "product_id": "3",
+          "product_name": "QA Melon",
+          "amount": "500.00",
+          "nags": "4.00"
+        }
+      ]
+    }
+  },
+  "reports/daily-cash?from=2026-12-24&to=2026-12-24": {
+    "from": "2026-12-24",
+    "to": "2026-12-24",
+    "opening_balance": "0",
+    "closing_balance": "2255.00",
+    "totals": {
+      "naqad_receipts": "2250.00",
+      "other_receipts": "480.00",
+      "payments": "400.00",
+      "expenses": "75.00",
+      "cash_in": "2730.00",
+      "cash_out": "475.00",
+      "net_movement": "2255.00",
+      "cash_sales_lines": "2250.00",
+      "opening_balance": "0",
+      "closing_balance": "2255.00",
+      "naqad_reconciled": true
+    },
+    "rows": [
+      {
+        "entry_date": "2026-12-24",
+        "naqad_receipts": "2250.00",
+        "other_receipts": "480.00",
+        "payments": "400.00",
+        "expenses": "75.00",
+        "cash_in": "2730.00",
+        "cash_out": "475.00",
+        "net_movement": "2255.00",
+        "cash_sales_lines": "2250.00",
+        "naqad_reconciled": true,
+        "opening_balance": "0.00",
+        "closing_balance": "2255.00"
+      }
+    ]
+  },
+  "cash-book?from=2026-12-24&to=2026-12-24&view=lines": {
+    "from": "2026-12-24",
+    "to": "2026-12-24",
+    "view": "lines",
+    "page": 1,
+    "limit": 20,
+    "opening_balance": "0.00",
+    "closing_balance": "2330.00",
+    "totals": {
+      "cash_in": "2730.00",
+      "cash_out": "400.00"
+    },
+    "rows": [
+      {
+        "line_id": "3",
+        "entry_id": "2",
+        "entry_no": "J-0000002",
+        "entry_date": "2026-12-24",
+        "source_type": "bill",
+        "payment_id": null,
+        "payment_no": null,
+        "bill_id": null,
+        "direction": null,
+        "trader_id": null,
+        "trader_name": null,
+        "reference": null,
+        "description": "Bill B-000002 - QA Tariq",
+        "cash_in": "1000.00",
+        "cash_out": "0.00",
+        "running_balance": "1000.00"
+      },
+      {
+        "line_id": "9",
+        "entry_id": "4",
+        "entry_no": "J-0000004",
+        "entry_date": "2026-12-24",
+        "source_type": "bill",
+        "payment_id": null,
+        "payment_no": null,
+        "bill_id": null,
+        "direction": null,
+        "trader_id": null,
+        "trader_name": null,
+        "reference": null,
+        "description": "Bill B-000004 - QA Tariq",
+        "cash_in": "1000.00",
+        "cash_out": "0.00",
+        "running_balance": "2000.00"
+      },
+      {
+        "line_id": "15",
+        "entry_id": "5",
+        "entry_no": "J-0000005",
+        "entry_date": "2026-12-24",
+        "source_type": "purchaser_receipt",
+        "payment_id": null,
+        "payment_no": null,
+        "bill_id": null,
+        "direction": null,
+        "trader_id": null,
+        "trader_name": null,
+        "reference": null,
+        "description": "Receipt from purchaser QA Buyer 2",
+        "cash_in": "300.00",
+        "cash_out": "0.00",
+        "running_balance": "2300.00"
+      },
+      {
+        "line_id": "17",
+        "entry_id": "6",
+        "entry_no": "J-0000006",
+        "entry_date": "2026-12-24",
+        "source_type": "purchaser_receipt",
+        "payment_id": null,
+        "payment_no": null,
+        "bill_id": null,
+        "direction": null,
+        "trader_id": null,
+        "trader_name": null,
+        "reference": null,
+        "description": "Receipt from purchaser QA Buyer 2",
+        "cash_in": "130.00",
+        "cash_out": "0.00",
+        "running_balance": "2430.00"
+      },
+      {
+        "line_id": "20",
+        "entry_id": "7",
+        "entry_no": "J-0000007",
+        "entry_date": "2026-12-24",
+        "source_type": "payment",
+        "payment_id": "1",
+        "payment_no": "PAY-0000001",
+        "bill_id": "4",
+        "direction": "payable_to_trader",
+        "trader_id": "1",
+        "trader_name": "QA Tariq",
+        "reference": "UAT-P1",
+        "description": "Payment PAY-0000001 - Bill B-000004 - QA Tariq",
+        "cash_in": "0.00",
+        "cash_out": "400.00",
+        "running_balance": "2030.00"
+      },
+      {
+        "line_id": "21",
+        "entry_id": "8",
+        "entry_no": "J-0000008",
+        "entry_date": "2026-12-24",
+        "source_type": "purchaser_receipt",
+        "payment_id": null,
+        "payment_no": null,
+        "bill_id": null,
+        "direction": null,
+        "trader_id": null,
+        "trader_name": null,
+        "reference": null,
+        "description": "Receipt from purchaser QA Buyer 2",
+        "cash_in": "50.00",
+        "cash_out": "0.00",
+        "running_balance": "2080.00"
+      },
+      {
+        "line_id": "24",
+        "entry_id": "9",
+        "entry_no": "J-0000009",
+        "entry_date": "2026-12-24",
+        "source_type": "bill",
+        "payment_id": null,
+        "payment_no": null,
+        "bill_id": null,
+        "direction": null,
+        "trader_id": null,
+        "trader_name": null,
+        "reference": null,
+        "description": "Bill B-000005 - QA Tariq",
+        "cash_in": "250.00",
+        "cash_out": "0.00",
+        "running_balance": "2330.00"
+      }
+    ],
+    "total": 7
+  },
+  "dues/summary": {
+    "payable": "4200.00",
+    "receivable": "0.00",
+    "payable_count": 5,
+    "receivable_count": 0
+  },
+  "reports/trial-balance": {
+    "as_of": null,
+    "rows": [
+      {
+        "account_id": "1",
+        "account_code": "1000",
+        "account_name": "Cash in Hand",
+        "account_type": "asset",
+        "total_debit": "2730.00",
+        "total_credit": "400.00"
+      },
+      {
+        "account_id": "2",
+        "account_code": "1100",
+        "account_name": "Trader Receivable",
+        "account_type": "asset",
+        "total_debit": "0.00",
+        "total_credit": "0.00"
+      },
+      {
+        "account_id": "12",
+        "account_code": "1200",
+        "account_name": "Purchaser Receivable",
+        "account_type": "asset",
+        "total_debit": "2560.00",
+        "total_credit": "480.00"
+      },
+      {
+        "account_id": "3",
+        "account_code": "2000",
+        "account_name": "Trader Payable",
+        "account_type": "liability",
+        "total_debit": "400.00",
+        "total_credit": "4600.00"
+      },
+      {
+        "account_id": "4",
+        "account_code": "2100",
+        "account_name": "Labor Charges Payable",
+        "account_type": "liability",
+        "total_debit": "0.00",
+        "total_credit": "50.00"
+      },
+      {
+        "account_id": "5",
+        "account_code": "2200",
+        "account_name": "Freight Payable",
+        "account_type": "liability",
+        "total_debit": "0.00",
+        "total_credit": "30.00"
+      },
+      {
+        "account_id": "6",
+        "account_code": "2300",
+        "account_name": "Market Fee Payable",
+        "account_type": "liability",
+        "total_debit": "0.00",
+        "total_credit": "20.00"
+      },
+      {
+        "account_id": "13",
+        "account_code": "3000",
+        "account_name": "Opening Balance Equity",
+        "account_type": "equity",
+        "total_debit": "0.00",
+        "total_credit": "0.00"
+      },
+      {
+        "account_id": "7",
+        "account_code": "4000",
+        "account_name": "Goods Sold",
+        "account_type": "income",
+        "total_debit": "0.00",
+        "total_credit": "10.00"
+      },
+      {
+        "account_id": "8",
+        "account_code": "4100",
+        "account_name": "Commission Income",
+        "account_type": "income",
+        "total_debit": "0.00",
+        "total_credit": "100.00"
+      },
+      {
+        "account_id": "9",
+        "account_code": "5000",
+        "account_name": "Goods Purchased",
+        "account_type": "expense",
+        "total_debit": "0.00",
+        "total_credit": "0.00"
+      },
+      {
+        "account_id": "11",
+        "account_code": "5200",
+        "account_name": "Inayat Sale",
+        "account_type": "expense",
+        "total_debit": "0.00",
+        "total_credit": "0.00"
+      },
+      {
+        "account_id": "10",
+        "account_code": "6100",
+        "account_name": "Discount Allowed",
+        "account_type": "expense",
+        "total_debit": "0.00",
+        "total_credit": "0.00"
+      }
+    ],
+    "totals": {
+      "debit": "5690.00",
+      "credit": "5690.00"
+    },
+    "balanced": true
+  }
+}

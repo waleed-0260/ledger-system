@@ -514,7 +514,7 @@ export const LABELS = {
   'ledger.general': ['General Ledger', 'عمومی کھاتہ'],
   'ledger.khataBook': ['Khata Book', 'کھاتہ بک'],
   'ledger.creditKhata': ['Credit Khata', 'ادھار کھاتہ'],
-  'ledger.cashBook': ['Cash Book', 'نقدی کھاتہ'],
+  'ledger.cashBook': ['Cash Book', 'روزنامچہ'],
   'ledger.dailyCashBook': ['Daily Cash Book', 'روزانہ نقدی کھاتہ'],
   'ledger.statement': ['Account Statement', 'حساب کی تفصیل'],
   'ledger.history': ['Account History', 'سابقہ حساب'],

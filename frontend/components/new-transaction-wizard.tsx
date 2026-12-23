@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLocalDate } from "@/lib/use-local-date";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createBill, type CreateBillInput } from "@/lib/api/bills";
@@ -11,12 +12,6 @@ import { TraderCombobox } from "./trader-combobox";
 import { PurchaserCombobox } from "./purchaser-combobox";
 import { ResumeDrafts } from "./resume-drafts";
 import { btnPrimary, btnSecondary, card, input, label } from "./ui";
-
-function todayISO(): string {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-}
 
 const STEPS = ["Trader", "Bill", "Details"] as const;
 function Stepper({ step }: { step: number }) {
@@ -38,7 +33,7 @@ function Stepper({ step }: { step: number }) {
                     : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400")
               }
             >
-              {state === "done" ? "ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ" : number}
+              {state === "done" ? "" : number}
             </span>
             <span
               className={
@@ -68,14 +63,13 @@ export function NewTransactionWizard() {
   const [trader, setTrader] = useState<TraderSummary | null>(null);
   const [purchaser, setPurchaser] = useState<Purchaser | null>(null);
   const [direction, setDirection] = useState<BillDirection>("payable_to_trader");
-  const [billDate, setBillDate] = useState("");
+  const [billDate, setBillDate] = useLocalDate();
   const [notes, setNotes] = useState("");
   const [vehicleBill, setVehicleBill] = useState(false);
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [vehicleMarka, setVehicleMarka] = useState("");
-  const [arrivalDate, setArrivalDate] = useState("");
+  const [arrivalDate, setArrivalDate] = useLocalDate();
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { const d = todayISO(); setBillDate((v) => v || d); setArrivalDate((v) => v || d); }, []);
 
 
 
@@ -171,7 +165,7 @@ export function NewTransactionWizard() {
                   )}
                   <div className="text-xs text-zinc-500">
                     {trader.trader_code}
-                    {trader.phone ? ` ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· ${trader.phone}` : ""}
+                    {trader.phone ? `${trader.phone}` : ""}
                   </div>
                 </div>
                 <button
@@ -255,7 +249,7 @@ export function NewTransactionWizard() {
                   <>
                     <div>
                       <label className={`${label} text-sm`} htmlFor="vehicle-number">
-                        Vehicle Number / ÃƒÆ’Ã…Â¡Ãƒâ€šÃ‚Â¯ÃƒÆ’Ã‹Å“Ãƒâ€šÃ‚Â§ÃƒÆ’Ã…Â¡ÃƒÂ¢Ã¢â€šÂ¬Ã‹Å“ÃƒÆ’Ã¢â‚¬ÂºÃƒâ€¦Ã¢â‚¬â„¢ ÃƒÆ’Ã¢â€žÂ¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã¢â€žÂ¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‹Å“Ãƒâ€šÃ‚Â¨ÃƒÆ’Ã‹Å“Ãƒâ€šÃ‚Â± <span className="text-red-600">*</span>
+                        Vehicle Number <span className="text-red-600">*</span>
                       </label>
                       <input
                         id="vehicle-number"

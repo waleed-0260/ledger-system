@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #f5f7fa;
   --foreground: #182230;
@@ -9,9 +11,9 @@
   --sidebar-foreground: #e7edf5;
   --sidebar-muted: #9fb0c3;
   --primary-navy: #101d2d;
-  --primary-green: #20a477;
+  --primary-green: #087857;
   --primary-green-soft: #e9f7f2;
-  --text-secondary: #64748b;
+  --text-secondary: #526477;
   --border-main: #e2e8f0;
   --warning: #e9a23b;
   --danger: #dc5555;
@@ -28,7 +30,7 @@ html.dark {
   --sidebar-foreground: #e8eef6;
   --sidebar-muted: #93a7bd;
   --primary-navy: #16263a;
-  --primary-green: #2fbe8f;
+  --primary-green: #087857;
   --primary-green-soft: rgba(47, 190, 143, 0.14);
   --text-secondary: #9aacc0;
   --border-main: #24364a;
@@ -72,7 +74,7 @@ button,
 input,
 select,
 textarea {
-  font: inherit;
+  font-family: inherit;
 }
 
 ::selection {
@@ -112,6 +114,27 @@ textarea {
 .bi-stacked .bi-en,
 .bi-stacked .bi-ur {
   display: block;
+}
+
+@layer components {
+  .report-shell thead {
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+  }
+
+  .report-shell th, .report-shell td {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .report-shell tbody tr:hover {
+    background: var(--surface-muted);
+  }
+
+  .report-shell :is(button, summary, input, select):focus-visible {
+    outline: 2px solid var(--primary-green);
+    outline-offset: 2px;
+  }
 }
 
 @media print {
@@ -166,11 +189,16 @@ textarea {
     page-break-after: auto;
   }
 
-  .daily-sales-sticky-totals {
-    position: static !important;
+  .report-shell *, .report-shell {
+    background: white !important;
+    color: #111 !important;
     box-shadow: none !important;
-    backdrop-filter: none !important;
+    overflow: visible !important;
   }
+
+  .report-shell table { min-width: 0 !important; font-size: 9pt; }
+  .report-shell th, .report-shell td { padding: 4px; white-space: normal; overflow-wrap: anywhere; }
+  .daily-sales-bill::details-content { content-visibility: visible; }
 
   .daily-sales-bill > summary {
     padding: 4px 0;

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useLocalDate } from "@/lib/use-local-date";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createStockAdjustment,
@@ -15,20 +16,13 @@ import { Pagination } from "./pagination";
 
 const PAGE_SIZE = 25;
 
-function todayISO(): string {
-  const now = new Date(); // prerender-safe in effect/init only
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-}
-
 export function StockProductLedgerView({ productId }: { productId: string }) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [entryDate, setEntryDate] = useState("");
+  const [entryDate, setEntryDate] = useLocalDate();
   const [direction, setDirection] = useState<"increase" | "decrease">("increase");
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
-  useEffect(() => { setEntryDate((v) => v || todayISO()); }, []);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const ledger = useQuery({
     queryKey: ["stock-product-ledger", productId, page],

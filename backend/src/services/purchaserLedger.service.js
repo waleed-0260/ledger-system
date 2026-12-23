@@ -460,7 +460,7 @@ async function statement(id, { from, to, page, limit }) {
              source_type,source_id::text AS source_id,is_reversal,
              reverses_entry_id::text AS reverses_entry_id,notes,slip_no,
              created_by::text AS created_by,created_at
-        FROM purchaser_ledger_entries WHERE ${where.join(" AND")}
+        FROM purchaser_ledger_entries WHERE ${where.join(" AND ")}
        ORDER BY entry_date DESC,id DESC LIMIT $${li} OFFSET $${oi}`,
     ...params
   );
@@ -635,8 +635,11 @@ async function postBill(tx, bill, actorId) {
   if (bill.vehicle_id) {
     const purchaserTotals = await tx.$queryRawUnsafe(
       `SELECT purchaser_id::text AS purchaser_id,
-              SUM(displayed_sales_amount)::text AS amount
-         FROM bill_items
+              SUM(displayed_sales_amount)::text AS amount,
+              string_agg(item_name || ' ' || quantity::text || ' ' || COALESCE(unit, '') ||
+                         ' @ ' || COALESCE(sale_rate, round(displayed_sales_amount / NULLIF(quantity,0),2))::text ||
+                         ' = ' || displayed_sales_amount::text, '; ' ORDER BY bill_item_id, id) AS details
+         FROM v_bill_sales_lines
         WHERE bill_id = $1::bigint
           AND payment_type = 'credit'
           AND purchaser_id IS NOT NULL
@@ -683,7 +686,7 @@ async function postBill(tx, bill, actorId) {
         billId: bill.id,
         billNo: bill.bill_no,
         entryType: "sale",
-        description: `Bill ${bill.bill_no}`,
+        description: `Bill ${bill.bill_no} - ${total.details}`,
         debit: amount.toFixed(2),
         sourceType: "bill",
         sourceId: bill.id,
