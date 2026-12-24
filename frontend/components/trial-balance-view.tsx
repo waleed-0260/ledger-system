@@ -1,5 +1,7 @@
 "use client";
 
+import { ledgerName } from "@/lib/i18n/bi";
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getTrialBalance } from "@/lib/api/accounting";
@@ -18,13 +20,13 @@ export function TrialBalanceView() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Trial balance"
-        description="Total debits and credits per account. Debits must equal credits."
+        title={screenText("navx.trialBalance")}
+        description={screenText("screen.totalDebitsAndCreditsPerAccountDebitsMustEqualCredits")}
       />
 
       <section className={`${card} p-4`}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <FormField label="As of" htmlFor="tb-asof" className="sm:w-48">
+          <FormField label={screenText("screen.asOf")} htmlFor="tb-asof" className="sm:w-48">
             <input
               id="tb-asof"
               type="date"
@@ -46,20 +48,20 @@ export function TrialBalanceView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-3 py-2 font-medium">Code</th>
-                <th className="px-3 py-2 font-medium">Account</th>
-                <th className="px-3 py-2 font-medium">Type</th>
-                <th className="px-3 py-2 text-right font-medium">Debit</th>
-                <th className="px-3 py-2 text-right font-medium">Credit</th>
+                <th className="px-3 py-2 font-medium">{screenText("screen.code")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.account")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.type")}</th>
+                <th className="px-3 py-2 text-right font-medium">{screenText("col.debit")}</th>
+                <th className="px-3 py-2 text-right font-medium">{screenText("col.credit")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {isPending && (
-                <TableMessage colSpan={5}>Loading trial balance...</TableMessage>
+                <TableMessage colSpan={5}>{screenText("screen.loadingTrialBalance")}</TableMessage>
               )}
               {isError && (
                 <TableMessage colSpan={5} tone="danger">
-                  Could not load trial balance.
+                  {screenText("screen.couldNotLoadTrialBalance")}
                 </TableMessage>
               )}
               {data?.rows.map((row) => (
@@ -67,7 +69,7 @@ export function TrialBalanceView() {
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-zinc-500">
                     {row.account_code}
                   </td>
-                  <td className="px-3 py-2 font-medium">{row.account_name}</td>
+                  <td className="px-3 py-2 font-medium">{ledgerName(row.account_name)}</td>
                   <td className="px-3 py-2 capitalize text-zinc-600 dark:text-zinc-300">
                     {row.account_type}
                   </td>
@@ -84,7 +86,7 @@ export function TrialBalanceView() {
               <tfoot>
                 <tr className="border-t-2 border-zinc-300 font-semibold dark:border-zinc-700">
                   <td className="px-3 py-2" colSpan={3}>
-                    Totals
+                    {screenText("screen.totals")}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
                     {formatPKR(data.totals.debit)}

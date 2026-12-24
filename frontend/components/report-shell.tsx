@@ -1,5 +1,6 @@
 "use client";
 
+import { btnPrimary, btnSecondary } from "./ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import {
@@ -13,7 +14,7 @@ import {
   getSixDayCycle,
   type ReportRange,
 } from "../lib/report-dates";
-import { Bi } from "../lib/i18n/bi";
+import { Bi, biText as screenText } from "../lib/i18n/bi";
 import { reportLabels } from "../lib/i18n/reports";
 
 export type ReportPreset =
@@ -114,7 +115,7 @@ export function ReportShell({
   const presetButtons: { key: ReportPreset; label: ReactNode; disabled?: boolean }[] = [
     { key: "today", label: <Bi k="date.today" layout="stacked" /> },
     { key: "yesterday", label: <Bi k="date.yesterday" layout="stacked" /> },
-    { key: "last-seven-days", label: "Last 7 days" },
+    { key: "last-seven-days", label: screenText("screen.lastWeek") },
     {
       key: "this-cycle",
       label: labels.thisCycle,
@@ -136,10 +137,10 @@ export function ReportShell({
         {description && <p className="text-sm text-text-secondary">{description}</p>}
         <p className="hidden print:block">{from || "Start"} to {to || "Present"}</p>
         </div>
-          <div className="report-print-hide grid grid-cols-2 gap-2 max-sm:w-full [&_.bi]:items-center [&_.bi-en]:whitespace-nowrap">
+          <div className="report-print-hide grid grid-cols-2 gap-2 max-sm:w-full [&_.bi]:items-center">
             <button
               type="button"
-              className="flex items-center justify-center gap-1.5 rounded-lg px-1 sm:px-3 py-2 text-xs font-semibold border bg-surface hover:bg-surface-muted"
+              className={btnSecondary}
               onClick={() => window.print()}
             >
               <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM16 11h2"/></svg><Bi k="report.print" layout="stacked" />
@@ -147,7 +148,7 @@ export function ReportShell({
             <button
               type="button"
               title={labels.pdfHint}
-              className="flex items-center justify-center gap-1.5 rounded-lg px-1 sm:px-3 py-2 text-xs font-semibold bg-primary-green text-white hover:bg-emerald-800"
+              className={btnPrimary}
               onClick={() => window.print()}
             >
               <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><Bi k="report.download" layout="stacked" />
@@ -163,7 +164,7 @@ export function ReportShell({
               type="button"
               disabled={item.disabled}
               aria-pressed={preset === item.key}
-              className={`flex items-center justify-center rounded-lg border px-1 py-2 text-xs font-semibold sm:text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`app-button flex items-center justify-center rounded-xl border px-1 py-2 text-xs font-semibold sm:text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
                 preset === item.key
                   ? "border-emerald-700 bg-emerald-700 text-white"
                   : "border-border-main bg-surface-muted text-foreground hover:bg-primary-green-soft"
@@ -181,7 +182,7 @@ export function ReportShell({
             <input
               type="date"
               value={from}
-              className="h-10 w-full min-w-0 rounded-lg border bg-surface px-2 text-sm text-foreground focus:ring-2 focus:ring-emerald-500 dark:border-zinc-700"
+              className="min-h-11 w-full min-w-0 rounded-lg border bg-surface px-2 text-sm text-foreground focus:ring-2 focus:ring-emerald-500 dark:border-zinc-700"
               onChange={(event) =>
                 updateDateRange({ from: event.target.value, to })
               }
@@ -192,7 +193,7 @@ export function ReportShell({
             <input
               type="date"
               value={to}
-              className="h-10 w-full min-w-0 rounded-lg border bg-surface px-2 text-sm text-foreground focus:ring-2 focus:ring-emerald-500 dark:border-zinc-700"
+              className="min-h-11 w-full min-w-0 rounded-lg border bg-surface px-2 text-sm text-foreground focus:ring-2 focus:ring-emerald-500 dark:border-zinc-700"
               onChange={(event) =>
                 updateDateRange({ from, to: event.target.value })
               }
@@ -206,7 +207,7 @@ export function ReportShell({
                 settingsQuery.isPending || settingsQuery.isError ||
                 settingsMutation.isPending
               }
-              className="h-10 w-full min-w-0 rounded-lg border bg-surface px-2 text-sm text-foreground focus:ring-2 focus:ring-emerald-500 disabled:opacity-50 dark:border-zinc-700"
+              className="min-h-11 w-full min-w-0 rounded-lg border bg-surface px-2 text-sm text-foreground focus:ring-2 focus:ring-emerald-500 disabled:opacity-50 dark:border-zinc-700"
               onChange={(event) =>
                 settingsMutation.mutate(Number(event.target.value))
               }
@@ -243,7 +244,7 @@ export function ReportShell({
       </section>
 
       <section className="report-shell-content space-y-4">
-        {invalid ? <p role="alert" className="rounded-xl border bg-surface p-4 text-danger">Choose an end date on or after the start date.</p> : loading ? (
+        {invalid ? <p role="alert" className="rounded-xl border bg-surface p-4 text-danger">{screenText("screen.chooseAnEndDateOnOrAfterTheStartDate")}</p> : loading ? (
           <p role="status" className="rounded-lg border border-zinc-200 bg-white p-4 text-sm dark:border-zinc-800 dark:bg-zinc-900">
             <Bi k="state.loading" />
           </p>

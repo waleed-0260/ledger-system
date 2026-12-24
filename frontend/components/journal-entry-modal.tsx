@@ -1,5 +1,7 @@
 "use client";
 
+import { ledgerName } from "@/lib/i18n/bi";
+import { biText as screenText } from "@/lib/i18n/bi";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { getJournalEntry } from "@/lib/api/accounting";
@@ -34,14 +36,14 @@ export function JournalEntryModal({
   return (
     <Modal
       open={Boolean(entryId)}
-      title="Journal entry"
+      title={screenText("billpage.journal")}
       onClose={onClose}
       size="lg"
     >
-      {isPending && <p className="text-sm text-zinc-500">Loading entry...</p>}
+      {isPending && <p className="text-sm text-zinc-500">{screenText("screen.loadingEntry")}</p>}
       {isError && (
         <p className="text-sm text-red-600">
-          Could not load the journal entry.
+          {screenText("screen.couldNotLoadTheJournalEntry")}
         </p>
       )}
       {data && (
@@ -59,7 +61,7 @@ export function JournalEntryModal({
                 href={`/bills/${data.bill.id}`}
                 className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
               >
-                Bill {data.bill.bill_no}
+                {screenText("billpage.title")} {data.bill.bill_no}
               </Link>
             )}
           </div>
@@ -72,10 +74,10 @@ export function JournalEntryModal({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                  <th className="px-2 py-2 font-medium">Account</th>
-                  <th className="px-2 py-2 font-medium">Note</th>
-                  <th className="px-2 py-2 text-right font-medium">Debit</th>
-                  <th className="px-2 py-2 text-right font-medium">Credit</th>
+                  <th className="px-2 py-2 font-medium">{screenText("billpage.account")}</th>
+                  <th className="px-2 py-2 font-medium">{screenText("billpage.note")}</th>
+                  <th className="px-2 py-2 text-right font-medium">{screenText("col.debit")}</th>
+                  <th className="px-2 py-2 text-right font-medium">{screenText("col.credit")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -85,7 +87,7 @@ export function JournalEntryModal({
                       <span className="font-mono text-xs text-zinc-500">
                         {line.account_code}
                       </span>{" "}
-                      {line.account_name}
+                      {ledgerName(line.account_name)}
                       {line.trader_id ? (
                         <span className="ml-2 text-xs text-zinc-400">
                           trader #{line.trader_id}
@@ -107,7 +109,7 @@ export function JournalEntryModal({
               <tfoot>
                 <tr className="border-t-2 border-zinc-300 font-semibold dark:border-zinc-700">
                   <td className="px-2 py-2" colSpan={2}>
-                    Totals
+                    {screenText("screen.totals")}
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums">
                     {formatPKR(centsToMoney(debitCents))}

@@ -143,13 +143,13 @@ async function insertLines(client, entryId, lines) {
  * Must be called inside the caller's transaction, after the bill row is locked
  * and recalculateBill() has run. Never reads figures from request data.
  */
-async function postBillConfirmation(client, billId, actorId, saleDifference = "0.00") {
+async function postBillConfirmation(client, billId, actorId, saleDifference = "0.00", unsoldAmount = "0.00") {
   const bill = await loadBill(client, billId);
   if (!bill) throw new Error(`bill ${billId} not found`);
 
   const deductions = await loadDeductions(client, billId);
   const accountsByCode = await loadAccountsByCode(client);
-  const lines = buildBillPostingLines({ ...bill, sale_difference: saleDifference }, deductions, accountsByCode);
+  const lines = buildBillPostingLines({ ...bill, sale_difference: saleDifference, unsold_amount: unsoldAmount }, deductions, accountsByCode);
 
   const entryRows = await client.$queryRawUnsafe(
     `INSERT INTO journal_entries (entry_date, source_type, source_id, kind, description, created_by)

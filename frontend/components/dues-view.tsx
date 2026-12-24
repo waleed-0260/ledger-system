@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -85,38 +86,38 @@ export function DuesView() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Credit / payable record"
-        description="Outstanding balances per confirmed bill, with paid and remaining amounts."
+        title={screenText("screen.creditPayableRecord")}
+        description={screenText("screen.outstandingBalancesPerConfirmedBillWithPaidAndRemaining")}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryStat
-          label="Outstanding payable"
+          label={screenText("screen.outstandingPayable")}
           value={summary?.payable ?? "0.00"}
           hint={`${summary?.payable_count ?? 0} item(s)`}
         />
         <SummaryStat
-          label="Outstanding receivable"
+          label={screenText("screen.outstandingReceivable")}
           value={summary?.receivable ?? "0.00"}
           hint={`${summary?.receivable_count ?? 0} item(s)`}
         />
         <SummaryStat
-          label="Payable items"
+          label={screenText("screen.payableItems")}
           value={String(summary?.payable_count ?? 0)}
-          hint="Filtered open bills"
+          hint={screenText("screen.filteredOpenBills")}
           raw
         />
         <SummaryStat
-          label="Receivable items"
+          label={screenText("screen.receivableItems")}
           value={String(summary?.receivable_count ?? 0)}
-          hint="Filtered open bills"
+          hint={screenText("screen.filteredOpenBills")}
           raw
         />
       </div>
 
       <section className={`${card} p-4 print:hidden`}>
         <div className="grid gap-3 lg:grid-cols-4">
-          <FormField label="Trader" className="lg:col-span-2">
+          <FormField label={screenText("billpage.trader")} className="lg:col-span-2">
             <TraderCombobox
               value={trader}
               onSelect={(selected) => {
@@ -129,7 +130,7 @@ export function DuesView() {
               }}
             />
           </FormField>
-          <FormField label="Direction" htmlFor="dues-direction">
+          <FormField label={screenText("billpage.direction")} htmlFor="dues-direction">
             <select
               id="dues-direction"
               className={input}
@@ -139,14 +140,14 @@ export function DuesView() {
                 setPage(1);
               }}
             >
-              <option value="">All directions</option>
-              <option value="payable_to_trader">Payable to trader</option>
+              <option value="">{screenText("screen.allDirections")}</option>
+              <option value="payable_to_trader">{screenText("screen.payableToTrader")}</option>
               <option value="receivable_from_trader">
-                Receivable from trader
+                {screenText("screen.receivableFromTrader")}
               </option>
             </select>
           </FormField>
-          <FormField label="Status" htmlFor="dues-status">
+          <FormField label={screenText("billpage.status")} htmlFor="dues-status">
             <select
               id="dues-status"
               className={input}
@@ -156,15 +157,15 @@ export function DuesView() {
                 setPage(1);
               }}
             >
-              <option value="">All statuses</option>
-              <option value="open">Unpaid</option>
-              <option value="partial">Partially paid</option>
-              <option value="settled">Fully paid</option>
-              {SHOW_OVERDUE_FILTER && <option value="overdue">Overdue</option>}
-              <option value="void">Void</option>
+              <option value="">{screenText("screen.allStatuses")}</option>
+              <option value="open">{screenText("billpage.unpaid")}</option>
+              <option value="partial">{screenText("billpage.partiallyPaid")}</option>
+              <option value="settled">{screenText("billpage.fullyPaid")}</option>
+              {SHOW_OVERDUE_FILTER && <option value="overdue">{screenText("screen.overdue")}</option>}
+              <option value="void">{screenText("status.void")}</option>
             </select>
           </FormField>
-          <FormField label="From" htmlFor="dues-from">
+          <FormField label={screenText("ledgerpage.from")} htmlFor="dues-from">
             <input
               id="dues-from"
               type="date"
@@ -176,7 +177,7 @@ export function DuesView() {
               }}
             />
           </FormField>
-          <FormField label="To" htmlFor="dues-to">
+          <FormField label={screenText("ledgerpage.to")} htmlFor="dues-to">
             <input
               id="dues-to"
               type="date"
@@ -188,11 +189,11 @@ export function DuesView() {
               }}
             />
           </FormField>
-          <FormField label="Search" htmlFor="dues-search" className="lg:col-span-2">
+          <FormField label={screenText("common.search")} htmlFor="dues-search" className="lg:col-span-2">
             <input
               id="dues-search"
               className={input}
-              placeholder="Search bill number, trader name or code..."
+              placeholder={screenText("screen.searchBillNumberTraderNameOrCode")}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -207,7 +208,7 @@ export function DuesView() {
             className={btnSecondary}
             onClick={() => window.print()}
           >
-            Print report
+            {screenText("report.print")}
           </button>
         </div>
       </section>
@@ -217,31 +218,31 @@ export function DuesView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-3 py-2 font-medium">Trader</th>
-                <th className="px-3 py-2 font-medium">Bill</th>
-                <th className="px-3 py-2 font-medium">Bill date</th>
-                <th className="px-3 py-2 font-medium">Direction</th>
-                <th className="px-3 py-2 text-right font-medium">Gross</th>
-                <th className="px-3 py-2 text-right font-medium">Deductions</th>
-                <th className="px-3 py-2 text-right font-medium">Net</th>
-                <th className="px-3 py-2 text-right font-medium">Paid</th>
-                <th className="px-3 py-2 text-right font-medium">Outstanding</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2 text-right font-medium">Actions</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.trader")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.title")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("bill.date")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.direction")}</th>
+                <th className="px-3 py-2 text-right font-medium">{screenText("billpage.gross")}</th>
+                <th className="px-3 py-2 text-right font-medium">{screenText("billpage.deductions")}</th>
+                <th className="px-3 py-2 text-right font-medium">{screenText("billpage.net")}</th>
+                <th className="px-3 py-2 text-right font-medium">{screenText("billpage.paid")}</th>
+                <th className="px-3 py-2 text-right font-medium">{screenText("billpage.outstanding")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.status")}</th>
+                <th className="px-3 py-2 text-right font-medium">{screenText("billpage.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {isPending && (
-                <TableMessage colSpan={11}>Loading dues...</TableMessage>
+                <TableMessage colSpan={11}>{screenText("screen.loadingDues")}</TableMessage>
               )}
               {isError && (
                 <TableMessage colSpan={11} tone="danger">
-                  Could not load the credit / payable record.
+                  {screenText("screen.couldNotLoadTheCreditPayableRecord")}
                 </TableMessage>
               )}
               {data && data.data.length === 0 && (
                 <TableMessage colSpan={11}>
-                  No dues match these filters.
+                  {screenText("screen.noDuesMatchTheseFilters")}
                 </TableMessage>
               )}
               {data?.data.map((row) => {
@@ -293,17 +294,17 @@ export function DuesView() {
                           className={btnGhost}
                           onClick={() => setPaying(row)}
                         >
-                          Record payment
+                          {screenText("billpage.recordPayment")}
                         </button>
                       )}
                       <Link
                         href={`/traders/${row.trader_id}/ledger`}
                         className={btnGhost}
                       >
-                        Ledger
+                        {screenText("ledger.title")}
                       </Link>
                       <Link href={`/bills/${row.bill_id}`} className={btnGhost}>
-                        Bill
+                        {screenText("billpage.title")}
                       </Link>
                     </td>
                   </tr>

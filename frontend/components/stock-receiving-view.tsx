@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useLocalDate } from "@/lib/use-local-date";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -102,25 +103,25 @@ export function StockReceivingView() {
   return (
     <section className={`${card} space-y-4 p-4`}>
       <div>
-        <h2 className="text-sm font-semibold">Stock In / Ãƒâ„¢Ã¢â‚¬Â¦ÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Å¾ Ãƒâ„¢Ã‹â€ ÃƒËœÃ‚ÂµÃƒâ„¢Ã‹â€ Ãƒâ„¢Ã¢â‚¬Å¾</h2>
-        <p className="mt-1 text-xs text-zinc-500">Record received quantities, their trader allocation, and vehicle registration.</p>
+        <h2 className="text-sm font-semibold">{screenText("stock.in")}</h2>
+        <p className="mt-1 text-xs text-zinc-500">{screenText("screen.recordReceivedQuantitiesTheirTraderAllocationAndVehicle")}</p>
       </div>
 
       {dependenciesFailed && (
         <p className="text-sm text-red-600">
-          Could not load {products.isError ? "products" : units.isError ? "units" : "active traders"}. Refresh the page to try again.
+          {screenText("screen.couldNotLoad")} {products.isError ? "products" : units.isError ? "units" : "active traders"}. Refresh the page to try again.
         </p>
       )}
       {result && (
         <p className="text-sm text-emerald-700">
-          Receiving {result.receiving_no} recorded for {result.received_date}.
+          {screenText("screen.receiving")} {result.receiving_no} recorded for {result.received_date}.
         </p>
       )}
       {submitError && <p className="text-sm text-red-600">{submitError}</p>}
 
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <FormField label="Trader">
+          <FormField label={screenText("billpage.trader")}>
             <select
               className={input}
               required
@@ -128,27 +129,27 @@ export function StockReceivingView() {
               onChange={(event) => setTraderId(event.target.value)}
               disabled={dependenciesLoading || traders.isError}
             >
-              <option value="">Select trader</option>
+              <option value="">{screenText("trader.select")}</option>
               {traders.data?.rows.map((trader) => (
                 <option key={trader.id} value={trader.id}>
-                  {trader.trader_code} Ãƒâ€šÃ‚Â· {trader.name}
+                  {trader.trader_code} · {trader.name}
                 </option>
               ))}
             </select>
           </FormField>
-          <FormField label="Vehicle registration">
+          <FormField label={screenText("screen.vehicleRegistration")}>
             <input className={input} value={vehicleNo} onChange={(event) => setVehicleNo(event.target.value)} placeholder="e.g. ABC-123" />
           </FormField>
-          <FormField label="Received date">
+          <FormField label={screenText("screen.receivedDate")}>
             <input className={input} type="date" required value={receivedDate} onChange={(event) => setReceivedDate(event.target.value)} />
           </FormField>
         </div>
 
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Received products</h2>
+            <h2 className="text-sm font-semibold">{screenText("screen.receivedProducts")}</h2>
             <button type="button" className={btnSecondary} onClick={() => setLines((current) => [...current, emptyLine()])}>
-              Add line
+              {screenText("screen.addLine")}
             </button>
           </div>
           <div className="space-y-2">
@@ -162,13 +163,13 @@ export function StockReceivingView() {
                     onChange={(event) => selectProduct(index, event.target.value)}
                     disabled={dependenciesLoading || products.isError}
                   >
-                    <option value="">Select product</option>
+                    <option value="">{screenText("screen.selectProduct")}</option>
                     {products.data?.rows.map((product) => (
-                      <option key={product.id} value={product.id}>{product.code} Ãƒâ€šÃ‚Â· {product.name_en}</option>
+                      <option key={product.id} value={product.id}>{product.code} · {product.name_en}</option>
                     ))}
                   </select>
                 </FormField>
-                <FormField label="Unit">
+                <FormField label={screenText("product.unit")}>
                   <select
                     className={input}
                     required
@@ -176,13 +177,13 @@ export function StockReceivingView() {
                     onChange={(event) => updateLine(index, { unitId: event.target.value })}
                     disabled={dependenciesLoading || units.isError}
                   >
-                    <option value="">Select unit</option>
+                    <option value="">{screenText("billpage.selectUnit")}</option>
                     {units.data?.map((unit) => (
-                      <option key={unit.id} value={unit.id}>{unit.code} Ãƒâ€šÃ‚Â· {unit.name}</option>
+                      <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>
                     ))}
                   </select>
                 </FormField>
-                <FormField label="Quantity">
+                <FormField label={screenText("product.quantity")}>
                   <input
                     className={input}
                     type="number"
@@ -200,7 +201,7 @@ export function StockReceivingView() {
                     disabled={lines.length === 1}
                     onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}
                   >
-                    Remove
+                    {screenText("billpage.removeItemConfirm")}
                   </button>
                 </div>
               </div>

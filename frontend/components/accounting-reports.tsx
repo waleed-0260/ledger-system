@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -32,7 +33,7 @@ export function AccountingReportTabs() {
 
   return (
     <nav
-      aria-label="Accounting reports"
+      aria-label={screenText("screen.accountingReports")}
       className="grid grid-cols-[1fr_1.3fr_.8fr] gap-1 rounded-xl border bg-surface p-1 shadow-sm sm:flex print:hidden"
     >
       {REPORT_TABS.map((tab) => (
@@ -64,11 +65,11 @@ function ReportState({
   label: string;
 }) {
   if (isPending) {
-    return <p className="p-6 text-sm text-text-secondary">Loading {label}...</p>;
+    return <p className="p-6 text-sm text-text-secondary">{screenText("state.loading")} {label}...</p>;
   }
   if (isError) {
     return (
-      <p className="p-6 text-sm text-red-600">Could not load {label}.</p>
+      <p className="p-6 text-sm text-red-600">{screenText("screen.couldNotLoad")} {label}.</p>
     );
   }
   return null;
@@ -111,12 +112,12 @@ function VehicleExpenseTotals({
   const total = data.totals;
   return (
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6">
-      <Metric label="Gross" value={total.gross} />
-      <Metric label="Commission" value={total.commission} />
-      <Metric label="Other deductions" value={total.other_deductions} />
-      <Metric label="Vehicle expenses" value={total.vehicle_expenses} />
-      <Metric label="Total deductions" value={total.total_deductions} />
-      <Metric label="Saafi (stored bill net)" value={total.saafi} />
+      <Metric label={screenText("billpage.gross")} value={total.gross} />
+      <Metric label={screenText("field.commission")} value={total.commission} />
+      <Metric label={screenText("screen.otherDeductions")} value={total.other_deductions} />
+      <Metric label={screenText("report.vehicleExpenses")} value={total.vehicle_expenses} />
+      <Metric label={screenText("veh.totalDeductions")} value={total.total_deductions} />
+      <Metric label={screenText("screen.saafiStoredBillNet")} value={total.saafi} />
     </div>
   );
 }
@@ -132,21 +133,21 @@ function VehicleExpenseRows({
         <table className="w-full min-w-[850px] text-sm">
           <thead>
             <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-text-secondary dark:border-zinc-800">
-              <th className="px-3 py-2">Date</th>
-              <th className="px-3 py-2">Vehicle / bill</th>
-              <th className="px-3 py-2">Trader</th>
-              <th className="px-3 py-2 text-right">Gross</th>
-              <th className="px-3 py-2 text-right">Commission</th>
-              <th className="px-3 py-2 text-right">Other deductions</th>
-              <th className="px-3 py-2 text-right">Vehicle expenses</th>
-              <th className="px-3 py-2 text-right">Total deductions</th>
-              <th className="px-3 py-2 text-right">Saafi / net</th>
+              <th className="px-3 py-2">{screenText("date.title")}</th>
+              <th className="px-3 py-2">{screenText("screen.vehicleBill")}</th>
+              <th className="px-3 py-2">{screenText("billpage.trader")}</th>
+              <th className="px-3 py-2 text-right">{screenText("billpage.gross")}</th>
+              <th className="px-3 py-2 text-right">{screenText("field.commission")}</th>
+              <th className="px-3 py-2 text-right">{screenText("screen.otherDeductions")}</th>
+              <th className="px-3 py-2 text-right">{screenText("report.vehicleExpenses")}</th>
+              <th className="px-3 py-2 text-right">{screenText("veh.totalDeductions")}</th>
+              <th className="px-3 py-2 text-right">{screenText("screen.saafiNet")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {data.rows.length === 0 && (
               <TableMessage colSpan={9}>
-                No confirmed vehicle bills in this range.
+                {screenText("screen.noConfirmedVehicleBillsInThisRange")}
               </TableMessage>
             )}
             {data.rows.map((row) => (
@@ -235,14 +236,14 @@ export function VehicleExpenseSaafiReportView() {
     <div className="space-y-4">
       <AccountingReportTabs />
       <ReportShell from={from} to={to} onRangeChange={range => { setFrom(range.from); setTo(range.to); }}
-      title="Vehicle Expense & Saafi"
-      description="Gross sales, deductions and net amounts by vehicle."
+      title={screenText("screen.vehicleExpenseSaafi")}
+      description={screenText("screen.grossSalesDeductionsAndNetAmountsByVehicle")}
     >
       {query.data && (
         <>
           <VehicleExpenseTotals data={query.data} />
           <p className="text-xs text-text-secondary">
-            Vehicle expenses are shown separately from bill deductions and net amounts.
+            {screenText("screen.vehicleExpensesAreShownSeparatelyFromBillDeductionsAndN")}
           </p>
           <VehicleExpenseRows data={query.data} />
         </>
@@ -264,12 +265,12 @@ export function VehicleExpenseSaafiReportView() {
 function DailyCashTotals({ data }: { data: DailyCashResponse }) {
   return (
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6">
-      <Metric label="Opening balance" value={data.opening_balance} />
-      <Metric label="Naqad receipts" value={data.totals.naqad_receipts} />
-      <Metric label="Other receipts" value={data.totals.other_receipts} />
-      <Metric label="Payments" value={data.totals.payments} />
-      <Metric label="Cash expenses" value={data.totals.expenses} />
-      <Metric label="Closing balance" value={data.closing_balance} />
+      <Metric label={screenText("balance.opening")} value={data.opening_balance} />
+      <Metric label={screenText("screen.naqadReceipts")} value={data.totals.naqad_receipts} />
+      <Metric label={screenText("screen.otherReceipts")} value={data.totals.other_receipts} />
+      <Metric label={screenText("pay.payments")} value={data.totals.payments} />
+      <Metric label={screenText("screen.cashExpenses")} value={data.totals.expenses} />
+      <Metric label={screenText("balance.closing")} value={data.closing_balance} />
     </div>
   );
 }
@@ -281,22 +282,22 @@ function DailyCashRows({ data }: { data: DailyCashResponse }) {
         <table className="w-full min-w-[850px] text-sm">
           <thead>
             <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-text-secondary dark:border-zinc-800">
-              <th className="px-3 py-2">Date</th>
-              <th className="px-3 py-2 text-right">Opening</th>
-              <th className="px-3 py-2 text-right">Naqad receipts</th>
-              <th className="px-3 py-2 text-right">Cash sales lines</th>
-              <th className="px-3 py-2 text-right">Other receipts</th>
-              <th className="px-3 py-2 text-right">Payments</th>
-              <th className="px-3 py-2 text-right">Expenses</th>
-              <th className="px-3 py-2 text-right">Cash in</th>
-              <th className="px-3 py-2 text-right">Cash out</th>
-              <th className="px-3 py-2 text-right">Closing</th>
-              <th className="px-3 py-2">Naqad check</th>
+              <th className="px-3 py-2">{screenText("date.title")}</th>
+              <th className="px-3 py-2 text-right">{screenText("screen.opening")}</th>
+              <th className="px-3 py-2 text-right">{screenText("screen.naqadReceipts")}</th>
+              <th className="px-3 py-2 text-right">{screenText("screen.cashSalesLines")}</th>
+              <th className="px-3 py-2 text-right">{screenText("screen.otherReceipts")}</th>
+              <th className="px-3 py-2 text-right">{screenText("pay.payments")}</th>
+              <th className="px-3 py-2 text-right">{screenText("screen.expenses")}</th>
+              <th className="px-3 py-2 text-right">{screenText("screen.cashIn")}</th>
+              <th className="px-3 py-2 text-right">{screenText("screen.cashOut")}</th>
+              <th className="px-3 py-2 text-right">{screenText("screen.closing")}</th>
+              <th className="px-3 py-2">{screenText("screen.naqadCheck")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {data.rows.length === 0 && (
-              <TableMessage colSpan={11}>No cash movements.</TableMessage>
+              <TableMessage colSpan={11}>{screenText("screen.noCashMovements")}</TableMessage>
             )}
             {data.rows.map((row) => (
               <tr key={row.entry_date}>
@@ -339,7 +340,7 @@ function DailyCashRows({ data }: { data: DailyCashResponse }) {
           {data.rows.length > 0 && (
             <tfoot>
               <tr className="border-t-2 border-zinc-300 font-semibold dark:border-zinc-700">
-                <td className="px-3 py-2">Range totals</td>
+                <td className="px-3 py-2">{screenText("screen.rangeTotals")}</td>
                 <td className="px-3 py-2" />
                 <td className="px-3 py-2 text-right tabular-nums">
                   {formatPKR(data.totals.naqad_receipts)}
@@ -394,14 +395,14 @@ export function DailyCashReportView() {
     <div className="space-y-4">
       <AccountingReportTabs />
       <ReportShell from={from} to={to} onRangeChange={range => { setFrom(range.from); setTo(range.to); }}
-      title="Daily Cash"
-      description="Opening balance, cash received, payments and closing balance by day."
+      title={screenText("screen.dailyCash")}
+      description={screenText("screen.openingBalanceCashReceivedPaymentsAndClosingBalanceByDa")}
     >
       {query.data && (
         <>
           {!query.data.totals.naqad_reconciled && (
             <div className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-              Naqad receipts do not match cash sales lines for this date range.
+              {screenText("screen.naqadReceiptsDoNotMatchCashSalesLinesForThisDateRange")}
             </div>
           )}
           <DailyCashTotals data={query.data} />
@@ -413,7 +414,7 @@ export function DailyCashReportView() {
           <ReportState
             isPending={query.isPending}
             isError={query.isError}
-            label="daily cash report"
+            label={screenText("report.dailyCash")}
           />
         </section>
       )}

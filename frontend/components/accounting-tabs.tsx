@@ -27,9 +27,9 @@ export function AccountingTabs() {
   if (pathname.startsWith("/accounting/reports")) {
     return (
       <div className="flex items-center gap-2 text-sm text-text-secondary print:hidden">
-        <span>Accounting</span><span aria-hidden="true">/</span>
+        <span>{biText("billpage.tabAccounting")}</span><span aria-hidden="true">/</span>
         <select className="max-w-[65%] cursor-pointer rounded-md bg-background py-1 font-semibold text-foreground"
-          aria-label="Accounting section" value={TABS[TABS.length - 1].href}
+          aria-label={biText("screen.accountingSection")} value={TABS[TABS.length - 1].href}
           onChange={event => router.push(event.target.value)}>
           {TABS.map(tab => <option key={tab.href} value={tab.href}>{biText(tab.key)}</option>)}
         </select>

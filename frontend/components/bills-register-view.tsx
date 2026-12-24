@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -45,10 +46,10 @@ export function BillsRegisterView({
     <div className="space-y-4">
       <PageHeader
         title="Bills"
-        description="Search by Vehicle Number to view every separate bill and open its individual details."
+        description={screenText("screen.searchByVehicleNumberToViewEverySeparateBillAndOpenItsI")}
         actions={
           <Link href="/transactions/new" className={btnPrimary}>
-            Create bill
+            {screenText("bill.create")}
           </Link>
         }
       />
@@ -68,11 +69,11 @@ export function BillsRegisterView({
             setVehicleNumber(event.target.value);
             setPage(1);
           }}
-          placeholder="Enter a vehicle number"
+          placeholder={screenText("screen.enterAVehicleNumber")}
           autoComplete="off"
         />
         <p className="mt-1 text-xs text-zinc-500">
-          Repeated visits appear as separate bills with their own bill numbers.
+          {screenText("screen.repeatedVisitsAppearAsSeparateBillsWithTheirOwnBillNumb")}
         </p>
       </section>
 
@@ -81,24 +82,24 @@ export function BillsRegisterView({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-3 py-2">Bill No.</th>
-                <th className="px-3 py-2">Date</th>
-                <th className="px-3 py-2">Vehicle Number</th>
-                <th className="px-3 py-2">Trader</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2 text-right">Net amount</th>
+                <th className="px-3 py-2">{screenText("billpage.billNo")}</th>
+                <th className="px-3 py-2">{screenText("date.title")}</th>
+                <th className="px-3 py-2">{screenText("vehicle.number")}</th>
+                <th className="px-3 py-2">{screenText("billpage.trader")}</th>
+                <th className="px-3 py-2">{screenText("billpage.status")}</th>
+                <th className="px-3 py-2 text-right">{screenText("sales.net")}</th>
                 <th className="px-3 py-2 text-right">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {isPending && (
                 <TableMessage colSpan={7}>
-                  Loading bills...
+                  {screenText("screen.loadingBills")}
                 </TableMessage>
               )}
               {isError && (
                 <TableMessage colSpan={7} tone="danger">
-                  Could not load bills.
+                  {screenText("screen.couldNotLoadBills")}
                 </TableMessage>
               )}
               {data?.data.map((bill) => (
@@ -142,7 +143,7 @@ export function BillsRegisterView({
                       href={`/bills/${bill.id}`}
                       className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
                     >
-                      View bill
+                      {screenText("screen.viewBill")}
                     </Link>
                   </td>
                 </tr>

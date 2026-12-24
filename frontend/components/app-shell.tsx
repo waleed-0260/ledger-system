@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
@@ -11,7 +12,7 @@ import { btnGhost, btnPrimary, btnSecondary, cn } from "./ui";
 function ThemeToggle({ className }: { className?: string }) {
   const { theme, toggle } = useTheme();
   return (
-    <button type="button" onClick={toggle} className={cn(btnSecondary, "size-10 shrink-0 px-0!", className)} aria-label="Toggle theme" title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+    <button type="button" onClick={toggle} className={cn(btnSecondary, "size-10 shrink-0 px-0!", className)} aria-label={screenText("screen.toggleTheme")} title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
       {theme === "dark" ? (
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.22 4.22l1.77 1.77M17.01 17.01l1.77 1.77M2 12h2.5M19.5 12H22M4.22 19.78l1.77-1.77M17.01 6.99l1.77-1.77"/></svg>
       ) : (
@@ -27,8 +28,8 @@ function Brand({ collapsed }: { collapsed?: boolean }) {
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-green text-sm font-bold text-white shadow-sm">TA</div>
       {!collapsed && (
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold text-white">Trader Accounting</div>
-          <div className="truncate text-[11px] text-sidebar-muted">Accounts & operations</div>
+          <div className="truncate text-sm font-semibold text-white">{screenText("navx.brand")}</div>
+          <div className="text-xs text-sidebar-muted">{screenText("screen.accountsOperations")}</div>
         </div>
       )}
     </Link>
@@ -53,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background">
       <div className="flex min-h-screen">
         <aside className={cn("print:hidden! sticky top-0 hidden h-screen shrink-0 flex-col border-r border-white/10 bg-sidebar text-sidebar-foreground lg:flex", collapsed ? "w-[88px]" : "w-[280px]")}>
-          <div className={cn("flex h-[72px] items-center border-b border-white/10 px-5", collapsed && "justify-center px-3")}>
+          <div className={cn("flex min-h-[72px] py-2 items-center border-b border-white/10 px-5", collapsed && "justify-center px-3")}>
             <Brand collapsed={collapsed} />
           </div>
           <div className="flex-1 overflow-y-auto px-3 py-5">
@@ -62,20 +63,20 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Suspense>
           </div>
           <div className={cn("border-t border-white/10 p-3", collapsed && "flex justify-center")}>
-            <button type="button" onClick={toggleCollapsed} className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-muted transition hover:bg-white/[0.06] hover:text-white", collapsed && "w-auto justify-center px-2")} aria-label="Toggle sidebar">
+            <button type="button" onClick={toggleCollapsed} className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-muted transition hover:bg-white/[0.06] hover:text-white", collapsed && "w-auto justify-center px-2")} aria-label={screenText("screen.toggleSidebar")}>
               <svg viewBox="0 0 24 24" className={cn("h-[18px] w-[18px] transition", collapsed && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M15 18l-6-6 6-6"/></svg>
-              {!collapsed && <span>Collapse sidebar</span>}
+              {!collapsed && <span>{screenText("screen.collapseSidebar")}</span>}
             </button>
           </div>
         </aside>
 
         {mobileOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
-            <button type="button" className="absolute inset-0 bg-[#101d2d]/45" aria-label="Close menu" onClick={() => setMobileOpen(false)} />
+            <button type="button" className="absolute inset-0 bg-[#101d2d]/45" aria-label={screenText("screen.closeMenu")} onClick={() => setMobileOpen(false)} />
             <aside className="absolute inset-y-0 left-0 flex w-[290px] max-w-[85vw] flex-col border-r border-white/10 bg-sidebar text-sidebar-foreground shadow-2xl">
-              <div className="flex h-[72px] items-center justify-between border-b border-white/10 px-5">
+              <div className="flex min-h-[72px] py-2 items-center justify-between border-b border-white/10 px-5">
                 <Brand />
-                <button type="button" className={cn(btnGhost, "text-white hover:bg-white/10 hover:text-white")} onClick={() => setMobileOpen(false)} aria-label="Close menu">
+                <button type="button" className={cn(btnGhost, "text-white! hover:bg-white/10 hover:text-white")} onClick={() => setMobileOpen(false)} aria-label={screenText("screen.closeMenu")}>
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
                 </button>
               </div>
@@ -90,22 +91,22 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="print:hidden sticky top-0 z-30 border-b border-border-main/80 bg-background/90 backdrop-blur">
-            <div className="flex h-[72px] items-center gap-3 px-4 sm:px-6">
-              <button type="button" className={cn(btnSecondary, "size-10 shrink-0 px-0! lg:hidden")} onClick={() => setMobileOpen(true)} aria-label="Open menu">
+            <div className="flex min-h-[72px] py-2 items-center gap-3 px-4 sm:px-6">
+              <button type="button" className={cn(btnSecondary, "size-10 shrink-0 px-0! lg:hidden")} onClick={() => setMobileOpen(true)} aria-label={screenText("screen.openMenu")}>
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
               </button>
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-foreground sm:text-base">
-                  <Suspense fallback={<span>Dashboard</span>}>{/* active label uses pathname */}<ActiveTitle /></Suspense>
+                <div className="break-words text-sm font-semibold text-foreground sm:text-base">
+                  <Suspense fallback={<span>{screenText("nav.dashboard")}</span>}>{/* active label uses pathname */}<ActiveTitle /></Suspense>
                 </div>
-                <div className="hidden truncate text-xs text-text-secondary sm:block">Professional accounting workspace for daily market operations</div>
+                <div className="hidden text-xs text-text-secondary md:block">{screenText("screen.professionalAccountingWorkspaceForDailyMarketOperations")}</div>
               </div>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex shrink-0 items-center gap-2">
                 <ThemeToggle />
                 <Link href="/transactions/new" className={cn(btnPrimary, "max-sm:hidden!")}>
                   <Bi k="navx.newTransaction" layout="inline" />
                 </Link>
-                <Link href="/transactions/new" className={cn(btnPrimary, "size-10 shrink-0 px-0! sm:hidden!")} aria-label="New transaction">
+                <Link href="/transactions/new" className={cn(btnPrimary, "size-10 shrink-0 px-0! sm:hidden!")} aria-label={screenText("navx.newTransaction")}>
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 5v14M5 12h14"/></svg>
                 </Link>
               </div>

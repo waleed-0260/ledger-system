@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -35,7 +36,7 @@ export function TraderLedgerBookView() {
     <div className="space-y-4">
       <PageHeader
         title={<Bi k="trader.ledger" />}
-        description="Search every trader and open their running ledger, statement by statement."
+        description={screenText("screen.searchEveryTraderAndOpenTheirRunningLedgerStatementBySt")}
       />
 
       <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
@@ -43,7 +44,7 @@ export function TraderLedgerBookView() {
           <div className="border-b border-zinc-200 p-4 dark:border-zinc-800">
             <input
               className={input}
-              placeholder="Search name, phone or trader code..."
+              placeholder={screenText("screen.searchNamePhoneOrTraderCode")}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -60,7 +61,7 @@ export function TraderLedgerBookView() {
             )}
             {isError && (
               <div className="px-4 py-6 text-sm text-red-600">
-                Could not load traders.
+                {screenText("screen.couldNotLoadTraders")}
               </div>
             )}
             {!isPending && !isError && data?.data.length === 0 && (
@@ -94,7 +95,7 @@ export function TraderLedgerBookView() {
                     {trader.phone ? ` · ${trader.phone}` : ""}
                   </span>
                 </span>
-                {!trader.is_active && <Pill tone="muted">Inactive</Pill>}
+                {!trader.is_active && <Pill tone="muted">{screenText("screen.inactive")}</Pill>}
               </button>
             ))}
           </div>
@@ -125,7 +126,7 @@ export function TraderLedgerBookView() {
                   href={`/traders/${selected.id}/ledger`}
                   className={btnGhost}
                 >
-                  Open full page
+                  {screenText("screen.openFullPage")}
                 </Link>
               </div>
               <TraderLedgerView

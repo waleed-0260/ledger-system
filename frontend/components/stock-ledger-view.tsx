@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import Link from "next/link";
 import { useLocalDate } from "@/lib/use-local-date";
 import { useState } from "react";
@@ -129,25 +130,25 @@ function StockSetupForm() {
   return (
     <section className={`${card} space-y-4 p-4`}>
       <div>
-        <h2 className="text-sm font-semibold">Add Product / Stock In</h2>
-        <p className="mt-1 text-xs text-zinc-500">Create a product (if needed) and record received stock with trader allocation in one step.</p>
+        <h2 className="text-sm font-semibold">{screenText("screen.addProductStockIn")}</h2>
+        <p className="mt-1 text-xs text-zinc-500">{screenText("screen.createAProductIfNeededAndRecordReceivedStockWithTraderA")}</p>
       </div>
 
       {depsFailed && (
         <p className="text-sm text-red-600">
-          Could not load {products.isError ? "products" : units.isError ? "units" : "active traders"}. Refresh to try again.
+          {screenText("screen.couldNotLoad")} {products.isError ? "products" : units.isError ? "units" : "active traders"}. Refresh to try again.
         </p>
       )}
       {result && (
         <p className="text-sm text-emerald-700">
-          {createdName ? `${createdName} saved and ` : ""}receiving {result.receiving_no} recorded for {result.received_date}.
+          {createdName ? `${createdName} saved and ` : ""}{screenText("screen.receiving")} {result.receiving_no} recorded for {result.received_date}.
         </p>
       )}
       {submitError && <p className="text-sm text-red-600">{submitError}</p>}
 
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <FormField label="Product">
+          <FormField label={screenText("product.title")}>
             <select className={input} value={productId} onChange={(e) => { setProductId(e.target.value); }} disabled={products.isPending}>
               <option value={NEW_PRODUCT}>+ New product</option>
               {products.data?.rows.map((product) => (
@@ -158,59 +159,59 @@ function StockSetupForm() {
 
           {isNew ? (
             <>
-              <FormField label="Product code">
+              <FormField label={screenText("screen.productCode")}>
                 <input className={input} value={code} onChange={(e) => setCode(e.target.value)} />
               </FormField>
-              <FormField label="English name">
+              <FormField label={screenText("screen.englishName")}>
                 <input className={input} required={isNew} value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
               </FormField>
-              <FormField label="Urdu name">
+              <FormField label={screenText("screen.urduName")}>
                 <input className={input} value={nameUr} onChange={(e) => setNameUr(e.target.value)} />
               </FormField>
-              <FormField label="Category">
+              <FormField label={screenText("product.category")}>
                 <input className={input} value={category} onChange={(e) => setCategory(e.target.value)} />
               </FormField>
-              <FormField label="Unit">
+              <FormField label={screenText("product.unit")}>
                 <select className={input} required={isNew} value={unitId} onChange={(e) => setUnitId(e.target.value)} disabled={units.isPending || !units.data?.length}>
-                  <option value="">Select unit</option>
+                  <option value="">{screenText("billpage.selectUnit")}</option>
                   {units.data?.map((unit) => (
                     <option key={unit.id} value={unit.id}>{unit.code} - {unit.name}</option>
                   ))}
                 </select>
               </FormField>
-              <FormField label="Low-stock threshold">
+              <FormField label={screenText("screen.lowStockThreshold")}>
                 <input className={input} inputMode="decimal" min="0" type="number" step="0.001" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
               </FormField>
             </>
           ) : (
-            <FormField label="Unit">
+            <FormField label={screenText("product.unit")}>
               <input className={input} value={selectedProduct ? `${selectedProduct.unit_code} - ${selectedProduct.unit_name}` : ""} disabled readOnly />
             </FormField>
           )}
 
-          <FormField label="Trader">
+          <FormField label={screenText("billpage.trader")}>
             <select className={input} required value={traderId} onChange={(e) => setTraderId(e.target.value)} disabled={depsLoading || traders.isError}>
-              <option value="">Select trader</option>
+              <option value="">{screenText("screen.stockTrader")}</option>
               {traders.data?.rows.map((trader) => (
                 <option key={trader.id} value={trader.id}>{trader.trader_code} - {trader.name}</option>
               ))}
             </select>
           </FormField>
-          <FormField label="Quantity received">
+          <FormField label={screenText("screen.quantityReceived")}>
             <input className={input} type="number" min="0" step="0.001" required value={quantity} onChange={(e) => setQuantity(e.target.value)} />
           </FormField>
-          <FormField label="Vehicle registration">
+          <FormField label={screenText("screen.vehicleRegistration")}>
             <input className={input} value={vehicleNo} onChange={(e) => setVehicleNo(e.target.value)} placeholder="e.g. ABC-123" />
           </FormField>
-          <FormField label="Received date">
+          <FormField label={screenText("screen.receivedDate")}>
             <input className={input} type="date" required value={receivedDate} onChange={(e) => setReceivedDate(e.target.value)} />
           </FormField>
         </div>
 
-        <p className="text-xs text-zinc-500">Stock is recorded against the selected trader so it is not left unallocated. To record more of an existing product, select it from the Product list.</p>
+        <p className="text-xs text-zinc-500">{screenText("screen.stockIsRecordedAgainstTheSelectedTraderSoItIsNotLeftUna")}</p>
 
         <button className={btnPrimary} type="submit" disabled={isPending || depsLoading || depsFailed || !traders.data?.rows.length || !units.data?.length}>
-          {isPending ? "Saving..." : isNew ? "Create product & record stock" : "Record stock in"}
+          {isPending ? screenText("screen.savingStock") : isNew ? screenText("screen.createStock") : screenText("screen.recordStock")}
         </button>
       </form>
     </section>
@@ -241,19 +242,19 @@ export function StockLedgerView() {
   return (
     <div className="space-y-4" dir="ltr">
       <PageHeader
-        title="Stock ledger / ????? ?????"
-        description="Product setup, stock in, balances, stock settings, and per-trader allocation."
+        title={screenText("screen.stockLedger")}
+        description={screenText("screen.productSetupStockInBalancesStockSettingsAndPerTraderAll")}
       />
 
       <section className={`${card} flex flex-wrap items-center justify-between gap-3 p-4`}>
         <div>
-          <h2 className="text-sm font-semibold">Negative stock</h2>
-          <p className="mt-1 text-xs text-zinc-500">Allow stock to go below zero when posting stock-out transactions.</p>
+          <h2 className="text-sm font-semibold">{screenText("screen.negativeStock")}</h2>
+          <p className="mt-1 text-xs text-zinc-500">{screenText("screen.allowStockToGoBelowZeroWhenPostingStockOutTransactions")}</p>
         </div>
         {settings.isPending ? (
-          <span className="text-sm text-zinc-500">Loading setting...</span>
+          <span className="text-sm text-zinc-500">{screenText("screen.loadingSetting")}</span>
         ) : settings.isError ? (
-          <span className="text-sm text-red-600">Could not load stock settings.</span>
+          <span className="text-sm text-red-600">{screenText("screen.couldNotLoadStockSettings")}</span>
         ) : (
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -262,7 +263,7 @@ export function StockLedgerView() {
               disabled={settingsUpdate.isPending}
               onChange={(event) => settingsUpdate.mutate({ allow_negative_stock: event.target.checked })}
             />
-            {settingsUpdate.isPending ? "Saving..." : settings.data.allow_negative_stock ? "Allowed" : "Blocked"}
+            {settingsUpdate.isPending ? screenText("screen.savingStock") : settings.data.allow_negative_stock ? screenText("screen.allowed") : screenText("screen.blocked")}
           </label>
         )}
         {settingsUpdate.isError && <p className="w-full text-sm text-red-600">{settingsUpdate.error.message || "Could not update setting."}</p>}
@@ -273,10 +274,10 @@ export function StockLedgerView() {
       <section className={`${card} p-4`}>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold">Products</h2>
-            <p className="mt-1 text-xs text-zinc-500">Click a product to view its ledger.</p>
+            <h2 className="text-sm font-semibold">{screenText("screen.products")}</h2>
+            <p className="mt-1 text-xs text-zinc-500">{screenText("screen.clickAProductToViewItsLedger")}</p>
           </div>
-          <FormField label="Search products">
+          <FormField label={screenText("screen.searchProducts")}>
             <input
               className={input}
               value={search}
@@ -284,29 +285,29 @@ export function StockLedgerView() {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Code or name"
+              placeholder={screenText("screen.codeOrName")}
             />
           </FormField>
         </div>
-        {products.isError && <p className="mb-3 text-sm text-red-600">Could not load stock products: {products.error.message}</p>}
+        {products.isError && <p className="mb-3 text-sm text-red-600">{screenText("screen.couldNotLoadStockProducts")} {products.error.message}</p>}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b text-left text-xs uppercase text-zinc-500">
-                <th className="px-3 py-2">Product</th>
-                <th className="px-3 py-2">Category</th>
-                <th className="px-3 py-2 text-right">Current stock</th>
-                <th className="px-3 py-2">Trader breakdown</th>
-                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">{screenText("product.title")}</th>
+                <th className="px-3 py-2">{screenText("product.category")}</th>
+                <th className="px-3 py-2 text-right">{screenText("screen.currentStock")}</th>
+                <th className="px-3 py-2">{screenText("screen.traderBreakdown")}</th>
+                <th className="px-3 py-2">{screenText("billpage.status")}</th>
               </tr>
             </thead>
             <tbody>
               {products.isPending ? (
-                <TableMessage colSpan={5}>Loading products...</TableMessage>
+                <TableMessage colSpan={5}>{screenText("screen.loadingProducts")}</TableMessage>
               ) : products.isError ? (
-                <TableMessage colSpan={5} tone="danger">Stock products are unavailable.</TableMessage>
+                <TableMessage colSpan={5} tone="danger">{screenText("screen.stockProductsAreUnavailable")}</TableMessage>
               ) : products.data.rows.length === 0 ? (
-                <TableMessage colSpan={5}>No stock products found.</TableMessage>
+                <TableMessage colSpan={5}>{screenText("screen.noStockProductsFound")}</TableMessage>
               ) : products.data.rows.map((product) => {
                 const current = Number(product.current_stock);
                 const isZero = current <= 0;
@@ -322,9 +323,9 @@ export function StockLedgerView() {
                         {product.name_en}
                       </Link>
                       {product.name_ur && <p className="text-xs text-zinc-500" dir="rtl">{product.name_ur}</p>}
-                      <p className="text-xs text-zinc-500">{product.code} Â· {product.unit_name}</p>
+                      <p className="text-xs text-zinc-500">{product.code} · {product.unit_name}</p>
                     </td>
-                    <td className="px-3 py-2">{product.category || "â€”"}</td>
+                    <td className="px-3 py-2">{product.category || "—"}</td>
                     <td className="px-3 py-2 text-right font-semibold tabular-nums">{product.current_stock} {product.unit_code}</td>
                     <td className="px-3 py-2">
                       <ul className="space-y-0.5 text-xs">
@@ -334,17 +335,17 @@ export function StockLedgerView() {
                           </li>
                         ))}
                         {Number(product.unallocated_stock) !== 0 && (
-                          <li className="text-zinc-500">Unallocated: <span className="tabular-nums">{product.unallocated_stock}</span></li>
+                          <li className="text-zinc-500">{screenText("screen.unallocated")} <span className="tabular-nums">{product.unallocated_stock}</span></li>
                         )}
                         {product.trader_breakdown.length === 0 && Number(product.unallocated_stock) === 0 && (
-                          <li className="text-zinc-500">No trader allocation</li>
+                          <li className="text-zinc-500">{screenText("screen.noTraderAllocation")}</li>
                         )}
                       </ul>
                     </td>
                     <td className="px-3 py-2">
-                      {isZero ? <Pill tone="danger">Zero / negative</Pill> :
-                        isLow ? <Pill tone="warning">Low stock</Pill> : <Pill tone="success">In stock</Pill>}
-                      {product.low_stock_threshold !== null && <p className="mt-1 text-xs text-zinc-500">Threshold: {product.low_stock_threshold}</p>}
+                      {isZero ? <Pill tone="danger">{screenText("screen.zeroNegative")}</Pill> :
+                        isLow ? <Pill tone="warning">{screenText("screen.lowStock")}</Pill> : <Pill tone="success">{screenText("screen.inStock")}</Pill>}
+                      {product.low_stock_threshold !== null && <p className="mt-1 text-xs text-zinc-500">{screenText("screen.thresholdLabel")} {product.low_stock_threshold}</p>}
                     </td>
                   </tr>
                 );

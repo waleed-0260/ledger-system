@@ -15,7 +15,7 @@ const {
 // separately and is never included in the bill's financial totals.
 async function recalculateBill(client, billId) {
   const billRows = await client.$queryRawUnsafe(
-    `SELECT id::text AS id, inayat_sale_enabled, laaga_enabled,
+    `SELECT id::text AS id, vehicle_id, inayat_sale_enabled, laaga_enabled,
             laaga_rate::text AS laaga_rate, laaga_unit
        FROM bills
       WHERE id = $1::bigint`,
@@ -131,7 +131,7 @@ async function recalculateBill(client, billId) {
     totals.actual_sales_total,
     totals.inayat_sale_total,
     totals.displayed_sales_total,
-    cashSalesTotal.toFixed(2),
+    bill.vehicle_id ? "0.00" : cashSalesTotal.toFixed(2),
     creditSalesTotal.toFixed(2),
     new Decimal(salesRows[0].nags_sold_total).toFixed(2),
     laagaAmount

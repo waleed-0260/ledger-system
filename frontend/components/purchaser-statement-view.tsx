@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getPurchaserStatement, receivePurchaserReceipt } from "@/lib/api/purchasers";
@@ -67,7 +68,7 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
         <div className="grid gap-3 sm:grid-cols-5">
           <FormField label={<Bi k="report.dateFrom" />} htmlFor="p-from"><input id="p-from" type="date" className={input} value={from} onChange={e => { setFrom(e.target.value); setPage(1); }} /></FormField>
           <FormField label={<Bi k="report.dateTo" />} htmlFor="p-to"><input id="p-to" type="date" className={input} value={to} onChange={e => { setTo(e.target.value); setPage(1); }} /></FormField>
-          <FormField label="Receipt date" htmlFor="p-receipt-date"><input id="p-receipt-date" type="date" className={input} value={receiptDate} onChange={e => setReceiptDate(e.target.value)} /></FormField>
+          <FormField label={screenText("pay.receiptDate")} htmlFor="p-receipt-date"><input id="p-receipt-date" type="date" className={input} value={receiptDate} onChange={e => setReceiptDate(e.target.value)} /></FormField>
           <FormField label={<Bi k="common.amount" />} htmlFor="p-amount"><input id="p-amount" className={input} value={amount} onChange={e => { receiptInputChanged(); setAmount(e.target.value); }} /></FormField>
           <FormField label={<Bi k="common.notes" />} htmlFor="p-notes"><input id="p-notes" className={input} value={notes} onChange={e => { receiptInputChanged(); setNotes(e.target.value); }} /></FormField>
         </div>
@@ -84,7 +85,7 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b text-left text-xs uppercase text-zinc-500">
-              <th className="px-3 py-2"><Bi k="date.title" layout="stacked" /></th><th className="px-3 py-2"><Bi k="bill.number" layout="stacked" /></th><th className="px-3 py-2"><Bi k="field.description" layout="stacked" /></th><th className="px-3 py-2"><Bi k="col.debit" layout="stacked" /></th><th className="px-3 py-2"><Bi k="col.credit" layout="stacked" /></th><th className="px-3 py-2"><Bi k="pay.slipNumber" layout="stacked" /></th><th className="px-3 py-2">Bill credit applied</th><th className="px-3 py-2"><Bi k="balance.closing" layout="stacked" /></th>
+              <th className="px-3 py-2"><Bi k="date.title" layout="stacked" /></th><th className="px-3 py-2"><Bi k="bill.number" layout="stacked" /></th><th className="px-3 py-2"><Bi k="field.description" layout="stacked" /></th><th className="px-3 py-2"><Bi k="col.debit" layout="stacked" /></th><th className="px-3 py-2"><Bi k="col.credit" layout="stacked" /></th><th className="px-3 py-2"><Bi k="pay.slipNumber" layout="stacked" /></th><th className="px-3 py-2">{screenText("screen.billCreditApplied")}</th><th className="px-3 py-2"><Bi k="balance.closing" layout="stacked" /></th>
             </tr></thead>
             <tbody>
               {statement.data?.rows.map(row => (

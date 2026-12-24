@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -70,13 +71,13 @@ export function HistoryView() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Transaction history"
-        description="Read-only audit trail of bills, journal postings, reversals and trader changes."
+        title={screenText("ledger.txnHistory")}
+        description={screenText("screen.readOnlyAuditTrailOfBillsJournalPostingsReversalsAndTra")}
       />
 
       <section className={`${card} p-4 print:hidden`}>
         <div className="grid gap-3 lg:grid-cols-4">
-          <FormField label="Trader" className="lg:col-span-2">
+          <FormField label={screenText("billpage.trader")} className="lg:col-span-2">
             <TraderCombobox
               value={trader}
               onSelect={(selected) => {
@@ -89,7 +90,7 @@ export function HistoryView() {
               }}
             />
           </FormField>
-          <FormField label="Transaction type" htmlFor="history-action">
+          <FormField label={screenText("txn.type")} htmlFor="history-action">
             <select
               id="history-action"
               className={input}
@@ -106,11 +107,11 @@ export function HistoryView() {
               ))}
             </select>
           </FormField>
-          <FormField label="Search" htmlFor="history-search">
+          <FormField label={screenText("common.search")} htmlFor="history-search">
             <input
               id="history-search"
               className={input}
-              placeholder="Bill no, entry no or trader..."
+              placeholder={screenText("screen.billNoEntryNoOrTrader")}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -118,7 +119,7 @@ export function HistoryView() {
               }}
             />
           </FormField>
-          <FormField label="From" htmlFor="history-from">
+          <FormField label={screenText("ledgerpage.from")} htmlFor="history-from">
             <input
               id="history-from"
               type="date"
@@ -130,7 +131,7 @@ export function HistoryView() {
               }}
             />
           </FormField>
-          <FormField label="To" htmlFor="history-to">
+          <FormField label={screenText("ledgerpage.to")} htmlFor="history-to">
             <input
               id="history-to"
               type="date"
@@ -149,7 +150,7 @@ export function HistoryView() {
             className={btnSecondary}
             onClick={() => window.print()}
           >
-            Print history
+            {screenText("screen.printHistory")}
           </button>
         </div>
       </section>
@@ -159,28 +160,28 @@ export function HistoryView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-                <th className="px-3 py-2 font-medium">When</th>
-                <th className="px-3 py-2 font-medium">Type</th>
-                <th className="px-3 py-2 font-medium">Trader</th>
-                <th className="px-3 py-2 font-medium">Reference</th>
-                <th className="px-3 py-2 font-medium">Description</th>
-                <th className="px-3 py-2 text-right font-medium">Amount</th>
-                <th className="px-3 py-2 font-medium">Bill status</th>
-                <th className="px-3 py-2 text-right font-medium">Actions</th>
+                <th className="px-3 py-2 font-medium">{screenText("screen.when")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.type")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.trader")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.reference")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("field.description")}</th>
+                <th className="px-3 py-2 text-right font-medium">{screenText("common.amount")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("screen.billStatus")}</th>
+                <th className="px-3 py-2 text-right font-medium">{screenText("billpage.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {isPending && (
-                <TableMessage colSpan={8}>Loading history...</TableMessage>
+                <TableMessage colSpan={8}>{screenText("billpage.loadingHistory")}</TableMessage>
               )}
               {isError && (
                 <TableMessage colSpan={8} tone="danger">
-                  Could not load transaction history.
+                  {screenText("screen.couldNotLoadTransactionHistory")}
                 </TableMessage>
               )}
               {data && data.data.length === 0 && (
                 <TableMessage colSpan={8}>
-                  No transactions match these filters.
+                  {screenText("screen.noTransactionsMatchTheseFilters")}
                 </TableMessage>
               )}
               {data?.data.map((row) => {
@@ -231,7 +232,7 @@ export function HistoryView() {
                           href={`/bills/${row.bill_id}`}
                           className={btnGhost}
                         >
-                          Bill
+                          {screenText("billpage.title")}
                         </Link>
                       )}
                       {row.journal_entry_id && (
@@ -240,7 +241,7 @@ export function HistoryView() {
                           className={btnGhost}
                           onClick={() => setEntryId(row.journal_entry_id)}
                         >
-                          Entry
+                          {screenText("ledgerpage.entry")}
                         </button>
                       )}
                       {!row.bill_id && !row.journal_entry_id && (

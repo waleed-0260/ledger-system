@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import Link from "next/link";
 import { useLocalDate } from "@/lib/use-local-date";
 import { useMemo } from "react";
@@ -9,7 +10,7 @@ import { getDuesSummary } from "@/lib/api/dues";
 import { getDailyExpenseSummary } from "@/lib/api/expenses";
 import { listBills } from "@/lib/api/bills";
 import { listTraders } from "@/lib/api/traders";
-import { listPurchasers } from "@/lib/api/purchasers";
+import { getBuyerSummary } from "@/lib/api/purchasers";
 import { listStockProducts } from "@/lib/api/stock";
 import { formatDate, formatPKR } from "@/lib/format";
 import { btnPrimary, btnSecondary, card, cn } from "./ui";
@@ -59,7 +60,7 @@ export function DashboardView() {
   const expenses = useQuery({ queryKey: ["dashboard", "expenses", today], queryFn: () => getDailyExpenseSummary({ from: today, to: today }), enabled: hasDate });
   const recentBills = useQuery({ queryKey: ["dashboard", "recent-bills"], queryFn: () => listBills({ page: 1, limit: 8 }) });
   const traders = useQuery({ queryKey: ["dashboard", "traders"], queryFn: () => listTraders({ active: true, page: 1, limit: 1 }) });
-  const buyers = useQuery({ queryKey: ["dashboard", "buyers"], queryFn: () => listPurchasers({ active: "active", page: 1, limit: 1 }) });
+  const buyers = useQuery({ queryKey: ["buyers-summary"], staleTime: 0, queryFn: getBuyerSummary });
   const stock = useQuery({ queryKey: ["dashboard", "stock"], queryFn: () => listStockProducts({ page: 1, limit: 100 }) });
 
   const expenseTotal = useMemo(
@@ -78,77 +79,81 @@ export function DashboardView() {
   const salesTotal = sales.data?.totals?.total_sales ?? "0";
   const cashReceived = cash.data?.totals?.cash_in ?? "0";
   const creditSales = sales.data?.totals?.credit_sales ?? "0";
-  const receivable = dues.data?.receivable ?? "0";
+  const purchaserDue = buyers.data?.total_receivable ?? buyers.data?.totalOutstanding;
+  const traderDue = dues.data?.receivable;
+  const receivable = purchaserDue != null && traderDue != null
+    ? (Math.round(n(purchaserDue) * 100) + Math.round(n(traderDue) * 100)) / 100
+    : null;
   const payable = dues.data?.payable ?? "0";
   const vehicleArrivals = sales.data?.totals?.bill_count ?? 0;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
+        title={screenText("nav.dashboard")}
         description={`Business overview for ${formatDate(today)}. Figures are loaded from live records.`}
         actions={
           <>
-            <Link href="/transactions/new" className={btnPrimary}>New Transaction</Link>
-            <Link href="/accounting/reports/daily-sales" className={btnSecondary}>Daily Reports</Link>
+            <Link href="/transactions/new" className={btnPrimary}>{screenText("navx.newTransaction")}</Link>
+            <Link href="/accounting/reports/daily-sales" className={btnSecondary}>{screenText("screen.dailyReports")}</Link>
           </>
         }
       />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Total daily sales" value={formatPKR(salesTotal)} hint={`${vehicleArrivals} confirmed/recorded bill(s) in selected day`} tone="green" />
-        <Metric label="Cash received" value={formatPKR(cashReceived)} hint="Cash movement in (cash book, today)" />
-        <Metric label="Credit sales" value={formatPKR(creditSales)} hint="Credit sales total for today" tone="amber" />
-        <Metric label="Outstanding receivables" value={formatPKR(receivable)} hint={`${dues.data?.receivable_count ?? 0} open/partial receivable due(s)`} tone="red" />
-        <Metric label="Payable to traders" value={formatPKR(payable)} hint={`${dues.data?.payable_count ?? 0} open/partial payable due(s)`} />
-        <Metric label="Active traders" value={String(traders.data?.total ?? 0)} hint="Registered active traders" />
-        <Metric label="Active buyers" value={String(buyers.data?.total ?? 0)} hint="Registered active buyers" />
-        <Metric label="Vehicle arrivals / bills today" value={String(vehicleArrivals)} hint="Bills counted in daily sales report" />
-        <Metric label="Daily expenses" value={formatPKR(expenseTotal)} hint="Manual/posted expense entries for today" />
-        <Metric label="Stock alerts" value={String(stockAlerts.length)} hint={stockAlerts.length ? "Products at or below low-stock threshold" : "No low-stock products detected"} tone={stockAlerts.length ? "amber" : "default"} />
+        <Metric label={screenText("screen.totalDailySales")} value={formatPKR(salesTotal)} hint={`${vehicleArrivals} confirmed/recorded bill(s) in selected day`} tone="green" />
+        <Metric label={screenText("pay.cashReceived")} value={formatPKR(cashReceived)} hint={screenText("screen.cashMovementInCashBookToday")} />
+        <Metric label={screenText("billpage.creditSales")} value={formatPKR(creditSales)} hint={screenText("screen.creditSalesTotalForToday")} tone="amber" />
+        <Metric label={screenText("screen.outstandingReceivables")} value={receivable === null ? "—" : formatPKR(receivable.toFixed(2))} hint={receivable === null ? "—" : `Buyers / خریدار ${formatPKR(purchaserDue ?? "0")} · Traders / بیوپاری ${formatPKR(traderDue ?? "0")}`} tone="red" />
+        <Metric label={screenText("screen.payableToTraders")} value={formatPKR(payable)} hint={`${dues.data?.payable_count ?? 0} open/partial payable due(s)`} />
+        <Metric label={screenText("trader.active")} value={String(traders.data?.total ?? 0)} hint={screenText("screen.registeredActiveTraders")} />
+        <Metric label={screenText("screen.activeBuyers")} value={String(buyers.data?.active ?? 0)} hint={screenText("screen.registeredActiveBuyers")} />
+        <Metric label={screenText("screen.vehicleArrivalsBillsToday")} value={String(vehicleArrivals)} hint={screenText("screen.billsCountedInDailySalesReport")} />
+        <Metric label={screenText("screen.dailyExpenses")} value={formatPKR(expenseTotal)} hint={screenText("screen.manualPostedExpenseEntriesForToday")} />
+        <Metric label={screenText("screen.stockAlerts")} value={String(stockAlerts.length)} hint={stockAlerts.length ? "Products at or below low-stock threshold" : "No low-stock products detected"} tone={stockAlerts.length ? "amber" : "default"} />
       </section>
 
       <section className="grid gap-4 xl:grid-cols-3">
         <div className={cn(card, "p-5 xl:col-span-1")}>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-foreground">Quick actions</h2>
-              <p className="mt-1 text-sm text-text-secondary">Common tasks for daily operations.</p>
+              <h2 className="text-base font-semibold text-foreground">{screenText("screen.quickActions")}</h2>
+              <p className="mt-1 text-sm text-text-secondary">{screenText("screen.commonTasksForDailyOperations")}</p>
             </div>
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-            <Link href="/transactions/new" className={cn(btnPrimary, "justify-start")}>New Transaction</Link>
-            <Link href="/transactions/new" className={cn(btnSecondary, "justify-start")}>New Vehicle Entry</Link>
-            <Link href="/accounting/dues" className={cn(btnSecondary, "justify-start")}>Receive Payment</Link>
-            <Link href="/traders" className={cn(btnSecondary, "justify-start")}>Add Trader</Link>
-            <Link href="/purchasers" className={cn(btnSecondary, "justify-start")}>Add Buyer</Link>
-            <Link href="/accounting/reports/daily-sales" className={cn(btnSecondary, "justify-start")}>Daily Reports</Link>
+            <Link href="/transactions/new" className={cn(btnPrimary, "justify-start")}>{screenText("navx.newTransaction")}</Link>
+            <Link href="/transactions/new" className={cn(btnSecondary, "justify-start")}>{screenText("screen.newVehicleEntry")}</Link>
+            <Link href="/accounting/dues" className={cn(btnSecondary, "justify-start")}>{screenText("pay.receive")}</Link>
+            <Link href="/traders" className={cn(btnSecondary, "justify-start")}>{screenText("trader.add")}</Link>
+            <Link href="/purchasers" className={cn(btnSecondary, "justify-start")}>{screenText("screen.addBuyer")}</Link>
+            <Link href="/accounting/reports/daily-sales" className={cn(btnSecondary, "justify-start")}>{screenText("screen.dailyReports")}</Link>
           </div>
         </div>
 
         <div className={cn(card, "overflow-hidden xl:col-span-2")}>
           <div className="flex items-center justify-between gap-3 border-b border-border-main px-5 py-4">
             <div>
-              <h2 className="text-base font-semibold text-foreground">Recent transactions</h2>
-              <p className="mt-1 text-sm text-text-secondary">Latest bills from the register.</p>
+              <h2 className="text-base font-semibold text-foreground">{screenText("screen.recentTransactions")}</h2>
+              <p className="mt-1 text-sm text-text-secondary">{screenText("screen.latestBillsFromTheRegister")}</p>
             </div>
-            <Link href="/bills" className="text-sm font-medium text-primary-green hover:underline">View all</Link>
+            <Link href="/bills" className="text-sm font-medium text-primary-green hover:underline">{screenText("screen.viewAll")}</Link>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="bg-surface-muted/70 text-left text-xs uppercase tracking-wide text-text-secondary">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Bill</th>
-                  <th className="px-4 py-3 font-medium">Trader</th>
-                  <th className="px-4 py-3 font-medium">Date</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Net</th>
+                  <th className="px-4 py-3 font-medium">{screenText("billpage.title")}</th>
+                  <th className="px-4 py-3 font-medium">{screenText("billpage.trader")}</th>
+                  <th className="px-4 py-3 font-medium">{screenText("date.title")}</th>
+                  <th className="px-4 py-3 font-medium">{screenText("billpage.status")}</th>
+                  <th className="px-4 py-3 text-right font-medium">{screenText("billpage.net")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-main">
-                {recentBills.isLoading && <TableMessage colSpan={5}>Loading recent transactions...</TableMessage>}
-                {recentBills.isError && <TableMessage colSpan={5} tone="danger">Could not load recent transactions.</TableMessage>}
-                {recentBills.data?.data?.length === 0 && <TableMessage colSpan={5}>No transactions found.</TableMessage>}
+                {recentBills.isLoading && <TableMessage colSpan={5}>{screenText("screen.loadingRecentTransactions")}</TableMessage>}
+                {recentBills.isError && <TableMessage colSpan={5} tone="danger">{screenText("screen.couldNotLoadRecentTransactions")}</TableMessage>}
+                {recentBills.data?.data?.length === 0 && <TableMessage colSpan={5}>{screenText("screen.noTransactionsFound")}</TableMessage>}
                 {recentBills.data?.data?.map((bill) => (
                   <tr key={bill.id} className="hover:bg-surface-muted/50">
                     <td className="px-4 py-3">
@@ -176,24 +181,24 @@ export function DashboardView() {
         <div className={cn(card, "p-5")}>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-foreground">Stock alerts</h2>
-              <p className="mt-1 text-sm text-text-secondary">Products at or below configured low-stock threshold.</p>
+              <h2 className="text-base font-semibold text-foreground">{screenText("screen.stockAlerts")}</h2>
+              <p className="mt-1 text-sm text-text-secondary">{screenText("screen.productsAtOrBelowConfiguredLowStockThreshold")}</p>
             </div>
-            <Link href="/ledgers/stock" className="text-sm font-medium text-primary-green hover:underline">Open stock</Link>
+            <Link href="/ledgers/stock" className="text-sm font-medium text-primary-green hover:underline">{screenText("screen.openStock")}</Link>
           </div>
           <div className="mt-4 space-y-3">
-            {stock.isLoading && <div className="text-sm text-text-secondary">Loading stock...</div>}
-            {stock.isError && <div className="text-sm text-danger">Could not load stock alerts.</div>}
+            {stock.isLoading && <div className="text-sm text-text-secondary">{screenText("screen.loadingStock")}</div>}
+            {stock.isError && <div className="text-sm text-danger">{screenText("screen.couldNotLoadStockAlerts")}</div>}
             {!stock.isLoading && !stock.isError && stockAlerts.length === 0 && (
               <div className="rounded-xl border border-dashed border-border-main bg-surface-muted/40 px-4 py-6 text-sm text-text-secondary">
-                No stock alerts right now.
+                {screenText("screen.noStockAlertsRightNow")}
               </div>
             )}
             {stockAlerts.slice(0, 6).map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-border-main bg-surface-muted/30 px-4 py-3">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium text-foreground">{p.name_en}</div>
-                  <div className="text-xs text-text-secondary">Threshold {p.low_stock_threshold} {p.unit_code}</div>
+                  <div className="text-xs text-text-secondary">{screenText("screen.threshold")} {p.low_stock_threshold} {p.unit_code}</div>
                 </div>
                 <Pill tone="warning">{n(p.current_stock).toLocaleString()} {p.unit_code}</Pill>
               </div>
@@ -204,26 +209,26 @@ export function DashboardView() {
         <div className={cn(card, "p-5")}>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-foreground">Business activity</h2>
-              <p className="mt-1 text-sm text-text-secondary">Useful operational summaries from live data.</p>
+              <h2 className="text-base font-semibold text-foreground">{screenText("screen.businessActivity")}</h2>
+              <p className="mt-1 text-sm text-text-secondary">{screenText("screen.usefulOperationalSummariesFromLiveData")}</p>
             </div>
-            <Link href="/accounting/history" className="text-sm font-medium text-primary-green hover:underline">History</Link>
+            <Link href="/accounting/history" className="text-sm font-medium text-primary-green hover:underline">{screenText("billpage.tabHistory")}</Link>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-border-main bg-surface-muted/30 p-4">
-              <div className="text-xs font-medium uppercase tracking-wide text-text-secondary">Cash sales today</div>
+              <div className="text-xs font-medium uppercase tracking-wide text-text-secondary">{screenText("screen.cashSalesToday")}</div>
               <div className="mt-2 text-lg font-semibold tabular-nums text-foreground">{formatPKR(sales.data?.totals?.cash_sales ?? "0")}</div>
             </div>
             <div className="rounded-xl border border-border-main bg-surface-muted/30 p-4">
-              <div className="text-xs font-medium uppercase tracking-wide text-text-secondary">Nags sold today</div>
+              <div className="text-xs font-medium uppercase tracking-wide text-text-secondary">{screenText("screen.nagsSoldToday")}</div>
               <div className="mt-2 text-lg font-semibold tabular-nums text-foreground">{n(sales.data?.totals?.total_nags).toLocaleString()}</div>
             </div>
             <div className="rounded-xl border border-border-main bg-surface-muted/30 p-4">
-              <div className="text-xs font-medium uppercase tracking-wide text-text-secondary">Cash out today</div>
+              <div className="text-xs font-medium uppercase tracking-wide text-text-secondary">{screenText("screen.cashOutToday")}</div>
               <div className="mt-2 text-lg font-semibold tabular-nums text-foreground">{formatPKR(cash.data?.totals?.cash_out ?? "0")}</div>
             </div>
             <div className="rounded-xl border border-border-main bg-surface-muted/30 p-4">
-              <div className="text-xs font-medium uppercase tracking-wide text-text-secondary">Net cash movement</div>
+              <div className="text-xs font-medium uppercase tracking-wide text-text-secondary">{screenText("screen.netCashMovement")}</div>
               <div className="mt-2 text-lg font-semibold tabular-nums text-foreground">{formatPKR(cash.data?.totals?.net_movement ?? "0")}</div>
             </div>
           </div>

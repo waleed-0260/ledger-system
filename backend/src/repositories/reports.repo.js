@@ -1,3 +1,4 @@
+const { soldLine } = require("./salesFilter");
 const RANGE_FILTER = `($1::date IS NULL OR {date_column} >= $1::date)
   AND ($2::date IS NULL OR {date_column} <= $2::date)`;
 
@@ -62,7 +63,7 @@ const DAILY_CASH_CTES = `
            0::numeric AS expenses,
            COALESCE(SUM(bi.displayed_sales_amount), 0) AS cash_sales_lines
       FROM bills b
-      JOIN v_bill_sales_lines bi ON bi.bill_id = b.id
+      JOIN v_bill_sales_lines bi ON bi.bill_id = b.id AND ${soldLine}
      WHERE b.status = 'confirmed'
        AND b.vehicle_id IS NOT NULL
        AND bi.payment_type = 'cash'
@@ -113,7 +114,7 @@ async function dailySales(db, { from, to }) {
             v.marka AS vehicle_marka,
             bi.id::text AS item_id,
             bi.sale_rate::text AS sale_rate,
-            CASE WHEN bool_or(bi.sale_rate IS NOT NULL) OVER (PARTITION BY b.id)
+            CASE WHEN b.vehicle_id IS NOT NULL
                  THEN (b.cash_sales_total + b.credit_sales_total)::text END AS sales_total,
             bi.product_id::text AS product_id,
             bi.item_name,
@@ -132,10 +133,11 @@ async function dailySales(db, { from, to }) {
        FROM bills b
        JOIN traders t ON t.id = b.trader_id
        LEFT JOIN vehicles v ON v.id = b.vehicle_id
-       LEFT JOIN v_bill_sales_lines bi ON bi.bill_id = b.id
+       LEFT JOIN v_bill_sales_lines bi ON bi.bill_id = b.id AND ${soldLine}
        LEFT JOIN purchasers p
          ON p.id = COALESCE(bi.purchaser_id, b.purchaser_id)
       WHERE b.status = 'confirmed'
+        AND (b.vehicle_id IS NULL OR bi.id IS NOT NULL)
         AND b.bill_date >= $1::date
         AND b.bill_date <= $2::date
       ORDER BY b.bill_date, v.vehicle_number NULLS LAST, b.bill_no, bi.id`,

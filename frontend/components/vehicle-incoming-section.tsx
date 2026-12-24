@@ -384,7 +384,7 @@ function NewIncomingRow({
     <div className="mt-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
       <div className="mb-2 flex items-center justify-between">
         <div className="text-xs font-medium text-zinc-500">
-          Add incoming products
+          {biText("screen.addIncomingProducts")}
         </div>
         <button
           type="button"
@@ -395,7 +395,7 @@ function NewIncomingRow({
             setNextKey((key) => key + 1);
           }}
         >
-          Add row
+          {biText("billpage.addRow")}
         </button>
       </div>
       {error && <p className="mb-2 text-xs text-red-600">{error}</p>}
@@ -411,7 +411,7 @@ function NewIncomingRow({
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <label className={label} htmlFor={`in-new-product-${row.key}`}>
-                    Product {index + 1}
+                    {biText("product.title")} {index + 1}
                   </label>
                   {isCustom && (
                     <button
@@ -426,7 +426,7 @@ function NewIncomingRow({
                         })
                       }
                     >
-                      Choose from stock
+                      {biText("screen.chooseFromStock")}
                     </button>
                   )}
                 </div>
@@ -439,7 +439,7 @@ function NewIncomingRow({
                       onChange={(event) =>
                         updateRow(row.key, { customCode: event.target.value })
                       }
-                      placeholder="Product code *"
+                      placeholder={biText("screen.productCodeLabel")}
                     />
                     <input
                       id={`in-new-product-${row.key}`}
@@ -449,7 +449,7 @@ function NewIncomingRow({
                       onChange={(event) =>
                         updateRow(row.key, { customName: event.target.value })
                       }
-                      placeholder="Product name *"
+                      placeholder={biText("screen.productName")}
                     />
                   </div>
                 ) : (
@@ -467,7 +467,7 @@ function NewIncomingRow({
                       })
                     }
                   >
-                    <option value="">Select product...</option>
+                    <option value="">{biText("billpage.selectProduct")}</option>
                     {nagProducts.map((candidate) => (
                       <option key={candidate.id} value={candidate.id}>
                         {candidate.code} - {candidate.name_en}
@@ -478,7 +478,7 @@ function NewIncomingRow({
                 )}
               </div>
               <div>
-                <label className={label} htmlFor={`in-new-unit-${row.key}`}>Unit</label>
+                <label className={label} htmlFor={`in-new-unit-${row.key}`}>{biText("product.unit")}</label>
                 {isCustom ? (
                   <select
                     id={`in-new-unit-${row.key}`}
@@ -508,7 +508,7 @@ function NewIncomingRow({
                 )}
               </div>
               <div>
-                <label className={label} htmlFor={`in-new-qty-${row.key}`}>Nags</label>
+                <label className={label} htmlFor={`in-new-qty-${row.key}`}>{biText("unit.nags")}</label>
                 <input
                   id={`in-new-qty-${row.key}`}
                   className={`${input} text-right tabular-nums`}
@@ -523,7 +523,7 @@ function NewIncomingRow({
                 />
               </div>
               <div>
-                <label className={label} htmlFor={`in-new-rate-${row.key}`}>Rate</label>
+                <label className={label} htmlFor={`in-new-rate-${row.key}`}>{biText("field.rate")}</label>
                 <input
                   id={`in-new-rate-${row.key}`}
                   className={`${input} text-right tabular-nums`}
@@ -547,7 +547,7 @@ function NewIncomingRow({
                   )
                 }
               >
-                Remove
+                {biText("billpage.removeItemConfirm")}
               </button>
             </div>
           );
@@ -560,7 +560,7 @@ function NewIncomingRow({
           disabled={saving}
           onClick={onCancel}
         >
-          Cancel
+          {biText("action.cancel")}
         </button>
         <button
           type="button"
@@ -568,7 +568,7 @@ function NewIncomingRow({
           disabled={saving || disabled}
           onClick={submit}
         >
-          {saving ? "Saving..." : "Add incoming goods"}
+          {saving ? biText("screen.savingStock") : biText("wizard.addIncoming")}
         </button>
       </div>
     </div>
@@ -616,8 +616,8 @@ export function VehicleIncomingSection({
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
                 <th className="px-2 py-2 font-medium"><Bi k="billpage.product" layout="stacked" /></th>
-                <th className="px-2 py-2 font-medium">Unit</th>
-                <th className="px-2 py-2 text-right font-medium">Nags</th>
+                <th className="px-2 py-2 font-medium">{biText("product.unit")}</th>
+                <th className="px-2 py-2 text-right font-medium">{biText("unit.nags")}</th>
                 <th className="px-2 py-2 text-right font-medium"><Bi k="billpage.rate" layout="stacked" /></th>
                 {editable && <>
                 <th className="px-2 py-2 font-medium"><Bi k="billpage.method" layout="stacked" /></th>
@@ -648,11 +648,11 @@ export function VehicleIncomingSection({
     <section className={`${card} p-4`}>
       <div className="flex flex-col gap-3 border-b border-zinc-200 pb-3 sm:flex-row sm:items-start sm:justify-between dark:border-zinc-800">
         <div>
-          <h2 className="text-base font-semibold">Vehicle / Incoming goods</h2>
+          <h2 className="text-base font-semibold">{biText("screen.vehicleIncomingGoods")}</h2>
         </div>
         <div className="text-right">
           <div className="text-xs uppercase tracking-wide text-zinc-500">
-            Gross amount
+            {biText("sales.gross")}
           </div>
           <div className="text-xl font-semibold tabular-nums">
             {formatPKR(editable ? bill.actual_sales_total : bill.displayed_sales_total)}
@@ -688,10 +688,10 @@ export function VehicleIncomingSection({
             </button>
           ) : (
             <section className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
-              <h3 className="mb-3 text-sm font-semibold">Add incoming products</h3>
+              <h3 className="mb-3 text-sm font-semibold">{biText("screen.addIncomingProducts")}</h3>
               {stockProducts.isError && (
                 <p className="mb-3 text-sm text-red-600">
-                  Product list unavailable. You can still add a new product.
+                  {biText("screen.productListUnavailableYouCanStillAddANewProduct")}
                 </p>
               )}
               <NewIncomingRow
@@ -717,7 +717,7 @@ export function VehicleIncomingSection({
         {items.length > 0 && renderProducts()}
         {items.length === 0 && !addProductOpen && (
           <p className="rounded-md border border-dashed border-zinc-300 px-3 py-6 text-center text-sm text-zinc-500 dark:border-zinc-700">
-            No incoming products yet. Select “Add product” to get started.
+            {biText("screen.noIncomingProductsYetSelectAddProductToGetStarted")}
           </p>
         )}
       </div>

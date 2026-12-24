@@ -1,3 +1,4 @@
+const { soldLine } = require("./salesFilter");
 const { LAAGA_CONFIG } = require("../config/laagaConfig");
 
 const BILL_COLUMNS = `
@@ -443,6 +444,7 @@ async function purchaserSummary(db, billId) {
             ), 0)::text AS nags,
             COALESCE(SUM(bi.displayed_sales_amount), 0)::text AS displayed_amount
        FROM v_bill_sales_lines bi
+       JOIN bills b ON b.id = bi.bill_id AND ${soldLine}
        LEFT JOIN purchasers p ON p.id = bi.purchaser_id
       WHERE bi.bill_id = $1::bigint
       GROUP BY COALESCE(bi.payment_type::text, 'cash'),

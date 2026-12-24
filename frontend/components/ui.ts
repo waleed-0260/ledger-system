@@ -2,22 +2,25 @@ export const card =
   "rounded-2xl border border-border-main bg-surface shadow-[var(--shadow-card)]";
 
 export const input =
-  "h-10 w-full rounded-xl border border-border-main bg-surface px-3 text-sm text-foreground outline-none transition placeholder:text-text-secondary/70 focus:border-primary-green focus:ring-4 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-secondary";
+  "min-h-11 min-w-0 w-full py-2 rounded-xl border border-border-main bg-surface px-3 text-sm text-foreground outline-none transition placeholder:text-text-secondary focus:border-primary-green focus:ring-4 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-secondary";
 
 export const label =
   "mb-1.5 block text-sm font-medium text-foreground/85";
 
+const button =
+  "app-button inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl border px-4 py-2 text-center text-sm font-semibold leading-5 transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-65";
+
 export const btnPrimary =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-green px-4 py-6 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1b9168] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
+  button + " border-transparent bg-primary-green text-white shadow-sm hover:bg-[#066448]";
 
 export const btnSecondary =
-  "inline-flex items-center justify-center gap-2 rounded-xl border border-border-main bg-surface p-4 text-sm font-semibold text-foreground transition hover:bg-surface-muted active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
+  button + " border-border-main bg-surface text-foreground hover:bg-surface-muted";
 
 export const btnGhost =
-  "inline-flex items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium text-text-secondary transition hover:bg-surface-muted hover:text-foreground";
+  button + " border-transparent text-text-secondary hover:bg-surface-muted hover:text-foreground";
 
 export const btnDanger =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-danger/25 bg-surface px-4 text-sm font-semibold text-danger transition hover:bg-danger/5 disabled:cursor-not-allowed disabled:opacity-50";
+  button + " border-danger/40 bg-surface text-danger hover:bg-danger/5";
 
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(" ");

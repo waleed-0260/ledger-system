@@ -90,7 +90,7 @@ export function VehicleBillSalesSection({ items, groups, onChange }: {
         </div>
       </div>
       <p className="text-sm text-text-secondary">
-        {products.length ? "On confirmation, Naqad sales count as cash in and purchaser sales as debits. Unassigned units still count as cash at the original price. Trader totals stay unchanged." : "Add a vehicle product first."}
+        {products.length ? "Only Naqad rows count as cash. Unsold units stay in stock. صرف نقد فروخت میں درج مقدار اور نرخ کے مطابق رقم وصولی میں شامل ہوگی۔ باقی مال اسٹاک میں رہے گا۔" : "Add a vehicle product first."}
       </p>
       {groups.map(group => (
         <div key={group.key} className="space-y-3 rounded-xl border bg-surface-muted p-3">
@@ -100,7 +100,7 @@ export function VehicleBillSalesSection({ items, groups, onChange }: {
                 <PurchaserCombobox value={group.buyer} onChange={buyer => change(group, { buyer })} />}
             </div>
             <strong className="py-2 tabular-nums">{group.cash ? "Cash in" : "Debit"} {total(group)}</strong>
-            <button type="button" className={btnDanger} onClick={() => onChange(groups.filter(g => g !== group))}>Remove group</button>
+            <button type="button" className={btnDanger} onClick={() => onChange(groups.filter(g => g !== group))}>{biText("screen.removeGroup")}</button>
           </div>
           {(group.cash || group.buyer) && group.rows.map(row => {
             function edit(fields: Partial<Row>) {
@@ -127,7 +127,7 @@ export function VehicleBillSalesSection({ items, groups, onChange }: {
                 </label>
                 <span className="py-2 text-right tabular-nums">{formatPKR((cents(row) / 100).toFixed(2))}</span>
                 <button type="button" className={btnDanger} disabled={group.rows.length === 1}
-                  onClick={() => change(group, { rows: group.rows.filter(r => r !== row) })}>Remove</button>
+                  onClick={() => change(group, { rows: group.rows.filter(r => r !== row) })}>{biText("billpage.removeItemConfirm")}</button>
               </div>
             );
           })}

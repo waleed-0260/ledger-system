@@ -235,7 +235,7 @@ function DailySalesContent({ data }: { data: DailySalesReportResponse }) {
         <button
           type="button"
           aria-pressed={showPurchaserSummary}
-          className="rounded-lg border bg-surface px-3 py-2 text-sm font-medium hover:bg-surface-muted aria-pressed:border-emerald-600 aria-pressed:bg-primary-green-soft"
+          className="app-button rounded-xl border bg-surface px-3 py-2 text-sm font-semibold hover:bg-surface-muted aria-pressed:border-emerald-600 aria-pressed:bg-primary-green-soft"
           onClick={() => setShowPurchaserSummary((visible) => !visible)}
         >
           {labels.purchaserSummary}
@@ -243,7 +243,7 @@ function DailySalesContent({ data }: { data: DailySalesReportResponse }) {
         <button
           type="button"
           aria-pressed={showProductSummary}
-          className="rounded-lg border bg-surface px-3 py-2 text-sm font-medium hover:bg-surface-muted aria-pressed:border-emerald-600 aria-pressed:bg-primary-green-soft"
+          className="app-button rounded-xl border bg-surface px-3 py-2 text-sm font-semibold hover:bg-surface-muted aria-pressed:border-emerald-600 aria-pressed:bg-primary-green-soft"
           onClick={() => setShowProductSummary((visible) => !visible)}
         >
           {labels.productSummary}

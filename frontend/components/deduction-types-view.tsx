@@ -1,5 +1,6 @@
 "use client";
 
+import { ledgerName } from "@/lib/i18n/bi";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -104,11 +105,11 @@ export function DeductionTypesView() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Deduction types"
-        description="Configure the expenses and deductions that can be applied to bills."
+        title={biText("screen.deductionTypes")}
+        description={biText("screen.configureTheExpensesAndDeductionsThatCanBeAppliedToBill")}
         actions={
           <button type="button" className={btnPrimary} onClick={openCreate}>
-            Add deduction type
+            {biText("screen.addDeductionType")}
           </button>
         }
       />
@@ -119,26 +120,26 @@ export function DeductionTypesView() {
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
                 <th className="px-3 py-2 font-medium">Name</th>
-                <th className="px-3 py-2 font-medium">Direction</th>
-                <th className="px-3 py-2 font-medium">Account</th>
-                <th className="px-3 py-2 font-medium">Fixed value</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2 text-right font-medium">Actions</th>
+                <th className="px-3 py-2 font-medium">{biText("billpage.direction")}</th>
+                <th className="px-3 py-2 font-medium">{biText("billpage.account")}</th>
+                <th className="px-3 py-2 font-medium">{biText("screen.fixedValue")}</th>
+                <th className="px-3 py-2 font-medium">{biText("billpage.status")}</th>
+                <th className="px-3 py-2 text-right font-medium">{biText("billpage.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {isPending && <TableMessage colSpan={6}>Loading deduction types...</TableMessage>}
+              {isPending && <TableMessage colSpan={6}>{biText("screen.loadingDeductionTypes")}</TableMessage>}
               {isError && (
                 <TableMessage colSpan={6} tone="danger">
-                  Could not load deduction types.
+                  {biText("screen.couldNotLoadDeductionTypes")}
                 </TableMessage>
               )}
               {data?.length === 0 && (
-                <TableMessage colSpan={6}>No deduction types yet.</TableMessage>
+                <TableMessage colSpan={6}>{biText("screen.noDeductionTypesYet")}</TableMessage>
               )}
               {data?.map((type) => (
                 <tr key={type.id}>
-                  <td className="px-3 py-2 font-medium">{type.name}</td>
+                  <td className="px-3 py-2 font-medium">{ledgerName(type.name)}</td>
                   <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">
                     {type.direction === "payable_to_trader"
                       ? <Bi k="amount.payable" />
@@ -146,7 +147,7 @@ export function DeductionTypesView() {
                   </td>
                   <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">
                     <span className="font-mono text-xs">{type.account_code}</span>{" "}
-                    {type.account_name}
+                    {ledgerName(type.account_name)}
                   </td>
                   <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">
                     {type.default_value ?? "fixed"}
@@ -162,7 +163,7 @@ export function DeductionTypesView() {
                       className={btnGhost}
                       onClick={() => openEdit(type)}
                     >
-                      Edit
+                      {biText("billpage.edit")}
                     </button>
                     <button
                       type="button"
@@ -182,7 +183,7 @@ export function DeductionTypesView() {
 
       <Modal
         open={modalOpen}
-        title={editing ? "Edit deduction type" : "Add deduction type"}
+        title={editing ? biText("screen.editDeduction") : biText("screen.addDeductionType")}
         onClose={() => {
           if (!save.isPending) setModalOpen(false);
         }}
@@ -216,7 +217,7 @@ export function DeductionTypesView() {
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
         </FormField>
-        <FormField label="Direction" htmlFor="dt-direction">
+        <FormField label={biText("billpage.direction")} htmlFor="dt-direction">
           <select
             id="dt-direction"
             className={input}
@@ -235,22 +236,22 @@ export function DeductionTypesView() {
             </option>
           </select>
         </FormField>
-        <FormField label="Account" htmlFor="dt-account">
+        <FormField label={biText("billpage.account")} htmlFor="dt-account">
           <select
             id="dt-account"
             className={input}
             value={form.accountId}
             onChange={(e) => setForm({ ...form, accountId: e.target.value })}
           >
-            <option value="">Select account...</option>
+            <option value="">{biText("ledgerpage.selectAccountPlaceholder")}</option>
             {(accounts ?? []).map((account: Account) => (
               <option key={account.id} value={account.id}>
-                {account.code} - {account.name}
+                {account.code} - {ledgerName(account.name)}
               </option>
             ))}
           </select>
         </FormField>
-        <FormField label="Default fixed value" htmlFor="dt-value">
+        <FormField label={biText("screen.defaultFixedValue")} htmlFor="dt-value">
           <input
             id="dt-value"
             className={`${input} text-right tabular-nums`}

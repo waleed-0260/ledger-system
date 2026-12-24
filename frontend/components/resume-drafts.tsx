@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { listBills } from "@/lib/api/bills";
@@ -16,7 +17,7 @@ export function ResumeDrafts({ limit = 10 }: { limit?: number }) {
   return (
     <section className={card}>
       <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold">Resume drafts</h2>
+        <h2 className="text-sm font-semibold">{screenText("screen.resumeDrafts")}</h2>
         <span className="text-xs text-zinc-500">
           {data ? `${data.total} open` : ""}
         </span>
@@ -28,12 +29,12 @@ export function ResumeDrafts({ limit = 10 }: { limit?: number }) {
         )}
         {isError && (
           <div className="px-4 py-6 text-sm text-red-600">
-            Could not load drafts.
+            {screenText("screen.couldNotLoadDrafts")}
           </div>
         )}
         {data && data.data.length === 0 && (
           <div className="px-4 py-6 text-sm text-zinc-500">
-            No unfinished bills. Start a new transaction to create one.
+            {screenText("screen.noUnfinishedBillsStartANewTransactionToCreateOne")}
           </div>
         )}
         {data?.data.map((bill) => (

@@ -312,8 +312,8 @@ async function summary() {
       COUNT(*) FILTER (WHERE p.is_active = FALSE)::int AS inactive,
       COUNT(*) FILTER (WHERE p.default_payment_type = 'cash')::int AS cash_default_count,
       COUNT(*) FILTER (WHERE p.default_payment_type = 'credit')::int AS credit_default_count,
-      COALESCE(SUM(COALESCE(l.closing_balance,0)),0)::text AS total_receivable,
-      COALESCE(SUM(COALESCE(l.closing_balance,0)),0)::text AS totalOutstanding,
+      COALESCE(SUM(GREATEST(l.closing_balance, 0)),0)::text AS total_receivable,
+      COALESCE(SUM(GREATEST(l.closing_balance, 0)),0)::text AS "totalOutstanding",
       COUNT(*) FILTER (WHERE p.is_active = FALSE AND COALESCE(l.closing_balance,0) <> 0)::int AS "inactiveWithBalance"
     FROM purchasers p
     LEFT JOIN latest l ON l.purchaser_id = p.id

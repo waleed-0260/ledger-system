@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -64,13 +65,13 @@ export function CashBookView() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Cash book"
-        description="Cash moving in and out of the business, from posted journal entries."
+        title={screenText("ledger.cashBook")}
+        description={screenText("screen.cashMovingInAndOutOfTheBusinessFromPostedJournalEntries")}
       />
 
       <section className={`${card} p-4 print:hidden`}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <FormField label="From" htmlFor="cash-from">
+          <FormField label={screenText("ledgerpage.from")} htmlFor="cash-from">
             <input
               id="cash-from"
               type="date"
@@ -82,7 +83,7 @@ export function CashBookView() {
               }}
             />
           </FormField>
-          <FormField label="To" htmlFor="cash-to">
+          <FormField label={screenText("ledgerpage.to")} htmlFor="cash-to">
             <input
               id="cash-to"
               type="date"
@@ -94,7 +95,7 @@ export function CashBookView() {
               }}
             />
           </FormField>
-          <FormField label="View">
+          <FormField label={screenText("screen.view")}>
             <div className="inline-flex rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700">
               {(
                 [
@@ -127,18 +128,18 @@ export function CashBookView() {
               className={btnSecondary}
               onClick={() => window.print()}
             >
-              Print report
+              {screenText("report.print")}
             </button>
           </div>
         </div>
       </section>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Opening balance" value={data?.opening_balance ?? "0.00"} />
-        <Stat label="Cash in" value={data?.totals.cash_in ?? "0.00"} />
-        <Stat label="Cash out" value={data?.totals.cash_out ?? "0.00"} />
+        <Stat label={screenText("balance.opening")} value={data?.opening_balance ?? "0.00"} />
+        <Stat label={screenText("screen.cashIn")} value={data?.totals.cash_in ?? "0.00"} />
+        <Stat label={screenText("screen.cashOut")} value={data?.totals.cash_out ?? "0.00"} />
         <Stat
-          label="Closing balance"
+          label={screenText("balance.closing")}
           value={data?.closing_balance ?? "0.00"}
           emphasis
         />
@@ -146,11 +147,11 @@ export function CashBookView() {
 
       <section className={card}>
         {isPending && (
-          <p className="p-6 text-sm text-zinc-500">Loading cash book...</p>
+          <p className="p-6 text-sm text-zinc-500">{screenText("screen.loadingCashBook")}</p>
         )}
         {isError && (
           <p className="p-6 text-sm text-red-600">
-            Could not load the cash book.
+            {screenText("screen.couldNotLoadTheCashBook")}
           </p>
         )}
 
@@ -212,19 +213,19 @@ function DailyTable({ data }: { data: CashBookDailyResponse }) {
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-            <th className="px-3 py-2 font-medium">Date</th>
-            <th className="px-3 py-2 text-right font-medium">Cash in</th>
-            <th className="px-3 py-2 text-right font-medium">Cash out</th>
-            <th className="px-3 py-2 text-right font-medium">Net movement</th>
+            <th className="px-3 py-2 font-medium">{screenText("date.title")}</th>
+            <th className="px-3 py-2 text-right font-medium">{screenText("screen.cashIn")}</th>
+            <th className="px-3 py-2 text-right font-medium">{screenText("screen.cashOut")}</th>
+            <th className="px-3 py-2 text-right font-medium">{screenText("screen.netMovement")}</th>
             <th className="px-3 py-2 text-right font-medium">
-              Closing balance
+              {screenText("balance.closing")}
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {data.rows.length === 0 && (
             <TableMessage colSpan={5}>
-              No cash movements in this range.
+              {screenText("screen.noCashMovementsInThisRange")}
             </TableMessage>
           )}
           {data.rows.map((row) => (
@@ -260,7 +261,7 @@ function DailyTable({ data }: { data: CashBookDailyResponse }) {
         {data.rows.length > 0 && (
           <tfoot>
             <tr className="border-t-2 border-zinc-300 font-semibold dark:border-zinc-700">
-              <td className="px-3 py-2">Totals</td>
+              <td className="px-3 py-2">{screenText("screen.totals")}</td>
               <td className="px-3 py-2 text-right tabular-nums text-emerald-700 dark:text-emerald-400">
                 {formatPKR(data.totals.cash_in)}
               </td>
@@ -291,20 +292,20 @@ function LinesTable({
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
-            <th className="px-3 py-2 font-medium">Date</th>
-            <th className="px-3 py-2 font-medium">Entry</th>
-            <th className="px-3 py-2 font-medium">Trader</th>
+            <th className="px-3 py-2 font-medium">{screenText("date.title")}</th>
+            <th className="px-3 py-2 font-medium">{screenText("ledgerpage.entry")}</th>
+            <th className="px-3 py-2 font-medium">{screenText("billpage.trader")}</th>
             <th className="px-3 py-2 font-medium">Details</th>
-            <th className="px-3 py-2 text-right font-medium">Cash in</th>
-            <th className="px-3 py-2 text-right font-medium">Cash out</th>
-            <th className="px-3 py-2 text-right font-medium">Balance</th>
-            <th className="px-3 py-2 text-right font-medium">Actions</th>
+            <th className="px-3 py-2 text-right font-medium">{screenText("screen.cashIn")}</th>
+            <th className="px-3 py-2 text-right font-medium">{screenText("screen.cashOut")}</th>
+            <th className="px-3 py-2 text-right font-medium">{screenText("field.balance")}</th>
+            <th className="px-3 py-2 text-right font-medium">{screenText("billpage.actions")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {data.rows.length === 0 && (
             <TableMessage colSpan={8}>
-              No cash movements in this range.
+              {screenText("screen.noCashMovementsInThisRange")}
             </TableMessage>
           )}
           {data.rows.map((row) => (
@@ -335,7 +336,7 @@ function LinesTable({
                     href={`/bills/${row.bill_id}`}
                     className="ml-2 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
                   >
-                    Bill
+                    {screenText("billpage.title")}
                   </Link>
                 )}
               </td>
@@ -364,7 +365,7 @@ function LinesTable({
                   className={btnGhost}
                   onClick={() => onEntry(row.entry_id)}
                 >
-                  View entry
+                  {screenText("screen.viewEntry")}
                 </button>
               </td>
             </tr>

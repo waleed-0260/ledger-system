@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { ledgerName } from "@/lib/i18n/bi";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -274,7 +275,7 @@ function BillSummary({
       )}
       {bill.deductions.map((deduction) => (
         <div key={deduction.id} className="flex justify-between text-zinc-600 dark:text-zinc-300">
-          <span>{deduction.type_name}</span>
+          <span>{ledgerName(deduction.type_name)}</span>
           <span className="tabular-nums">-{formatPKR(deduction.amount)}</span>
         </div>
       ))}
@@ -561,7 +562,7 @@ function NewItemRow({
           >
             <option value="">{biText("billpage.manualNonStock")}</option>
             {stockProducts.data?.rows.map((product) => (
-              <option key={product.id} value={product.id}>{product.code} Â· {product.name_en}</option>
+              <option key={product.id} value={product.id}>{product.code} · {product.name_en}</option>
             ))}
           </select>
           <input
@@ -713,8 +714,8 @@ function LaagaSection({
           </label>
           <div className="text-sm text-zinc-600 dark:text-zinc-300">
             {enabled
-              ? `${trimDecimal(totalQuantity.toFixed(3))} ${biText(unitOption.quantityLabelKey)} Ã— Rs. ${trimDecimal(rate)} = ${formatPKR(previewAmount)}`
-              : `${biText("billpage.excluded")} Â· ${formatPKR("0.00")}`}
+              ? `${trimDecimal(totalQuantity.toFixed(3))} ${biText(unitOption.quantityLabelKey)} × Rs. ${trimDecimal(rate)} = ${formatPKR(previewAmount)}`
+              : `${biText("billpage.excluded")} · ${formatPKR("0.00")}`}
           </div>
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
@@ -886,7 +887,7 @@ function DeductionAmountCell({
           <input
             className={`${input} text-right tabular-nums`}
             inputMode="decimal"
-            aria-label={`${type.name} ${biText("billpage.fixed")}`}
+            aria-label={`${ledgerName(type.name)} ${biText("billpage.fixed")}`}
             placeholder={type.default_value ?? "0.00"}
             value={value}
             disabled={saving}
@@ -911,7 +912,7 @@ function DeductionAmountCell({
         </>
       ) : (
         <span className="whitespace-nowrap font-medium tabular-nums">
-          {deductions.length ? formatPKR(total) : "â€”"}
+          {deductions.length ? formatPKR(total) : "—"}
         </span>
       )}
     </td>
@@ -957,7 +958,7 @@ function DeductionColumns({
               {columns.map((type) => (
                 <th key={type.id} className="min-w-[150px] px-3 py-2 text-right font-medium">
                   <span className="block normal-case text-foreground">
-                    {type.name}
+                    {ledgerName(type.name)}
                   </span>
                   <span className="mt-0.5 block text-[10px] font-normal normal-case text-zinc-400">
                     <Bi k="billpage.fixed" layout="stacked" />
@@ -988,7 +989,7 @@ function DeductionColumns({
                   />
                 );
               })}
-              <td className="px-3 py-2 text-right text-zinc-400">â€”</td>
+              <td className="px-3 py-2 text-right text-zinc-400">—</td>
             </tr>
             <tr className="bg-surface-muted">
               <th className={rowLabel}><Bi k="billpage.calculatedAmount" layout="stacked" /></th>
@@ -1047,7 +1048,7 @@ function AccountingTab({ bill }: { bill: BillDetail }) {
                   <span className="font-mono text-xs text-zinc-500">
                     {line.account_code}
                   </span>{" "}
-                  {line.account_name}
+                  {ledgerName(line.account_name)}
                   {line.trader_id ? (
                     <span className="ml-2 text-xs text-zinc-400">
                       trader #{line.trader_id}
@@ -1368,8 +1369,8 @@ function ReversePaymentModal({
   return (
     <Modal
       open={Boolean(payment)}
-      title={<span><Bi k="billpage.reversePayment" /> â€” {payment?.payment_no ?? ""}</span>}
-      ariaLabel={`${biText("billpage.reversePayment")} â€” ${payment?.payment_no ?? ""}`}
+      title={<span><Bi k="billpage.reversePayment" /> — {payment?.payment_no ?? ""}</span>}
+      ariaLabel={`${biText("billpage.reversePayment")} — ${payment?.payment_no ?? ""}`}
       onClose={onClose}
       footer={
         <>
@@ -1781,8 +1782,7 @@ function BillDocumentActions({ bill }: { bill: BillDetail }) {
     }
   }
 
-  const whatsappButton =
-    "inline-flex items-center justify-center gap-2 rounded-md bg-[#25D366] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#1ebe5d] disabled:cursor-not-allowed disabled:opacity-50";
+  const whatsappButton = btnPrimary;
 
   return (
     <section className={`${card} p-4 print:hidden`}>
@@ -1863,7 +1863,7 @@ export function BillDetailView({ billId }: { billId: string }) {
 
   const editable = bill?.status === "draft";
 
-  const { data: deductionTypes } = useQuery({
+  const { data: deductionTypes, isLoading: loadingTypes, isError: typesFailed, refetch: reloadTypes } = useQuery({
     queryKey: ["deduction-types", bill?.direction],
     queryFn: () => listDeductionTypes({ direction: bill?.direction, active: true }),
     enabled: Boolean(bill?.direction),
@@ -1997,7 +1997,7 @@ export function BillDetailView({ billId }: { billId: string }) {
               )}
               <span className="ml-2 text-zinc-500">
                 {bill.trader.trader_code}
-                {bill.trader.phone ? ` Â· ${bill.trader.phone}` : ""}
+                {bill.trader.phone ? ` · ${bill.trader.phone}` : ""}
               </span>
             </div>
             {bill.vehicle_id && (
@@ -2014,12 +2014,12 @@ export function BillDetailView({ billId }: { billId: string }) {
                       {bill.vehicle.vehicle_number}
                     </Link>
                   ) : (
-                    <div>â€”</div>
+                    <div>—</div>
                   )}
                 </div>
                 <div>
                   <div className="text-xs font-medium text-zinc-500"><Bi k="billpage.marka" /></div>
-                  <div>{bill.vehicle?.marka || "â€”"}</div>
+                  <div>{bill.vehicle?.marka || "—"}</div>
                 </div>
                 <div>
                   <div className="text-xs font-medium text-zinc-500">
@@ -2028,7 +2028,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                   <div>
                     {bill.vehicle?.arrival_date
                       ? formatDate(bill.vehicle.arrival_date)
-                      : "â€”"}
+                      : "—"}
                   </div>
                 </div>
               </div>
@@ -2086,7 +2086,7 @@ export function BillDetailView({ billId }: { billId: string }) {
             {bill.status === "void" && (
               <div className="mt-2 max-w-xs text-xs text-red-700 dark:text-red-400">
                 <Bi k="billpage.voidedAtLabel" /> {bill.voided_at ? formatDate(bill.voided_at) : ""}
-                {bill.void_reason ? ` Â· ${bill.void_reason}` : ""}
+                {bill.void_reason ? ` · ${bill.void_reason}` : ""}
               </div>
             )}
             {bill.status === "cancelled" && (
@@ -2159,6 +2159,24 @@ export function BillDetailView({ billId }: { billId: string }) {
       </section>
       )}
 
+      {editable && (
+        <div className="text-sm text-zinc-600 dark:text-zinc-300">
+          {loadingTypes ? (
+            <p role="status">{biText("screen.loadingDeductionsAndExpenses")}</p>
+          ) : typesFailed || !deductionTypes?.length ? (
+            <p role="alert">
+              {typesFailed
+                ? "Could not load deductions and expenses."
+                : "No active deduction types are configured for this bill direction."}{" "}
+              <button type="button" className="underline" onClick={() => void reloadTypes()}>
+                {biText("screen.retry")}
+              </button>
+            </p>
+          ) : bill.direction === "payable_to_trader" ? (
+            <p>{biText("screen.enterExpensesInTheDeductionFieldsBelowConfirmingTheBill")}</p>
+          ) : null}
+        </div>
+      )}
       <DeductionColumns
         bill={bill}
         types={deductionTypes ?? []}
@@ -2306,7 +2324,7 @@ export function BillDetailView({ billId }: { billId: string }) {
                                   {line.account_code}
                                 </span>
                               )}{" "}
-                              {line.account_name}
+                              {ledgerName(line.account_name)}
                             </td>
                             <td className="px-2 py-2 text-right tabular-nums">
                               {formatPKR(line.debit)}

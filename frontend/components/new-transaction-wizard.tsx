@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useLocalDate } from "@/lib/use-local-date";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -13,10 +14,10 @@ import { PurchaserCombobox } from "./purchaser-combobox";
 import { ResumeDrafts } from "./resume-drafts";
 import { btnPrimary, btnSecondary, card, input, label } from "./ui";
 
-const STEPS = ["Trader", "Bill", "Details"] as const;
+const STEPS = [screenText("billpage.trader"), screenText("billpage.title"), screenText("wizard.details")] as const;
 function Stepper({ step }: { step: number }) {
   return (
-    <ol className="flex items-center gap-2">
+    <ol className="flex flex-wrap items-center gap-2">
       {STEPS.map((name, index) => {
         const number = index + 1;
         const state =
@@ -124,10 +125,10 @@ export function NewTransactionWizard() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
-            New business transaction
+            {screenText("screen.newBusinessTransaction")}
           </h1>
           <p className="mt-1 text-sm text-zinc-500">
-            A bill is created as a draft the moment you choose a trader.
+            {screenText("screen.createADraftToEnterSalesDeductionsAndExpenses")}
           </p>
         </div>
         <Stepper step={step} />
@@ -137,9 +138,9 @@ export function NewTransactionWizard() {
         <div className="lg:col-span-2">
           {step === 1 && (
             <section className={`${card} p-5`}>
-              <h2 className="text-sm font-semibold">1. Select or register trader</h2>
+              <h2 className="text-sm font-semibold">1. {screenText("wizard.choose")}</h2>
               <p className="mb-3 mt-1 text-sm text-zinc-500">
-                Search the register. Only matching traders load (max 20).
+                {screenText("screen.searchTheRegisterOnlyMatchingTradersLoadMax20")}
               </p>
               <TraderCombobox
                 value={trader}
@@ -154,8 +155,8 @@ export function NewTransactionWizard() {
 
           {step === 2 && trader && (
             <section className={`${card} p-5`}>
-              <h2 className="text-sm font-semibold">2. Create bill</h2>
-              <div className="mb-4 mt-3 flex items-center justify-between rounded-md border border-zinc-200 px-3 py-2 dark:border-zinc-700">
+              <h2 className="text-sm font-semibold">2. {screenText("bill.create")}</h2>
+              <div className="mb-4 mt-3 flex flex-wrap items-center justify-between rounded-md border border-zinc-200 px-3 py-2 dark:border-zinc-700">
                 <div>
                   <div className="text-sm font-medium">{trader.name}</div>
                   {trader.marka && (
@@ -173,7 +174,7 @@ export function NewTransactionWizard() {
                   className={btnSecondary}
                   onClick={() => setStep(1)}
                 >
-                  Change trader
+                  {screenText("screen.changeTrader")}
                 </button>
               </div>
 
@@ -192,9 +193,9 @@ export function NewTransactionWizard() {
                   }}
                 />
                 <span>
-                  <span className="block font-medium">Vehicle-wise bill</span>
+                  <span className="block font-medium">{screenText("vehicle.billWise")}</span>
                   <span className="text-xs text-zinc-500">
-                    Create a separate bill for this visit. A vehicle can bring goods multiple times in one day.
+                    {screenText("screen.createASeparateBillForThisVisitAVehicleCanBringGoodsMul")}
                   </span>
                 </span>
               </label>
@@ -216,7 +217,7 @@ export function NewTransactionWizard() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <div className={label}>Direction</div>
+                  <div className={label}>{screenText("billpage.direction")}</div>
                   <div className="flex flex-wrap gap-2">
                     {(
                       [
@@ -228,7 +229,7 @@ export function NewTransactionWizard() {
                         key={option}
                         type="button"
                         className={
-                          "rounded-md border px-3 py-1.5 text-sm font-medium transition " +
+                          "app-button rounded-xl border px-3 py-2 text-sm font-medium transition " +
                           (direction === option
                             ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
                             : "border-zinc-300 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800")
@@ -239,8 +240,8 @@ export function NewTransactionWizard() {
                         }
                       >
                         {option === "payable_to_trader"
-                          ? "We owe trader (payable)"
-                          : "Trader owes us (receivable)"}
+                          ? screenText("wizard.pay")
+                          : screenText("wizard.receive")}
                       </button>
                     ))}
                   </div>
@@ -249,7 +250,7 @@ export function NewTransactionWizard() {
                   <>
                     <div>
                       <label className={`${label} text-sm`} htmlFor="vehicle-number">
-                        Vehicle Number <span className="text-red-600">*</span>
+                        {screenText("vehicle.number")} <span className="text-red-600">*</span>
                       </label>
                       <input
                         id="vehicle-number"
@@ -263,7 +264,7 @@ export function NewTransactionWizard() {
                     </div>
                     <div>
                       <label className={label} htmlFor="vehicle-marka">
-                        Marka
+                        {screenText("trader.marka")}
                       </label>
                       <input
                         id="vehicle-marka"
@@ -274,7 +275,7 @@ export function NewTransactionWizard() {
                     </div>
                     <div>
                       <label className={label} htmlFor="vehicle-arrival-date">
-                        Arrival date
+                        {screenText("billpage.arrivalDate")}
                       </label>
                       <input
                         id="vehicle-arrival-date"
@@ -288,7 +289,7 @@ export function NewTransactionWizard() {
                 )}
                 <div>
                   <label className={label} htmlFor="bill-date">
-                    Bill date
+                    {screenText("bill.date")}
                   </label>
                   <input
                     id="bill-date"
@@ -300,7 +301,7 @@ export function NewTransactionWizard() {
                 </div>
                 <div className="sm:col-span-2">
                   <label className={label} htmlFor="bill-notes">
-                    Notes (optional)
+                    {screenText("screen.notesOptional")}
                   </label>
                   <textarea
                     id="bill-notes"
@@ -318,7 +319,7 @@ export function NewTransactionWizard() {
                   className={btnSecondary}
                   onClick={() => setStep(1)}
                 >
-                  Back
+                  {screenText("screen.back")}
                 </button>
                 <button
                   type="button"
@@ -326,7 +327,7 @@ export function NewTransactionWizard() {
                   onClick={submit}
                   disabled={create.isPending}
                 >
-                  {create.isPending ? "Creating..." : "Create bill"}
+                  {create.isPending ? screenText("wizard.creating") : screenText("bill.create")}
                 </button>
               </div>
             </section>
@@ -340,11 +341,11 @@ export function NewTransactionWizard() {
         </div>
 
         <aside className={`${card} p-5`}>
-          <h2 className="text-sm font-semibold">How it works</h2>
+          <h2 className="text-sm font-semibold">{screenText("screen.howItWorks")}</h2>
           <ol className="mt-2 space-y-2 text-sm text-zinc-500">
-            <li>1. Choose a trader from the register.</li>
-            <li>2. Set the bill date, optionally record incoming vehicle goods, and create the draft.</li>
-            <li>3. Enter sales lines; totals are recalculated by the server.</li>
+            <li>{screenText("screen.1ChooseATraderFromTheRegister")}</li>
+            <li>{screenText("screen.2SetTheBillDateOptionallyRecordIncomingVehicleGoodsAndC")}</li>
+            <li>{screenText("screen.3EnterSalesAndApplicableDeductionsThenReviewTheTotalsBe")}</li>
           </ol>
         </aside>
       </div>

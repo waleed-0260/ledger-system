@@ -182,7 +182,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
                     onClose();
                   }}
                 >
-                  Use existing
+                  {biText("screen.useExisting")}
                 </button>
                 <button
                   type="button"
@@ -190,7 +190,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
                   disabled={pending}
                   onClick={() => submit(true)}
                 >
-                  Create anyway
+                  {biText("screen.createAnyway")}
                 </button>
               </div>
             </div>
@@ -235,7 +235,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
               placeholder="0300-1234567"
             />
           </FormField>
-          <FormField label="City" htmlFor="trader-city">
+          <FormField label={biText("screen.city")} htmlFor="trader-city">
             <input
               id="trader-city"
               className={input}

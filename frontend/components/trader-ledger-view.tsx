@@ -1,5 +1,7 @@
 "use client";
 
+import { ledgerName } from "@/lib/i18n/bi";
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -92,7 +94,7 @@ export function TraderLedgerView({
             <input
               id="ledger-search"
               className={input}
-              placeholder="Search entry, account, description or bill..."
+              placeholder={screenText("screen.searchEntryAccountDescriptionOrBill")}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -113,8 +115,8 @@ export function TraderLedgerView({
       {data && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <LedgerStat label={<Bi k="balance.opening" />} value={data.opening_balance} />
-          <LedgerStat label={<>Total <Bi k="col.debit" /></>} value={data.totals.debit} />
-          <LedgerStat label={<>Total <Bi k="col.credit" /></>} value={data.totals.credit} />
+          <LedgerStat label={<>{screenText("common.total")} <Bi k="col.debit" /></>} value={data.totals.debit} />
+          <LedgerStat label={<>{screenText("common.total")} <Bi k="col.credit" /></>} value={data.totals.credit} />
           <LedgerStat
             label={<Bi k="balance.closing" />}
             value={data.closing_balance}
@@ -130,13 +132,13 @@ export function TraderLedgerView({
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
                 <th className="px-3 py-2 font-medium"><Bi k="date.title" layout="stacked" /></th>
-                <th className="px-3 py-2 font-medium">Entry</th>
-                <th className="px-3 py-2 font-medium">Account</th>
+                <th className="px-3 py-2 font-medium">{screenText("ledgerpage.entry")}</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.account")}</th>
                 <th className="px-3 py-2 font-medium"><Bi k="field.description" layout="stacked" /></th>
                 <th className="px-3 py-2 text-right font-medium"><Bi k="col.debit" layout="stacked" /></th>
                 <th className="px-3 py-2 text-right font-medium"><Bi k="col.credit" layout="stacked" /></th>
                 <th className="px-3 py-2 text-right font-medium"><Bi k="field.balance" layout="stacked" /></th>
-                <th className="px-3 py-2 font-medium">Bill</th>
+                <th className="px-3 py-2 font-medium">{screenText("billpage.title")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -145,7 +147,7 @@ export function TraderLedgerView({
               )}
               {isError && (
                 <TableMessage colSpan={8} tone="danger">
-                  Could not load ledger.
+                  {screenText("screen.couldNotLoadLedger")}
                 </TableMessage>
               )}
               {data && data.rows.length === 0 && (
@@ -171,7 +173,7 @@ export function TraderLedgerView({
                     <span className="font-mono text-xs text-zinc-500">
                       {row.account_code}
                     </span>{" "}
-                    {row.account_name}
+                    {ledgerName(row.account_name)}
                   </td>
                   <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">
                     {row.description ?? "-"}
@@ -218,7 +220,7 @@ export function TraderLedgerView({
       {showHeader && data && data.rows.length === 0 && (
         <div className="print:hidden">
           <Pill tone="muted">
-            No posted entries yet. Confirm a bill to create journal entries.
+            {screenText("screen.noPostedEntriesYetConfirmABillToCreateJournalEntries")}
           </Pill>
         </div>
       )}

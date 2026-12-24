@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import Link from "next/link";
 import { useLocalDate } from "@/lib/use-local-date";
 import { useState } from "react";
@@ -60,31 +61,31 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
     <div className="space-y-4" dir="ltr">
       <PageHeader
         title={ledger.data?.product.name_en ?? "Product stock ledger"}
-        description={ledger.data ? `${ledger.data.product.code} Ãƒâ€šÃ‚Â· ${ledger.data.product.current_stock} ${ledger.data.product.unit_code} on hand` : "View product movements and post a stock adjustment."}
-        actions={<Link className={btnSecondary} href="/ledgers/stock">Back to stock</Link>}
+        description={ledger.data ? `${ledger.data.product.code} · ${ledger.data.product.current_stock} ${ledger.data.product.unit_code} on hand` : "View product movements and post a stock adjustment."}
+        actions={<Link className={btnSecondary} href="/ledgers/stock">{screenText("screen.backToStock")}</Link>}
       />
 
-      {ledger.isPending && <section className={`${card} p-4 text-sm text-zinc-500`}>Loading product ledger...</section>}
-      {ledger.isError && <section className={`${card} p-4 text-sm text-red-600`}>Could not load product ledger: {ledger.error.message}</section>}
+      {ledger.isPending && <section className={`${card} p-4 text-sm text-zinc-500`}>{screenText("screen.loadingProductLedger")}</section>}
+      {ledger.isError && <section className={`${card} p-4 text-sm text-red-600`}>{screenText("screen.couldNotLoadProductLedger")} {ledger.error.message}</section>}
 
       {ledger.data && (
         <section className={`${card} p-4`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold">Current stock</h2>
+              <h2 className="text-sm font-semibold">{screenText("screen.currentStock")}</h2>
               <p className="mt-1 text-2xl font-semibold tabular-nums">{ledger.data.product.current_stock} {ledger.data.product.unit_code}</p>
             </div>
             <div className="text-sm">
-              <p className="font-medium">Trader breakdown</p>
+              <p className="font-medium">{screenText("screen.traderBreakdown")}</p>
               {ledger.data.product.trader_breakdown.length > 0 ? (
                 <ul className="mt-1 space-y-0.5 text-zinc-600 dark:text-zinc-300">
                   {ledger.data.product.trader_breakdown.map((allocation, index) => (
                     <li key={`${allocation.trader_id ?? "unallocated"}-${index}`}>{allocation.trader_name}: {allocation.quantity} {ledger.data.product.unit_code}</li>
                   ))}
                 </ul>
-              ) : <p className="mt-1 text-zinc-500">No trader allocation</p>}
+              ) : <p className="mt-1 text-zinc-500">{screenText("screen.noTraderAllocation")}</p>}
               {Number(ledger.data.product.unallocated_stock) !== 0 && (
-                <p className="mt-1 text-zinc-500">Unallocated: {ledger.data.product.unallocated_stock} {ledger.data.product.unit_code}</p>
+                <p className="mt-1 text-zinc-500">{screenText("screen.unallocated")} {ledger.data.product.unallocated_stock} {ledger.data.product.unit_code}</p>
               )}
             </div>
           </div>
@@ -92,24 +93,24 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
       )}
 
       <section className={`${card} p-4`}>
-        <h2 className="text-sm font-semibold">Stock adjustment</h2>
-        <p className="mt-1 text-xs text-zinc-500">Enter a reason for every manual stock increase or decrease.</p>
+        <h2 className="text-sm font-semibold">{screenText("stock.adjustment")}</h2>
+        <p className="mt-1 text-xs text-zinc-500">{screenText("screen.enterAReasonForEveryManualStockIncreaseOrDecrease")}</p>
         <form className="mt-3 space-y-3" onSubmit={submit}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <FormField label="Entry date">
+            <FormField label={screenText("screen.entryDate")}>
               <input className={input} type="date" required value={entryDate} onChange={(event) => setEntryDate(event.target.value)} />
             </FormField>
-            <FormField label="Direction">
+            <FormField label={screenText("billpage.direction")}>
               <select className={input} value={direction} onChange={(event) => setDirection(event.target.value as "increase" | "decrease")}>
-                <option value="increase">Increase</option>
-                <option value="decrease">Decrease</option>
+                <option value="increase">{screenText("screen.increase")}</option>
+                <option value="decrease">{screenText("screen.decrease")}</option>
               </select>
             </FormField>
-            <FormField label="Quantity">
+            <FormField label={screenText("product.quantity")}>
               <input className={input} type="number" min="0.001" step="0.001" required value={quantity} onChange={(event) => setQuantity(event.target.value)} />
             </FormField>
-            <FormField label="Reason">
-              <input className={input} required minLength={5} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Required reason" />
+            <FormField label={screenText("billpage.reason")}>
+              <input className={input} required minLength={5} value={reason} onChange={(event) => setReason(event.target.value)} placeholder={screenText("screen.requiredReason")} />
             </FormField>
           </div>
           {submitError && <p className="text-sm text-red-600">{submitError}</p>}
@@ -120,43 +121,43 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
       </section>
 
       <section className={`${card} p-4`}>
-        <h2 className="mb-3 text-sm font-semibold">Movement history</h2>
-        {ledger.isError && <p className="mb-3 text-sm text-red-600">Ledger entries are unavailable.</p>}
+        <h2 className="mb-3 text-sm font-semibold">{screenText("screen.movementHistory")}</h2>
+        {ledger.isError && <p className="mb-3 text-sm text-red-600">{screenText("screen.ledgerEntriesAreUnavailable")}</p>}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1100px] text-sm">
             <thead>
               <tr className="border-b text-left text-xs uppercase text-zinc-500">
-                <th className="px-3 py-2">Date</th>
-                <th className="px-3 py-2">Type</th>
-                <th className="px-3 py-2">Trader / receiving</th>
-                <th className="px-3 py-2">Vehicle</th>
-                <th className="px-3 py-2 text-right">In</th>
-                <th className="px-3 py-2 text-right">Out</th>
-                <th className="px-3 py-2 text-right">Returned</th>
-                <th className="px-3 py-2 text-right">Opening</th>
-                <th className="px-3 py-2 text-right">Closing</th>
-                <th className="px-3 py-2">Bill / Notes</th>
+                <th className="px-3 py-2">{screenText("date.title")}</th>
+                <th className="px-3 py-2">{screenText("billpage.type")}</th>
+                <th className="px-3 py-2">{screenText("screen.traderReceiving")}</th>
+                <th className="px-3 py-2">{screenText("veh.title")}</th>
+                <th className="px-3 py-2 text-right">{screenText("screen.in")}</th>
+                <th className="px-3 py-2 text-right">{screenText("screen.out")}</th>
+                <th className="px-3 py-2 text-right">{screenText("screen.returned")}</th>
+                <th className="px-3 py-2 text-right">{screenText("screen.opening")}</th>
+                <th className="px-3 py-2 text-right">{screenText("screen.closing")}</th>
+                <th className="px-3 py-2">{screenText("screen.billNotes")}</th>
               </tr>
             </thead>
             <tbody>
               {ledger.isPending ? (
-                <TableMessage colSpan={10}>Loading entries...</TableMessage>
+                <TableMessage colSpan={10}>{screenText("screen.loadingEntries")}</TableMessage>
               ) : ledger.isError ? (
-                <TableMessage colSpan={10} tone="danger">Unable to show ledger entries.</TableMessage>
+                <TableMessage colSpan={10} tone="danger">{screenText("screen.unableToShowLedgerEntries")}</TableMessage>
               ) : ledger.data.rows.length === 0 ? (
-                <TableMessage colSpan={10}>No stock movements yet.</TableMessage>
+                <TableMessage colSpan={10}>{screenText("screen.noStockMovementsYet")}</TableMessage>
               ) : ledger.data.rows.map((row) => (
                 <tr key={row.id} className="border-b last:border-0">
                   <td className="px-3 py-2 whitespace-nowrap">{formatDate(row.entry_date)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     <span>{row.entry_type.replaceAll("_", " ")}</span>
-                    {row.is_reversal && <Pill className="ml-1" tone="warning">Reversal</Pill>}
+                    {row.is_reversal && <Pill className="ml-1" tone="warning">{screenText("screen.reversal")}</Pill>}
                   </td>
                   <td className="px-3 py-2">
-                    <div>{row.trader_name || "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"}</div>
+                    <div>{row.trader_name || "—"}</div>
                     {row.receiving_no && <div className="text-xs text-zinc-500">{row.receiving_no}</div>}
                   </td>
-                  <td className="px-3 py-2">{row.vehicle_no || "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"}</td>
+                  <td className="px-3 py-2">{row.vehicle_no || "—"}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{row.stock_in}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{row.stock_out}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{row.returned}</td>
@@ -165,7 +166,7 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
                   <td className="px-3 py-2">
                     {row.bill_no ? <div>{row.bill_no}</div> : null}
                     {row.notes && <div className="max-w-56 whitespace-normal text-xs text-zinc-500">{row.notes}</div>}
-                    {!row.bill_no && !row.notes && "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"}
+                    {!row.bill_no && !row.notes && "—"}
                   </td>
                 </tr>
               ))}

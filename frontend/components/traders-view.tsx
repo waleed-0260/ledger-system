@@ -73,7 +73,7 @@ export function TradersView() {
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
             className={input}
-            placeholder="Search name, phone or trader code..."
+            placeholder={biText("screen.searchNamePhoneOrTraderCode")}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -88,7 +88,7 @@ export function TradersView() {
               setPage(1);
             }}
           >
-            <option value="all">All traders</option>
+            <option value="all">{biText("screen.allTraders")}</option>
             <option value="true">{biText("trader.active")}</option>
             <option value="false">{biText("trader.inactive")}</option>
           </select>
@@ -99,13 +99,13 @@ export function TradersView() {
             <thead>
               <tr className="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
                 <th className="px-2 py-2 font-medium"><Bi k="trader.code" layout="stacked" /></th>
-                <th className="px-2 py-2 font-medium">Name / Marka</th>
+                <th className="px-2 py-2 font-medium">{biText("screen.nameMarka")}</th>
                 <th className="px-2 py-2 font-medium"><Bi k="trader.phone" layout="stacked" /></th>
-                <th className="px-2 py-2 font-medium">City</th>
+                <th className="px-2 py-2 font-medium">{biText("screen.city")}</th>
                 <th className="px-2 py-2 text-right font-medium">Balance (held) / ہمارے پاس</th>
                 <th className="px-2 py-2 text-right font-medium">Credit total / جمع رقم</th>
-                <th className="px-2 py-2 font-medium">Status</th>
-                <th className="px-2 py-2 text-right font-medium">Actions</th>
+                <th className="px-2 py-2 font-medium">{biText("billpage.status")}</th>
+                <th className="px-2 py-2 text-right font-medium">{biText("billpage.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -116,7 +116,7 @@ export function TradersView() {
               )}
               {isError && (
                 <TableMessage colSpan={8} tone="danger" className="px-2 py-6">
-                  Could not load traders.
+                  {biText("screen.couldNotLoadTraders")}
                 </TableMessage>
               )}
               {!isPending && !isError && data?.data.length === 0 && (
@@ -195,7 +195,7 @@ export function TradersView() {
 
         <div className="mt-3 flex items-center justify-between text-sm">
           <span className="text-zinc-500">
-            Page {page} of {totalPages}
+            {biText("ledgerpage.page")} {page} of {totalPages}
           </span>
           <div className="flex gap-2">
             <button
@@ -204,7 +204,7 @@ export function TradersView() {
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              Previous
+              {biText("ledgerpage.previous")}
             </button>
             <button
               type="button"
@@ -212,7 +212,7 @@ export function TradersView() {
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             >
-              Next
+              {biText("ledgerpage.next")}
             </button>
           </div>
         </div>

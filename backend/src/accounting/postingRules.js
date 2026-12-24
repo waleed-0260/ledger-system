@@ -129,8 +129,17 @@ function buildBillPostingLines(bill, deductions, accountsByCode) {
     const cashTotal = toMoney(bill.cash_sales_total);
     const creditTotal = toMoney(bill.credit_sales_total);
     const difference = new Decimal(bill.sale_difference ?? 0);
-    if (!new Decimal(cashTotal).plus(creditTotal).minus(difference).eq(displayed)) {
+    const unsold = new Decimal(bill.unsold_amount ?? 0);
+    if (!new Decimal(cashTotal).plus(creditTotal).plus(unsold).minus(difference).eq(displayed)) {
       throw new Error("cash and credit sales totals do not match displayed sales total");
+    }
+
+    if (unsold.gt(0)) {
+      addLine(lines, account(ACCOUNT_CODES.GOODS_PURCHASED), {
+        debit: unsold,
+        note: "Unsold vehicle goods",
+        billId,
+      });
     }
 
     // Keep the trader payable intact when the buyer's selling rate differs.

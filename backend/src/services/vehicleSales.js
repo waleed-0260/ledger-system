@@ -1,14 +1,13 @@
 const Decimal = require("decimal.js");
 const { badRequest } = require("../lib/errors");
 
-// Split only the selling side. Unassigned units retain their proportional
-// trader-facing amount as Naqad, rounded once per original product line.
+// Incoming lines are inventory. Only explicit Naqad rows produce cash.
 function allocateSales(bill, items, sales) {
   if (!bill.vehicle_id) throw badRequest("Purchaser groups require a vehicle bill");
   const byId = new Map(items.map(item => [item.id, item]));
   const remaining = new Map();
   const splits = [];
-  let cash = new Decimal(bill.cash_sales_total);
+  let cash = new Decimal(0);
   let credit = new Decimal(bill.credit_sales_total);
   for (const sale of sales) {
     const item = byId.get(sale.bill_item_id);
@@ -21,29 +20,32 @@ function allocateSales(bill, items, sales) {
     remaining.set(item.id, left);
     const amount = new Decimal(sale.quantity).times(sale.rate).toDecimalPlaces(2);
     if (!amount.gt(0) || amount.gte("1e12")) throw badRequest("Invalid purchaser sale amount");
-    // The original line is replaced below, so only its unsplit remainder is automatic cash.
     if (sale.purchaser_id === null) cash = cash.plus(amount);
     else credit = credit.plus(amount);
     splits.push({ ...sale, amount: amount.toFixed(2) });
   }
-  for (const [id, left] of remaining) {
-    const item = byId.get(id);
-    const original = new Decimal(item.displayed_sales_amount);
-    const residual = original.times(left).div(item.quantity).toDecimalPlaces(2);
-    cash = cash.minus(original).plus(residual);
+  const soldItems = [];
+  let unsold = new Decimal(0);
+  let nags = new Decimal(0);
+  for (const item of items) {
+    const quantity = new Decimal(item.quantity);
+    const left = item.payment_type === "credit" ? new Decimal(0) : remaining.get(item.id) ?? quantity;
+    const sold = quantity.minus(left);
+    if (sold.gt(0)) {
+      soldItems.push({ ...item, quantity: sold.toFixed(3) });
+      if (/^nags?$/i.test(item.unit?.trim())) nags = nags.plus(sold);
+    }
     if (left.gt(0)) {
-      splits.push({
-        bill_item_id: id, purchaser_id: null, quantity: left.toFixed(3),
-        rate: original.div(item.quantity).toFixed(2), amount: residual.toFixed(2),
-      });
+      unsold = unsold.plus(new Decimal(item.displayed_sales_amount).times(left).div(quantity).toDecimalPlaces(2));
     }
   }
   if (cash.lt(0) || cash.gte("1e12") || credit.gte("1e12")) throw badRequest("Invalid purchaser totals");
   return {
-    splits,
+    splits, soldItems, nags: nags.toFixed(3),
+    unsold_amount: unsold.toFixed(2),
     cash_sales_total: cash.toFixed(2),
     credit_sales_total: credit.toFixed(2),
-    sale_difference: cash.plus(credit).minus(bill.displayed_sales_total).toFixed(2),
+    sale_difference: cash.plus(credit).plus(unsold).minus(bill.displayed_sales_total).toFixed(2),
   };
 }
 
@@ -63,9 +65,9 @@ async function saveSales(tx, bill, allocation) {
     JSON.stringify(allocation.splits)
   );
   await tx.$executeRawUnsafe(
-    `UPDATE bills SET cash_sales_total=$2::numeric, credit_sales_total=$3::numeric
+    `UPDATE bills SET nags_sold_total=$4::numeric, cash_sales_total=$2::numeric, credit_sales_total=$3::numeric
       WHERE id=$1::bigint AND status='draft'`,
-    bill.id, allocation.cash_sales_total, allocation.credit_sales_total
+    bill.id, allocation.cash_sales_total, allocation.credit_sales_total, allocation.nags
   );
 }
 

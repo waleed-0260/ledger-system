@@ -1,5 +1,6 @@
 "use client";
 
+import { biText as screenText } from "@/lib/i18n/bi";
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -90,17 +91,17 @@ export function ExpenseLedgerView() {
 
   return (
     <div className="space-y-4" dir="ltr">
-      <PageHeader title="Expense ledger / خرچ کھاتہ" description="Date-wise expenses and bill charges." />
+      <PageHeader title="Expense ledger / خرچ کھاتہ" description={screenText("screen.dateWiseExpensesAndBillCharges")} />
 
       <section className={`${card} p-4 print:hidden`}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <FormField label="From" htmlFor="expense-from">
+          <FormField label={screenText("ledgerpage.from")} htmlFor="expense-from">
             <input id="expense-from" type="date" className={input} value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
           </FormField>
-          <FormField label="To" htmlFor="expense-to">
+          <FormField label={screenText("ledgerpage.to")} htmlFor="expense-to">
             <input id="expense-to" type="date" className={input} value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
           </FormField>
-          <FormField label="Filter ledger category" htmlFor="expense-filter-category">
+          <FormField label={screenText("screen.filterLedgerCategory")} htmlFor="expense-filter-category">
             <select
               id="expense-filter-category"
               className={input}
@@ -118,10 +119,10 @@ export function ExpenseLedgerView() {
               <option value="local_kiraaya">Local Kiraya / لوکل کرایہ</option>
             </select>
           </FormField>
-          <FormField label="Entry date" htmlFor="expense-entry-date">
+          <FormField label={screenText("screen.entryDate")} htmlFor="expense-entry-date">
             <input id="expense-entry-date" type="date" className={input} value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
           </FormField>
-          <FormField label="New expense category" htmlFor="expense-category">
+          <FormField label={screenText("screen.newExpenseCategory")} htmlFor="expense-category">
             <select id="expense-category" className={input} value={categoryCode} onChange={(e) => setCategoryCode(e.target.value as ExpenseCategoryCode)}>
               <option value="commission">Commission / کمیشن</option>
               <option value="munshiana">Munshiana / منشیانہ</option>
@@ -130,19 +131,19 @@ export function ExpenseLedgerView() {
               <option value="local_kiraaya">Local Kiraaya / لوکل کرایہ</option>
             </select>
           </FormField>
-          <FormField label="Amount" htmlFor="expense-amount">
+          <FormField label={screenText("common.amount")} htmlFor="expense-amount">
             <input id="expense-amount" className={input} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
           </FormField>
-          <FormField label="Paid to" htmlFor="expense-paid-to">
+          <FormField label={screenText("screen.paidTo")} htmlFor="expense-paid-to">
             <input id="expense-paid-to" className={input} value={paidTo} onChange={(e) => setPaidTo(e.target.value)} />
           </FormField>
-          <FormField label="Payment method" htmlFor="expense-method">
+          <FormField label={screenText("pay.method")} htmlFor="expense-method">
             <select id="expense-method" className={input} value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as "cash" | "bank")}>
-              <option value="cash">Cash</option>
+              <option value="cash">{screenText("billpage.cash")}</option>
               <option value="bank">Bank</option>
             </select>
           </FormField>
-          <FormField label="Notes" htmlFor="expense-notes" className="sm:col-span-2">
+          <FormField label={screenText("common.notes")} htmlFor="expense-notes" className="sm:col-span-2">
             <input id="expense-notes" className={input} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </FormField>
         </div>
@@ -158,7 +159,7 @@ export function ExpenseLedgerView() {
             Add manual expense
           </button>
           <button className={btnSecondary} type="button" onClick={exportCsv}>Export CSV</button>
-          <button className={btnSecondary} type="button" onClick={() => window.print()}>Print</button>
+          <button className={btnSecondary} type="button" onClick={() => window.print()}>{screenText("ledgerpage.print")}</button>
         </div>
       </section>
 
@@ -167,9 +168,9 @@ export function ExpenseLedgerView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-xs uppercase text-zinc-500">
-                <th className="px-3 py-2">Date</th>
-                <th className="px-3 py-2">Commission</th>
-                <th className="px-3 py-2">Munshiana</th>
+                <th className="px-3 py-2">{screenText("date.title")}</th>
+                <th className="px-3 py-2">{screenText("field.commission")}</th>
+                <th className="px-3 py-2">{screenText("field.munshiana")}</th>
                 <th className="px-3 py-2">Mazdoori</th>
                 <th className="px-3 py-2">Laga</th>
                 <th className="px-3 py-2">Local Kiraya</th>
@@ -209,7 +210,7 @@ export function ExpenseLedgerView() {
                   </tr>
                 );
               })}
-              {daily.size === 0 && <TableMessage colSpan={7}>No expense entries.</TableMessage>}
+              {daily.size === 0 && <TableMessage colSpan={7}>{screenText("screen.noExpenseEntries")}</TableMessage>}
             </tbody>
           </table>
         </div>
@@ -220,11 +221,11 @@ export function ExpenseLedgerView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-xs uppercase text-zinc-500">
-                <th className="px-3 py-2">Date</th>
-                <th className="px-3 py-2">Category</th>
+                <th className="px-3 py-2">{screenText("date.title")}</th>
+                <th className="px-3 py-2">{screenText("product.category")}</th>
                 <th className="px-3 py-2">بنام رقم / جمع رقم</th>
-                <th className="px-3 py-2">Source</th>
-                <th className="px-3 py-2">Entered by</th>
+                <th className="px-3 py-2">{screenText("screen.source")}</th>
+                <th className="px-3 py-2">{screenText("screen.enteredBy")}</th>
               </tr>
             </thead>
             <tbody>
@@ -234,12 +235,12 @@ export function ExpenseLedgerView() {
                   <td className="px-3 py-2" dir="rtl">{row.category_name_en} / {row.category_name_ur}</td>
                   <td className={`px-3 py-2 ${row.is_reversal ? "text-red-600" : ""}`}>{row.is_reversal ? "-" : ""}{formatPKR(row.amount)}</td>
                   <td className="px-3 py-2">
-                    {row.bill_id ? <Link className="text-emerald-700 underline" href={`/bills/${row.bill_id}`}>Bill #{row.bill_id}</Link> : row.source_type}
+                    {row.bill_id ? <Link className="text-emerald-700 underline" href={`/bills/${row.bill_id}`}>{screenText("screen.bill")}{row.bill_id}</Link> : row.source_type}
                   </td>
                   <td className="px-3 py-2">{row.entered_by ?? (row.created_by ? `User ${row.created_by}` : "system")}</td>
                 </tr>
               ))}
-              {(entries.data?.rows.length ?? 0) === 0 && <TableMessage colSpan={5}>No expense entries.</TableMessage>}
+              {(entries.data?.rows.length ?? 0) === 0 && <TableMessage colSpan={5}>{screenText("screen.noExpenseEntries")}</TableMessage>}
             </tbody>
           </table>
         </div>

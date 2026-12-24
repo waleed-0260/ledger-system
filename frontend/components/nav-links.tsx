@@ -10,18 +10,18 @@ type NavItem = { href: string; label: ReactNode; icon: string; activePrefix?: st
 
 const ITEMS: NavItem[] = [
   { href: "/", label: <Bi k="nav.dashboard" layout="inline" />, icon: "grid", section: "Overview" },
-  { href: "/transactions/new", label: "New Transaction", icon: "plus", section: "Overview" },
-  { href: "/bills", label: "Transactions", icon: "doc", section: "Operations" },
+  { href: "/transactions/new", label: <Bi k="navx.newTransaction" />, icon: "plus", section: "Overview" },
+  { href: "/bills", label: <Bi k="screen.transactions" />, icon: "doc", section: "Operations" },
   { href: "/traders", label: <Bi k="trader.plural" layout="inline" />, icon: "users", section: "Operations" },
   { href: "/purchasers", label: <Bi k="purchaser.buyers" layout="inline" />, icon: "buyer", activePrefix: "/purchasers", section: "Operations" },
   { href: "/ledgers/stock", label: <Bi k="stock.title" layout="inline" />, icon: "box", activePrefix: "/ledgers/stock", section: "Operations" },
-  { href: "/accounting/trader-ledger", label: "Accounting", icon: "ledger", activePrefix: "/accounting", section: "Finance" },
+  { href: "/accounting/trader-ledger", label: <Bi k="navx.accounting" />, icon: "ledger", activePrefix: "/accounting", section: "Finance" },
   { href: "/ledgers/expenses", label: <Bi k="navx.ledgers" layout="inline" />, icon: "expense", activePrefix: "/ledgers/expenses", section: "Finance" },
   { href: "/accounting/reports/daily-sales", label: <Bi k="report.title" layout="inline" />, icon: "report", activePrefix: "/accounting/reports", section: "Finance" },
   { href: "/settings/deduction-types", label: <Bi k="nav.settings" layout="inline" />, icon: "settings", activePrefix: "/settings", section: "System" },
 ];
 
-const SECTIONS = ["Overview", "Operations", "Finance", "System"];
+const SECTIONS = ["Overview", "Operations", "Finance", "System"] as const;
 
 function Icon({ name }: { name: string }) {
   const c = "h-[18px] w-[18px] shrink-0";
@@ -54,7 +54,7 @@ export function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNav
         const items = ITEMS.filter((i) => i.section === section);
         return (
           <div key={section}>
-            {!collapsed && <div className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-sidebar-muted/80">{section}</div>}
+            {!collapsed && <div className="mb-2 px-3 text-xs font-semibold text-sidebar-muted"><Bi k={`screen.${section}`} /></div>}
             <div className="space-y-1">
               {items.map(({ href, label, icon, activePrefix }) => {
                 const active = isNavActive(pathname, href, activePrefix);
@@ -63,7 +63,7 @@ export function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNav
                     key={href}
                     href={href}
                     onClick={onNavigate}
-                    title={collapsed ? undefined : undefined}
+                    aria-current={active ? "page" : undefined}
                     className={cn(
                       "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
                       active
@@ -73,7 +73,7 @@ export function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNav
                     )}
                   >
                     <Icon name={icon} />
-                    {!collapsed && <span className="min-w-0 truncate">{label}</span>}
+                    <span className={collapsed ? "sr-only" : "min-w-0 leading-6"}>{label}</span>
                     {active && !collapsed && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary-green" />}
                   </Link>
                 );

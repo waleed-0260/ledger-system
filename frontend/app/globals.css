@@ -11,12 +11,12 @@
   --sidebar-foreground: #e7edf5;
   --sidebar-muted: #9fb0c3;
   --primary-navy: #101d2d;
-  --primary-green: #087857;
+  --primary-green: #066c50;
   --primary-green-soft: #e9f7f2;
   --text-secondary: #526477;
   --border-main: #e2e8f0;
   --warning: #e9a23b;
-  --danger: #dc5555;
+  --danger: #b42335;
   --ring: rgba(32, 164, 119, 0.18);
   --shadow-card: 0 1px 2px rgba(16, 29, 45, 0.04), 0 8px 24px rgba(16, 29, 45, 0.04);
 }
@@ -35,7 +35,7 @@ html.dark {
   --text-secondary: #9aacc0;
   --border-main: #24364a;
   --warning: #f0b45a;
-  --danger: #f07171;
+  --danger: #ff9797;
   --ring: rgba(47, 190, 143, 0.22);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 28px rgba(0, 0, 0, 0.24);
   color-scheme: dark;
@@ -67,7 +67,7 @@ html.dark {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-inter), var(--font-urdu), ui-sans-serif, system-ui, sans-serif;
 }
 
 button,
@@ -99,7 +99,7 @@ textarea {
 .bi-ur {
   display: inline;
   font-family: var(--font-urdu), "Noto Naskh Arabic", serif;
-  font-size: 0.95em;
+  font-size: 1.12em;
   line-height: 1.7;
   text-align: right;
   unicode-bidi: isolate;
@@ -134,6 +134,47 @@ textarea {
   .report-shell :is(button, summary, input, select):focus-visible {
     outline: 2px solid var(--primary-green);
     outline-offset: 2px;
+  }
+}
+
+@media screen {
+  :is(button, a, input, select, textarea, summary):focus-visible {
+    outline: 3px solid #168467;
+    outline-offset: 2px;
+  }
+
+  .dark :focus-visible { outline-color: #70e1bd; }
+  :is(button, select):enabled { cursor: pointer; }
+  :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+  option { color: var(--foreground); background: var(--surface); }
+  :is(.text-zinc-400, .text-zinc-500, .text-slate-400, .text-slate-500):not([class*="dark:text-"]) {
+    color: var(--text-secondary);
+  }
+  .app-button {
+    min-height: 2.75rem;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.55;
+  }
+  .app-button.size-10 { width: 2.75rem; }
+  .app-button .bi {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: .35rem;
+  }
+  .app-button .bi-ur { line-height: 1.45; }
+  .app-button svg { flex-shrink: 0; }
+  .bi { max-width: 100%; flex-wrap: wrap; }
+  main :where(section, form, fieldset) { min-width: 0; }
+  main :where(div, section):has(> table) { max-width: 100%; overflow-x: auto; }
+  @media (max-width: 40rem) {
+    :is(input, select, textarea) { font-size: 1rem; }
+    main .flex:has(> .app-button):not(.flex-col) { flex-wrap: wrap; }
+    main .flex > .app-button:not(.size-10) { flex: 1 1 auto; }
+    main :is(th, td) { padding-inline: .625rem; }
+    main :is(h1, h2, p, label) { overflow-wrap: anywhere; }
   }
 }
 

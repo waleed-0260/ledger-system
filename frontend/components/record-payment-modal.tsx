@@ -107,8 +107,8 @@ export function RecordPaymentModal({
   return (
     <Modal
       open={open}
-      title={<span><Bi k="billpage.recordPayment" /> â€” {billNo}</span>}
-      ariaLabel={`${biText("billpage.recordPayment")} â€” ${billNo}`}
+      title={<span><Bi k="billpage.recordPayment" /> — {billNo}</span>}
+      ariaLabel={`${biText("billpage.recordPayment")} — ${billNo}`}
       onClose={onClose}
       footer={
         <>

@@ -76,8 +76,8 @@ export function PurchaserRecoveryModal({
   return (
     <Modal
       open
-      title={<span><Bi k="pay.paymentEntry" /> ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â {purchaserName}</span>}
-      ariaLabel={`${biText("pay.paymentEntry")} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â ${purchaserName}`}
+      title={<span><Bi k="pay.paymentEntry" /> — {purchaserName}</span>}
+      ariaLabel={`${biText("pay.paymentEntry")} — ${purchaserName}`}
       onClose={onClose}
       footer={
         <>

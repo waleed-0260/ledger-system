@@ -947,7 +947,7 @@ async function postingPreview(id, sales = []) {
   const deductions = await repo.listDeductions(prisma, id);
   const accountsByCode = await loadAccountsByCode(prisma);
 
-  const allocation = sales.length
+  const allocation = bill.vehicle_id || sales.length
     ? allocateSales(bill, await repo.listItems(prisma, id), sales)
     : null;
   let lines;
@@ -1064,7 +1064,7 @@ async function confirm(id, actorId, sales = []) {
         }
       }
 
-      const allocation = sales.length ? allocateSales(bill, items, sales) : null;
+      const allocation = bill.vehicle_id || sales.length ? allocateSales(bill, items, sales) : null;
       if (allocation) await saveSales(tx, bill, allocation);
 
       const stockReceiving = bill.vehicle_id
@@ -1072,13 +1072,13 @@ async function confirm(id, actorId, sales = []) {
         : null;
       const stockEntries = await stockLedger.applyBillSale(tx, {
         bill,
-        items,
+        items: allocation?.soldItems ?? items,
         actorId,
         receivingId: stockReceiving?.receiving_id ?? null,
       });
       await repo.setConfirmed(tx, id, actorId);
       await repo.setVehicleStatus(tx, bill.vehicle_id, "billed");
-      const posting = await postBillConfirmation(tx, id, actorId, allocation?.sale_difference);
+      const posting = await postBillConfirmation(tx, id, actorId, allocation?.sale_difference, allocation?.unsold_amount);
       const expenseEntries = await postBillExpenses(tx, bill, deductions, actorId);
       const laagaEntry = await postBillLaaga(tx, bill, actorId);
       const purchaserEntry = await purchaserLedger.postBill(tx, bill, actorId);

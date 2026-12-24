@@ -366,10 +366,11 @@ test("vehicle stock can be split among buyers without changing trader amounts", 
   const sale = { bill_item_id: "3", product_id: "9", purchaser_id: "1", quantity: "2", rate: "100" };
   const second = { ...sale, purchaser_id: "2", quantity: "5", rate: "120" };
   const allocation = allocateSales(bill, [item], [sale, second]);
-  assert.equal(allocation.cash_sales_total, "330.00");
+  assert.equal(allocation.cash_sales_total, "0.00");
   assert.equal(allocation.credit_sales_total, "800.00");
+  assert.equal(allocation.unsold_amount, "330.00");
   assert.equal(allocation.sale_difference, "30.00");
-  assert.equal(sum(allocation.splits, "quantity").toNumber(), 10);
+  assert.equal(sum(allocation.splits, "quantity").toNumber(), 7);
   const lines = buildBillPostingLines({ ...bill, ...allocation }, [], accountsByCode());
   assert.equal(sum(lines, "debit").toFixed(2), sum(lines, "credit").toFixed(2));
   assert.equal(find(lines, "2000")[0].credit, "1100.00");
@@ -378,12 +379,21 @@ test("vehicle stock can be split among buyers without changing trader amounts", 
   assert.throws(() => allocateSales(bill, [item], [{ ...sale, product_id: "20" }]), /available/);
   const naqad = { ...sale, purchaser_id: null, rate: "125" };
   const mixed = allocateSales(bill, [item], [sale, naqad]);
-  assert.equal(mixed.cash_sales_total, "910.00"); // 2 x 125 and 6 x 110
+  assert.equal(mixed.cash_sales_total, "250.00");
   assert.equal(mixed.credit_sales_total, "200.00");
   const posted = buildBillPostingLines({ ...bill, ...mixed }, [], accountsByCode());
-  assert.equal(find(posted, "1000")[0].debit, "910.00");
+  assert.equal(find(posted, "1000")[0].debit, "250.00");
   assert.equal(find(posted, "1200")[0].debit, "200.00");
   assert.equal(find(posted, "2000")[0].credit, "1100.00");
+  assert.equal(mixed.soldItems[0].quantity, "4.000");
+  assert.equal(find(posted, "5000")[0].debit, "660.00");
+  const none = allocateSales(bill, [item], []);
+  assert.equal(none.cash_sales_total, "0.00");
+  assert.deepEqual(none.soldItems, []);
+  assert.deepEqual(none.splits, []);
+  const noSales = buildBillPostingLines({ ...bill, ...none }, [], accountsByCode());
+  assert.equal(find(noSales, "1000").length, 0);
+  assert.equal(find(noSales, "5000")[0].debit, "1100.00");
   const cashOnly = allocateSales(bill, [item], [{ ...naqad, quantity: "10" }]);
   assert.equal(cashOnly.cash_sales_total, "1250.00");
   assert.equal(cashOnly.credit_sales_total, "0.00");
