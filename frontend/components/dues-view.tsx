@@ -250,7 +250,7 @@ export function DuesView() {
                 return (
                   <tr key={row.id}>
                     <td className="px-3 py-2">
-                      <div className="font-medium">{row.trader_name}</div>
+                      <div className="font-medium" data-print-verbatim>{row.trader_name}</div>
                       <div className="font-mono text-xs text-zinc-500">
                         {row.trader_code}
                       </div>

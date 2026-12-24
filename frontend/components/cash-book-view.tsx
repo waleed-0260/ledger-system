@@ -322,7 +322,7 @@ function LinesTable({
                 )}
               </td>
               <td className="px-3 py-2">
-                <div>{row.trader_name ?? "-"}</div>
+                <div data-print-verbatim>{row.trader_name ?? "-"}</div>
                 {row.direction && (
                   <div className="text-xs text-zinc-500">
                     {DIRECTION_LABEL[row.direction]}

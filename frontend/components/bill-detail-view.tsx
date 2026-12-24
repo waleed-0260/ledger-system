@@ -1685,7 +1685,7 @@ function BillDocumentActions({ bill }: { bill: BillDetail }) {
 
   async function preparePdf() {
     const pdf = await import("@/lib/bill-pdf");
-    const blob = pdf.billPdfBlob(bill);
+    const blob = await pdf.billPdfBlob(bill);
     return {
       blob,
       fileName: pdf.billPdfFileName(bill),

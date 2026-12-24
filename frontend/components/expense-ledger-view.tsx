@@ -232,7 +232,7 @@ export function ExpenseLedgerView() {
               {entries.data?.rows.map((row) => (
                 <tr key={row.id} className="border-b">
                   <td className="px-3 py-2">{formatDate(row.entry_date)}</td>
-                  <td className="px-3 py-2" dir="rtl">{row.category_name_en} / {row.category_name_ur}</td>
+                  <td className="px-3 py-2" dir="rtl"><span className="print:hidden">{row.category_name_en} / </span>{row.category_name_ur}</td>
                   <td className={`px-3 py-2 ${row.is_reversal ? "text-red-600" : ""}`}>{row.is_reversal ? "-" : ""}{formatPKR(row.amount)}</td>
                   <td className="px-3 py-2">
                     {row.bill_id ? <Link className="text-emerald-700 underline" href={`/bills/${row.bill_id}`}>{screenText("screen.bill")}{row.bill_id}</Link> : row.source_type}

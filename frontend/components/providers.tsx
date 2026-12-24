@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { installUrduPrint } from "@/lib/urdu-print";
+import { useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "./theme-provider";
 
@@ -17,6 +18,7 @@ function getQueryClient(): QueryClient {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
+  useEffect(installUrduPrint, []);
   return (
     <QueryClientProvider client={getQueryClient()}>
       <ThemeProvider>{children}</ThemeProvider>

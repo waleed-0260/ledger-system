@@ -181,7 +181,7 @@ textarea {
 @media print {
   @page {
     size: A4;
-    margin: 14mm;
+    margin: 12mm 14mm 14mm;
   }
 
   html,
@@ -244,4 +244,45 @@ textarea {
   .daily-sales-bill > summary {
     padding: 4px 0;
   }
+}
+
+.urdu-print { display: none; }
+
+@media print {
+  body.printing-urdu > :not(.urdu-print) { display: none !important; }
+  .urdu-print {
+    display: block !important;
+    font-family: var(--font-urdu), var(--font-inter), sans-serif;
+    font-size: 12pt;
+    line-height: 1.8;
+    padding: 0;
+    direction: rtl;
+  }
+  .urdu-print *, .urdu-print {
+    background: white !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+    overflow: visible !important;
+    white-space: normal !important;
+    text-align: right;
+    letter-spacing: normal !important;
+    min-width: 0 !important;
+    max-width: 100%;
+  }
+  .urdu-print :is(th, td, .bi, .text-xs, .text-sm) { font-size: 11pt; line-height: 1.7; }
+  .urdu-print :is(th, td) { padding: 4px; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+  .urdu-print .print-sheet { table-layout: fixed; width: 100%; }
+  .urdu-print .print-sheet > :is(thead, tbody) > tr > td { padding: 0; }
+  .urdu-print .print-sheet > tbody > tr { break-inside: auto; page-break-inside: auto; }
+  .urdu-print .print-sheet > thead { break-inside: avoid; }
+  .urdu-print .print-letterhead {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 4mm;
+  }
+  .urdu-print .sticky { position: static; }
+  .urdu-print thead { display: table-header-group; }
+  .urdu-print h2 { break-after: avoid; }
 }

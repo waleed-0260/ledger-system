@@ -164,7 +164,7 @@ function VehicleExpenseRows({
                     {row.bill_no}
                   </Link>
                 </td>
-                <td className="px-3 py-2">{row.trader_name}</td>
+                <td className="px-3 py-2" data-print-verbatim>{row.trader_name}</td>
                 <td className="px-3 py-2 text-right tabular-nums">
                   {formatPKR(row.gross)}
                 </td>

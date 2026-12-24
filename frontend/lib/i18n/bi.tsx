@@ -73,7 +73,7 @@ export function Bi({
   );
 }
 
-const ledgerNames = new Map([
+export const ledgerNames = new Map([
   ["Cash in Hand", "نقد رقم"],
   ["Trader Receivable", "تاجر سے قابل وصول رقم"],
   ["Purchaser Receivable", "خریدار سے قابل وصول رقم"],

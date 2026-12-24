@@ -97,7 +97,7 @@ function VehicleBill({ bill }: { bill: Extract<DailySalesReportResponse["rows"][
                       key={line.id}
                       className="border-b border-zinc-100 last:border-b-0 dark:border-zinc-800"
                     >
-                      <td className="px-3 py-2">{line.product_name}</td>
+                      <td className="px-3 py-2" data-print-verbatim>{line.product_name}</td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {line.nags}
                       </td>
@@ -196,7 +196,7 @@ function SummaryTable({
               key={row.id}
               className="border-b border-zinc-100 last:border-b-0 dark:border-zinc-800"
             >
-              <td className="px-3 py-2">{row.name}</td>
+              <td className="px-3 py-2" data-print-verbatim>{row.name}</td>
               {purchaserSummary && <td className="px-3 py-2">
                 {row.type === "cash"
                   ? labels.cash
