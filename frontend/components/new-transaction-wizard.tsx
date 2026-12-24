@@ -96,7 +96,7 @@ export function NewTransactionWizard() {
     let vehicle: CreateBillInput["vehicle"];
     if (vehicleBill) {
       if (!vehicleNumber.trim()) {
-        setError("Vehicle number is required");
+        setError("گاڑی کا نمبر ضروری ہے");
         return;
       }
       vehicle = {
@@ -116,7 +116,7 @@ export function NewTransactionWizard() {
         ...(vehicle ? { vehicle } : {}),
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not create bill");
+      setError(err instanceof ApiError ? err.message : "بل نہیں بن سکا");
     }
   }
 

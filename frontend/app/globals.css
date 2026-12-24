@@ -151,13 +151,13 @@ textarea {
     color: var(--text-secondary);
   }
   .app-button {
-    min-height: 2.75rem;
+    min-height: 2.25rem;
     height: auto;
     white-space: normal;
     overflow-wrap: anywhere;
     line-height: 1.55;
   }
-  .app-button.size-10 { width: 2.75rem; }
+  .app-button.size-10 { width: 2.25rem; }
   .app-button .bi {
     flex-flow: row wrap;
     align-items: center;
@@ -172,7 +172,8 @@ textarea {
   @media (max-width: 40rem) {
     :is(input, select, textarea) { font-size: 1rem; }
     main .flex:has(> .app-button):not(.flex-col) { flex-wrap: wrap; }
-    main .flex > .app-button:not(.size-10) { flex: 1 1 auto; }
+    .app-button { min-height: 2.5rem; }
+    .app-button.size-10 { width: 2.5rem; }
     main :is(th, td) { padding-inline: .625rem; }
     main :is(h1, h2, p, label) { overflow-wrap: anywhere; }
   }

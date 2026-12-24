@@ -28,16 +28,16 @@ const DUE_STATUS: Record<
   DueStatus,
   { label: string; tone: "success" | "muted" | "danger" | "warning" }
 > = {
-  open: { label: "Unpaid", tone: "warning" },
-  partial: { label: "Partially paid", tone: "warning" },
-  settled: { label: "Fully paid", tone: "success" },
-  overdue: { label: "Overdue", tone: "danger" },
-  void: { label: "Void", tone: "muted" },
+  open: { label: "غیر ادا شدہ", tone: "warning" },
+  partial: { label: "جزوی ادائیگی", tone: "warning" },
+  settled: { label: "مکمل ادائیگی", tone: "success" },
+  overdue: { label: "مدت گزر گئی", tone: "danger" },
+  void: { label: "کالعدم", tone: "muted" },
 };
 
 const DIRECTION_LABEL: Record<BillDirection, string> = {
-  payable_to_trader: "Payable",
-  receivable_from_trader: "Receivable",
+  payable_to_trader: "واجب الادا",
+  receivable_from_trader: "قابل وصول",
 };
 
 export function DuesView() {
@@ -94,12 +94,12 @@ export function DuesView() {
         <SummaryStat
           label={screenText("screen.outstandingPayable")}
           value={summary?.payable ?? "0.00"}
-          hint={`${summary?.payable_count ?? 0} item(s)`}
+          hint={`${summary?.payable_count ?? 0} بل`}
         />
         <SummaryStat
           label={screenText("screen.outstandingReceivable")}
           value={summary?.receivable ?? "0.00"}
-          hint={`${summary?.receivable_count ?? 0} item(s)`}
+          hint={`${summary?.receivable_count ?? 0} بل`}
         />
         <SummaryStat
           label={screenText("screen.payableItems")}
@@ -337,8 +337,7 @@ export function DuesView() {
       )}
 
       <p className="text-xs text-zinc-500">
-        Paid and outstanding amounts update as payments are recorded. Payments
-        are cash only; reverse a wrong payment from the bill&apos;s Payments tab.
+        نقد ادائیگی درج ہوتے ہی بقایا بدل جاتا ہے۔ غلط ادائیگی واپس کرنے کے لیے متعلقہ بل کھولیں۔
       </p>
     </div>
   );

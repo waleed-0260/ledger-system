@@ -54,7 +54,7 @@ export function JournalEntryModal({
             </span>
             <span>{formatDate(data.entry_date)}</span>
             <Pill tone={data.kind === "reversal" ? "danger" : "success"}>
-              {data.kind === "reversal" ? "Reversal" : "Posted"}
+              {data.kind === "reversal" ? "واپسی" : "درج شدہ"}
             </Pill>
             {data.bill && (
               <Link
@@ -67,7 +67,7 @@ export function JournalEntryModal({
           </div>
 
           <p className="text-sm text-zinc-600 dark:text-zinc-300">
-            {data.description ?? "No description"}
+            {data.description ?? "تفصیل درج نہیں"}
           </p>
 
           <div className="overflow-x-auto">
@@ -90,7 +90,7 @@ export function JournalEntryModal({
                       {ledgerName(line.account_name)}
                       {line.trader_id ? (
                         <span className="ml-2 text-xs text-zinc-400">
-                          trader #{line.trader_id}
+                          بیوپاری نمبر {line.trader_id}
                         </span>
                       ) : null}
                     </td>

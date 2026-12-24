@@ -48,11 +48,20 @@ async function list(db, { search, active, page, limit }) {
               round(COALESCE(SUM(credit), 0), 2)::text AS credit_amount
          FROM v_trader_ledger
         GROUP BY trader_id
+     ), open_dues AS (
+       SELECT d.trader_id,
+              SUM(d.outstanding_amount) FILTER (WHERE d.direction='receivable_from_trader') AS receivable,
+              SUM(d.outstanding_amount) FILTER (WHERE d.direction='payable_to_trader') AS payable
+         FROM bill_dues d JOIN bills b ON b.id=d.bill_id
+        WHERE b.status='confirmed' AND d.status IN ('open','partial')
+        GROUP BY d.trader_id
      )
-     SELECT ${LIST_COLUMNS},
+     SELECT COALESCE(od.receivable,0)::text AS receivable,
+            COALESCE(od.payable,0)::text AS payable, ${LIST_COLUMNS},
             COALESCE(tb.current_balance, '0.00') AS current_balance,
             COALESCE(tb.credit_amount, '0.00') AS credit_amount
        FROM traders t
+       LEFT JOIN open_dues od ON od.trader_id = t.id
        LEFT JOIN trader_balances tb ON tb.trader_id = t.id
        ${whereSql}
        ORDER BY t.name ASC, t.id ASC

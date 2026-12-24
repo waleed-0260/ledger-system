@@ -1,3 +1,4 @@
+const { readSettings } = require("./settings.repo");
 const PRODUCT_SELECT = `
   p.id::text AS id,
   p.code,
@@ -157,10 +158,7 @@ async function listLedger(db, productId, { page, limit }) {
 }
 
 async function getStockSetting(db) {
-  const rows = await db.$queryRawUnsafe(
-    `SELECT allow_negative_stock FROM stock_settings WHERE id = TRUE`
-  );
-  return rows[0]?.allow_negative_stock ?? false;
+  return (await readSettings(db)).allow_negative_stock;
 }
 
 async function getBalance(db, productId, entryDate) {
@@ -359,9 +357,8 @@ async function listBillSaleEntries(db, billId) {
 
 async function updateStockSetting(db, allowNegativeStock) {
   const rows = await db.$queryRawUnsafe(
-    `UPDATE stock_settings
-        SET allow_negative_stock = $1, updated_at = now()
-      WHERE id = TRUE
+    `INSERT INTO stock_settings (id, allow_negative_stock) VALUES (TRUE, $1::boolean)
+      ON CONFLICT (id) DO UPDATE SET allow_negative_stock = EXCLUDED.allow_negative_stock, updated_at = now()
       RETURNING allow_negative_stock`,
     allowNegativeStock
   );

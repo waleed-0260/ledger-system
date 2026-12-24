@@ -33,9 +33,9 @@ const ACCOUNT_LABEL_KEYS: Record<string, LabelKey> = {
 };
 
 const BALANCE_MESSAGE_KEYS: Record<string, LabelKey> = {
-  "Zero balance": "ledgerpage.zeroBalance",
-  "Debit balance": "ledgerpage.debitBalance",
-  "Credit balance": "ledgerpage.creditBalance",
+  "حساب برابر": "ledgerpage.zeroBalance",
+  "بنام بقایا": "ledgerpage.debitBalance",
+  "جمع بقایا": "ledgerpage.creditBalance",
 };
 
 export function GeneralLedgerView() {

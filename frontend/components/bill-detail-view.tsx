@@ -1051,7 +1051,7 @@ function AccountingTab({ bill }: { bill: BillDetail }) {
                   {ledgerName(line.account_name)}
                   {line.trader_id ? (
                     <span className="ml-2 text-xs text-zinc-400">
-                      trader #{line.trader_id}
+                      بیوپاری نمبر {line.trader_id}
                     </span>
                   ) : null}
                 </td>
@@ -1100,7 +1100,7 @@ function HistoryTab({ billId }: { billId: string }) {
         <details key={row.id} className="py-2">
           <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm">
             <span>
-              <span className="font-medium capitalize">{/inayat|laaga|purchaser/i.test(row.action) ? "Update" : row.action}</span>{" "}
+              <span className="font-medium capitalize">{/inayat|laaga|purchaser/i.test(row.action) ? "ترمیم" : row.action}</span>{" "}
               <span className="text-zinc-500">{row.entity_type}</span>
             </span>
             <span className="text-xs text-zinc-500">
@@ -1787,7 +1787,7 @@ function BillDocumentActions({ bill }: { bill: BillDetail }) {
   return (
     <section className={`${card} p-4 print:hidden`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-xs uppercase tracking-wide text-zinc-500">PDF</div>
+        <div className="text-xs uppercase tracking-wide text-zinc-500">پی ڈی ایف</div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -2166,8 +2166,8 @@ export function BillDetailView({ billId }: { billId: string }) {
           ) : typesFailed || !deductionTypes?.length ? (
             <p role="alert">
               {typesFailed
-                ? "Could not load deductions and expenses."
-                : "No active deduction types are configured for this bill direction."}{" "}
+                ? "کٹوتیاں اور اخراجات نہیں مل سکے۔"
+                : "اس بل کے لیے کوئی کٹوتی مقرر نہیں۔"}{" "}
               <button type="button" className="underline" onClick={() => void reloadTypes()}>
                 {biText("screen.retry")}
               </button>

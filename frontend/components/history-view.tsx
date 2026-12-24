@@ -18,16 +18,16 @@ import { btnGhost, btnSecondary, card, input } from "./ui";
 const PAGE_SIZE = 20;
 
 const ACTION_OPTIONS = [
-  { value: "", label: "All transaction types" },
-  { value: "confirm", label: "Bill confirmed" },
-  { value: "void", label: "Bill voided" },
-  { value: "cancel", label: "Bill cancelled" },
-  { value: "recalculate", label: "Bill recalculated" },
-  { value: "post", label: "Journal posted" },
-  { value: "reverse", label: "Journal reversed" },
-  { value: "create", label: "Created" },
-  { value: "update", label: "Updated" },
-  { value: "delete", label: "Deleted" },
+  { value: "", label: "تمام لین دین" },
+  { value: "confirm", label: "بل کی تصدیق" },
+  { value: "void", label: "بل کالعدم" },
+  { value: "cancel", label: "بل منسوخ" },
+  { value: "recalculate", label: "بل کا دوبارہ حساب" },
+  { value: "post", label: "روزنامچے میں اندراج" },
+  { value: "reverse", label: "اندراج واپس" },
+  { value: "create", label: "نیا اندراج" },
+  { value: "update", label: "ترمیم" },
+  { value: "delete", label: "حذف شدہ" },
 ];
 
 function formatDateTime(value: string): string {

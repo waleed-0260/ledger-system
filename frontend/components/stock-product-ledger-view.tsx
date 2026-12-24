@@ -40,7 +40,7 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
       queryClient.invalidateQueries({ queryKey: ["stock-products"] });
     },
     onError: (error) => {
-      setSubmitError(error instanceof ApiError ? error.message : "Could not post adjustment.");
+      setSubmitError(error instanceof ApiError ? error.message : "درستگی درج نہیں ہو سکی۔");
     },
   });
   const totalPages = Math.max(1, Math.ceil((ledger.data?.total ?? 0) / PAGE_SIZE));
@@ -60,8 +60,8 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
   return (
     <div className="space-y-4" dir="ltr">
       <PageHeader
-        title={ledger.data?.product.name_en ?? "Product stock ledger"}
-        description={ledger.data ? `${ledger.data.product.code} · ${ledger.data.product.current_stock} ${ledger.data.product.unit_code} on hand` : "View product movements and post a stock adjustment."}
+        title={ledger.data?.product.name_en ?? "مال کا کھاتہ"}
+        description={ledger.data ? `${ledger.data.product.code} · ${ledger.data.product.current_stock} ${ledger.data.product.unit_code} دستیاب` : "مال کی آمد و اخراج دیکھیں اور درستگی درج کریں۔"}
         actions={<Link className={btnSecondary} href="/ledgers/stock">{screenText("screen.backToStock")}</Link>}
       />
 
@@ -115,7 +115,7 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
           </div>
           {submitError && <p className="text-sm text-red-600">{submitError}</p>}
           <button className={btnPrimary} type="submit" disabled={adjustment.isPending}>
-            {adjustment.isPending ? "Posting..." : "Post adjustment"}
+            {adjustment.isPending ? "Posting..." : "درستگی درج کریں"}
           </button>
         </form>
       </section>

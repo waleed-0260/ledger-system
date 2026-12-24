@@ -9,7 +9,7 @@ import { businessToday, type ReportRange } from "@/lib/report-dates";
 import { reportLabels } from "@/lib/i18n/reports";
 import { formatDate, formatPKR } from "@/lib/format";
 
-const labels = reportLabels.en;
+const labels = process.env.NEXT_PUBLIC_LABEL_MODE === "en" ? reportLabels.en : reportLabels.ur;
 
 function TotalsBar({ data }: { data: DailySalesReportResponse }) {
   const values = [
@@ -313,7 +313,7 @@ export function DailySalesReportView() {
       initialPreset="today"
       loading={query.isLoading}
       error={
-        !range.from || !range.to ? "Choose both dates to view sales." : query.isError
+        !range.from || !range.to ? "فروخت دیکھنے کے لیے دونوں تاریخیں منتخب کریں۔" : query.isError
           ? query.error instanceof Error
             ? query.error.message
             : labels.reportLoadError

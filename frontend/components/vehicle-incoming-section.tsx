@@ -142,7 +142,7 @@ function IncomingRow({
         <td className="min-w-48 px-2 py-2">
           <div className="font-medium">{item.item_name}</div>
           {!item.product_id && (
-            <div className="text-xs text-zinc-500">(not in stock)</div>
+            <div className="text-xs text-zinc-500">(اسٹاک میں نہیں)</div>
           )}
         </td>
         <td className="w-20 px-2 py-2 text-zinc-500">{item.unit || "—"}</td>
@@ -319,7 +319,7 @@ function NewIncomingRow({
         row.rate.trim()
     );
     if (entered.length === 0) {
-      setError("Add at least one product with quantity.");
+      setError("کم از کم ایک شے کی مقدار درج کریں۔");
       return;
     }
     for (const row of entered) {
@@ -373,7 +373,7 @@ function NewIncomingRow({
       setRows((current) =>
         current.filter((row) => !submittedKeys.has(row.key))
       );
-      setError(err instanceof ApiError ? err.message : "Could not add incoming goods.");
+      setError(err instanceof ApiError ? err.message : "مال کی آمد درج نہیں ہو سکی۔");
     } finally {
       setSaving(false);
       if (completed) onComplete();
@@ -473,7 +473,7 @@ function NewIncomingRow({
                         {candidate.code} - {candidate.name_en}
                       </option>
                     ))}
-                    <option value={CUSTOM_PRODUCT}>+ Add product not in stock</option>
+                    <option value={CUSTOM_PRODUCT}>+ نئی شے</option>
                   </select>
                 )}
               </div>
@@ -684,7 +684,7 @@ export function VehicleIncomingSection({
               className={btnSecondary}
               onClick={() => setAddProductOpen(true)}
             >
-              + Add product
+              + شے شامل کریں
             </button>
           ) : (
             <section className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">

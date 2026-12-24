@@ -83,11 +83,11 @@ test("Stock page merges product setup and stock-in into one form requiring trade
     )
   );
 
-  assert.match(markup, /Add Product \/ Stock In/);
-  assert.match(markup, /Select trader/);
-  assert.match(markup, /Quantity received/);
-  assert.match(markup, /Create product &amp; record stock|Create product & record stock/);
-  assert.match(markup, /Negative stock/);
+  assert.match(markup, /شے شامل کریں یا مال وصول کریں/);
+  assert.match(markup, /بیوپاری منتخب کریں/);
+  assert.match(markup, /موصولہ مقدار/);
+  assert.match(markup, /شے بنائیں اور مال درج کریں/);
+  assert.match(markup, /منفی اسٹاک/);
   assert.match(markup, /href="\/ledgers\/stock\/2"/);
   // merged: no separate stock-in/receiving section or separate product-setup form
   assert.doesNotMatch(markup, /Record receiving/);

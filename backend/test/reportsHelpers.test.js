@@ -116,3 +116,24 @@ test("cycle start setting accepts only weekdays from zero through six", () => {
   assert.equal(reportSettingsSchema.safeParse({ cycle_start_weekday: 7 }).success, false);
   assert.equal(reportSettingsSchema.safeParse({ cycle_start_weekday: 1.5 }).success, false);
 });
+
+test("missing report settings are restored once using database defaults", async () => {
+  const reports = require("../src/repositories/reports.repo");
+  const stock = require("../src/repositories/stock.repo");
+  let rows = [];
+  let inserts = 0;
+  const db = {
+    async $queryRawUnsafe() { return rows; },
+    async $executeRawUnsafe(sql) {
+      assert.match(sql, /ON CONFLICT \(id\) DO NOTHING/);
+      inserts++;
+      rows = [{ cycle_start_weekday: 1, allow_negative_stock: false }];
+    },
+  };
+  assert.deepEqual(await reports.getSettings(db), { cycle_start_weekday: 1 });
+  assert.equal(await stock.getStockSetting(db), false);
+  rows = [{ cycle_start_weekday: 0, allow_negative_stock: true }];
+  assert.deepEqual(await reports.getSettings(db), { cycle_start_weekday: 0 });
+  assert.equal(await stock.getStockSetting(db), true);
+  assert.equal(inserts, 1);
+});

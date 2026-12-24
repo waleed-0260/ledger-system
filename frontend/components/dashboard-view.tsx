@@ -101,16 +101,16 @@ export function DashboardView() {
       />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label={screenText("screen.totalDailySales")} value={formatPKR(salesTotal)} hint={`${vehicleArrivals} confirmed/recorded bill(s) in selected day`} tone="green" />
+        <Metric label={screenText("screen.totalDailySales")} value={formatPKR(salesTotal)} hint={`${vehicleArrivals} تصدیق شدہ بل`} tone="green" />
         <Metric label={screenText("pay.cashReceived")} value={formatPKR(cashReceived)} hint={screenText("screen.cashMovementInCashBookToday")} />
         <Metric label={screenText("billpage.creditSales")} value={formatPKR(creditSales)} hint={screenText("screen.creditSalesTotalForToday")} tone="amber" />
-        <Metric label={screenText("screen.outstandingReceivables")} value={receivable === null ? "—" : formatPKR(receivable.toFixed(2))} hint={receivable === null ? "—" : `Buyers / خریدار ${formatPKR(purchaserDue ?? "0")} · Traders / بیوپاری ${formatPKR(traderDue ?? "0")}`} tone="red" />
-        <Metric label={screenText("screen.payableToTraders")} value={formatPKR(payable)} hint={`${dues.data?.payable_count ?? 0} open/partial payable due(s)`} />
+        <Metric label={screenText("screen.outstandingReceivables")} value={receivable === null ? "—" : formatPKR(receivable.toFixed(2))} hint={receivable === null ? "—" : `خریدار ${formatPKR(purchaserDue ?? "0")} · بیوپاری ${formatPKR(traderDue ?? "0")}`} tone="red" />
+        <Metric label={screenText("screen.payableToTraders")} value={formatPKR(payable)} hint={`${dues.data?.payable_count ?? 0} بقایا بل`} />
         <Metric label={screenText("trader.active")} value={String(traders.data?.total ?? 0)} hint={screenText("screen.registeredActiveTraders")} />
         <Metric label={screenText("screen.activeBuyers")} value={String(buyers.data?.active ?? 0)} hint={screenText("screen.registeredActiveBuyers")} />
         <Metric label={screenText("screen.vehicleArrivalsBillsToday")} value={String(vehicleArrivals)} hint={screenText("screen.billsCountedInDailySalesReport")} />
         <Metric label={screenText("screen.dailyExpenses")} value={formatPKR(expenseTotal)} hint={screenText("screen.manualPostedExpenseEntriesForToday")} />
-        <Metric label={screenText("screen.stockAlerts")} value={String(stockAlerts.length)} hint={stockAlerts.length ? "Products at or below low-stock threshold" : "No low-stock products detected"} tone={stockAlerts.length ? "amber" : "default"} />
+        <Metric label={screenText("screen.stockAlerts")} value={String(stockAlerts.length)} hint={stockAlerts.length ? "کم اسٹاک والی اشیا" : "کسی شے کا اسٹاک کم نہیں"} tone={stockAlerts.length ? "amber" : "default"} />
       </section>
 
       <section className="grid gap-4 xl:grid-cols-3">
@@ -159,7 +159,7 @@ export function DashboardView() {
                     <td className="px-4 py-3">
                       <Link href={`/bills/${bill.id}`} className="font-medium text-foreground hover:text-primary-green">
                         <div>{bill.bill_no}</div>
-                        <div className="text-xs text-text-secondary">{bill.vehicle?.vehicle_number || "No vehicle"}</div>
+                        <div className="text-xs text-text-secondary">{bill.vehicle?.vehicle_number || "گاڑی درج نہیں"}</div>
                       </Link>
                     </td>
                     <td className="px-4 py-3">

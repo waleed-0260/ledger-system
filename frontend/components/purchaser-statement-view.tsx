@@ -16,7 +16,7 @@ const PAGE_SIZE = 20;
 
 export function PurchaserStatementView({ purchaserId }: { purchaserId: string }) {
   const queryClient = useQueryClient();
-  const t = (k: Parameters<typeof tBuyer>[0]) => tBuyer(k, "en");
+  const t = (k: Parameters<typeof tBuyer>[0]) => tBuyer(k);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
@@ -40,7 +40,7 @@ export function PurchaserStatementView({ purchaserId }: { purchaserId: string })
       queryClient.invalidateQueries({ queryKey: ["purchasers"] });
       queryClient.invalidateQueries({ queryKey: ["buyers-summary"] });
     },
-    onError: (error) => { setReceiptFailed(true); setReceiptError(error instanceof ApiError ? error.message : "Could not receive payment"); },
+    onError: (error) => { setReceiptFailed(true); setReceiptError(error instanceof ApiError ? error.message : "وصولی درج نہیں ہو سکی"); },
   });
   function receiptInputChanged() { if (!receiptFailed) return; receiptKey.current = crypto.randomUUID(); setReceiptFailed(false); setReceiptError(null); }
   function submitReceipt() { const idempotencyKey = receiptKey.current ?? crypto.randomUUID(); receiptKey.current = idempotencyKey; receipt.mutate({ receipt_date: receiptDate, amount, notes: notes || null, idempotency_key: idempotencyKey }); }

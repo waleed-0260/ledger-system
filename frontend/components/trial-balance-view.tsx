@@ -37,7 +37,7 @@ export function TrialBalanceView() {
           </FormField>
           {data && (
             <Pill tone={data.balanced ? "success" : "danger"} size="md">
-              {data.balanced ? "Balanced" : "NOT BALANCED"}
+              {data.balanced ? "حساب برابر" : "حساب میں فرق"}
             </Pill>
           )}
         </div>

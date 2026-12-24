@@ -1,3 +1,4 @@
+const { readSettings } = require("./settings.repo");
 const { soldLine } = require("./salesFilter");
 const RANGE_FILTER = `($1::date IS NULL OR {date_column} >= $1::date)
   AND ($2::date IS NULL OR {date_column} <= $2::date)`;
@@ -306,24 +307,17 @@ async function dailyCash(db, { from, to }) {
 }
 
 async function getSettings(db) {
-  const rows = await db.$queryRawUnsafe(
-    `SELECT cycle_start_weekday::int AS cycle_start_weekday
-       FROM stock_settings
-      WHERE id = TRUE`
-  );
-  if (!rows[0]) throw new Error("report settings row is missing");
-  return rows[0];
+  const { cycle_start_weekday } = await readSettings(db);
+  return { cycle_start_weekday };
 }
 
 async function updateCycleStartWeekday(db, weekday) {
   const rows = await db.$queryRawUnsafe(
-    `UPDATE stock_settings
-        SET cycle_start_weekday = $1, updated_at = now()
-      WHERE id = TRUE
+    `INSERT INTO stock_settings (id, cycle_start_weekday) VALUES (TRUE, $1::smallint)
+      ON CONFLICT (id) DO UPDATE SET cycle_start_weekday = EXCLUDED.cycle_start_weekday, updated_at = now()
       RETURNING cycle_start_weekday::int AS cycle_start_weekday`,
     weekday
   );
-  if (!rows[0]) throw new Error("report settings row is missing");
   return rows[0];
 }
 

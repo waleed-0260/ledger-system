@@ -20,12 +20,12 @@ import { Pill, TableMessage } from "./primitives";
 import { card, cn } from "./ui";
 
 const REPORT_TABS = [
-  { href: "/accounting/reports/daily-sales", label: "Daily Sales (Khasra)" },
+  { href: "/accounting/reports/daily-sales", label: "روزانہ فروخت (خسرہ)" },
   {
     href: "/accounting/reports/vehicle-expense-saafi",
-    label: "Vehicle Expense & Saafi",
+    label: "گاڑی کا خرچ اور صافی",
   },
-  { href: "/accounting/reports/daily-cash", label: "Daily Cash" },
+  { href: "/accounting/reports/daily-cash", label: "روزانہ نقد حساب" },
 ];
 
 export function AccountingReportTabs() {
@@ -78,7 +78,7 @@ function ReportState({
 function ReconciliationPill({ reconciled }: { reconciled: boolean }) {
   return (
     <Pill tone={reconciled ? "success" : "danger"}>
-      {reconciled ? "Reconciled" : "Mismatch"}
+      {reconciled ? "حساب برابر" : "فرق"}
     </Pill>
   );
 }
@@ -190,7 +190,7 @@ function VehicleExpenseRows({
             <tfoot>
               <tr className="border-t-2 border-zinc-300 font-semibold dark:border-zinc-700">
                 <td className="px-3 py-2" colSpan={3}>
-                  Total ({data.totals.bill_count} bills)
+                  کل بل ({data.totals.bill_count})
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums">
                   {formatPKR(data.totals.gross)}

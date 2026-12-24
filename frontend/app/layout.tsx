@@ -29,7 +29,7 @@ const THEME_INIT = `(function(){try{var t=localStorage.getItem("ta-theme");if(t=
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang={process.env.NEXT_PUBLIC_LABEL_MODE === "en" ? "en" : "ur"}
       suppressHydrationWarning
       className={`${inter.variable} ${notoNaskhArabic.variable} h-full antialiased`}
     >

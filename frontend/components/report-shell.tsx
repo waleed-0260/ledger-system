@@ -38,7 +38,7 @@ type ReportShellProps = {
   children: ReactNode;
 };
 
-const labels = reportLabels.en;
+const labels = process.env.NEXT_PUBLIC_LABEL_MODE === "en" ? reportLabels.en : reportLabels.ur;
 const weekdayLabelKeys = [
   "weekdaySunday",
   "weekdayMonday",
@@ -135,7 +135,7 @@ export function ReportShell({
         <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="text-sm text-text-secondary">{description}</p>}
-        <p className="hidden print:block">{from || "Start"} to {to || "Present"}</p>
+        <p className="hidden print:block">{from || "آغاز"} تا {to || "آج"}</p>
         </div>
           <div className="report-print-hide grid grid-cols-2 gap-2 max-sm:w-full [&_.bi]:items-center">
             <button

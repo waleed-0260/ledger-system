@@ -23,6 +23,8 @@ export type Trader = {
 };
 
 export type TraderWithBalance = Trader & {
+  receivable: string;
+  payable: string;
   current_balance: string;
   credit_amount: string;
 };

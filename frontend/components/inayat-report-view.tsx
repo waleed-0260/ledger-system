@@ -63,7 +63,7 @@ export function InayatReportView() {
               <div><div className="text-xs text-zinc-500">{screenText("screen.actualSales")}</div><div className="font-semibold">{formatPKR(data.summary.actual_total)}</div></div>
               <div><div className="text-xs text-zinc-500">{screenText("field.inayatSale")}</div><div className="font-semibold">{formatPKR(data.summary.inayat_total)}</div></div>
               <div><div className="text-xs text-zinc-500">{screenText("screen.salesShown")}</div><div className="font-semibold">{formatPKR(data.summary.displayed_total)}</div></div>
-              <div><div className="text-xs text-zinc-500">Bills</div><div className="font-semibold">{data.summary.bill_count}</div></div>
+              <div><div className="text-xs text-zinc-500">بل</div><div className="font-semibold">{data.summary.bill_count}</div></div>
             </div>
           </section>
 
@@ -71,7 +71,7 @@ export function InayatReportView() {
             <div className="border-b border-zinc-200 px-4 py-3 font-semibold dark:border-zinc-800">{screenText("screen.traderWise")}</div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr className="border-b text-xs uppercase text-zinc-500"><th className="p-2 text-left">{screenText("billpage.trader")}</th><th className="p-2 text-right">{screenText("screen.actual")}</th><th className="p-2 text-right">{screenText("screen.inayat")}</th><th className="p-2 text-right">{screenText("screen.shown")}</th><th className="p-2 text-right">Bills</th></tr></thead>
+                <thead><tr className="border-b text-xs uppercase text-zinc-500"><th className="p-2 text-left">{screenText("billpage.trader")}</th><th className="p-2 text-right">{screenText("screen.actual")}</th><th className="p-2 text-right">{screenText("screen.inayat")}</th><th className="p-2 text-right">{screenText("screen.shown")}</th><th className="p-2 text-right">بل</th></tr></thead>
                 <tbody>{data.traders.map((row) => <tr key={row.trader_id} className="border-b dark:border-zinc-800"><td className="p-2"><Link className="font-medium hover:underline" href={`/traders/${row.trader_id}/ledger`}>{row.trader_name}{row.trader_marka ? ` (${row.trader_marka})` : ""}</Link></td><td className="p-2 text-right">{formatPKR(row.actual_total)}</td><td className="p-2 text-right">{formatPKR(row.inayat_total)}</td><td className="p-2 text-right">{formatPKR(row.displayed_total)}</td><td className="p-2 text-right">{row.bill_count}</td></tr>)}</tbody>
               </table>
             </div>
@@ -91,7 +91,7 @@ export function InayatReportView() {
             <div className="border-b border-zinc-200 px-4 py-3 font-semibold dark:border-zinc-800">{screenText("screen.dateWise")}</div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr className="border-b text-xs uppercase text-zinc-500"><th className="p-2 text-left">{screenText("date.title")}</th><th className="p-2 text-right">{screenText("screen.actual")}</th><th className="p-2 text-right">{screenText("screen.inayat")}</th><th className="p-2 text-right">{screenText("screen.shown")}</th><th className="p-2 text-right">Bills</th></tr></thead>
+                <thead><tr className="border-b text-xs uppercase text-zinc-500"><th className="p-2 text-left">{screenText("date.title")}</th><th className="p-2 text-right">{screenText("screen.actual")}</th><th className="p-2 text-right">{screenText("screen.inayat")}</th><th className="p-2 text-right">{screenText("screen.shown")}</th><th className="p-2 text-right">بل</th></tr></thead>
                 <tbody>{data.dates.map((row) => <tr key={row.bill_date} className="border-b dark:border-zinc-800"><td className="p-2">{row.bill_date}</td><td className="p-2 text-right">{formatPKR(row.actual_total)}</td><td className="p-2 text-right">{formatPKR(row.inayat_total)}</td><td className="p-2 text-right">{formatPKR(row.displayed_total)}</td><td className="p-2 text-right">{row.bill_count}</td></tr>)}</tbody>
               </table>
             </div>

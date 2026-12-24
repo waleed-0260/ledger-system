@@ -60,7 +60,7 @@ export function StockReceivingView() {
       queryClient.invalidateQueries({ queryKey: ["stock-product-ledger"] });
     },
     onError: (error) => {
-      setSubmitError(error instanceof ApiError ? error.message : "Could not record receiving.");
+      setSubmitError(error instanceof ApiError ? error.message : "وصولی درج نہیں ہو سکی۔");
     },
   });
 
@@ -82,7 +82,7 @@ export function StockReceivingView() {
     if (!traderId || lines.length === 0 || lines.some((line) =>
       !line.productId || !line.unitId || !line.quantity.trim() || Number(line.quantity) <= 0
     )) {
-      setSubmitError("Choose a trader and complete each product, unit, and positive quantity.");
+      setSubmitError("بیوپاری منتخب کریں اور ہر شے، اکائی اور مقدار درج کریں۔");
       return;
     }
     create.mutate({
@@ -109,12 +109,12 @@ export function StockReceivingView() {
 
       {dependenciesFailed && (
         <p className="text-sm text-red-600">
-          {screenText("screen.couldNotLoad")} {products.isError ? "products" : units.isError ? "units" : "active traders"}. Refresh the page to try again.
+          {screenText("screen.couldNotLoad")} {products.isError ? "products" : units.isError ? "units" : "active traders"}۔ صفحہ دوبارہ کھولیں۔
         </p>
       )}
       {result && (
         <p className="text-sm text-emerald-700">
-          {screenText("screen.receiving")} {result.receiving_no} recorded for {result.received_date}.
+          {screenText("screen.receiving")} {result.receiving_no} کی تاریخ {result.received_date}.
         </p>
       )}
       {submitError && <p className="text-sm text-red-600">{submitError}</p>}
@@ -210,7 +210,7 @@ export function StockReceivingView() {
         </div>
 
         <button className={btnPrimary} type="submit" disabled={create.isPending || dependenciesLoading || dependenciesFailed || !products.data?.rows.length || !traders.data?.rows.length || !units.data?.length}>
-          {create.isPending ? "Recording..." : "Record receiving"}
+          {create.isPending ? "درج ہو رہا ہے" : "وصولی درج کریں"}
         </button>
       </form>
     </section>

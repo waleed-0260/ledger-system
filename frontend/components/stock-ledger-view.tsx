@@ -78,10 +78,10 @@ function StockSetupForm() {
     setSubmitError(null);
     setResult(null);
     setCreatedName(null);
-    if (!traderId) { setSubmitError("Select a trader for this stock."); return; }
-    if (!quantity.trim() || Number(quantity) <= 0) { setSubmitError("Enter a quantity greater than zero."); return; }
-    if (isNew && (!nameEn.trim() || !unitId)) { setSubmitError("Enter product name and unit."); return; }
-    if (!isNew && !productId) { setSubmitError("Select a product."); return; }
+    if (!traderId) { setSubmitError("اس مال کا بیوپاری منتخب کریں۔"); return; }
+    if (!quantity.trim() || Number(quantity) <= 0) { setSubmitError("صفر سے زیادہ مقدار درج کریں۔"); return; }
+    if (isNew && (!nameEn.trim() || !unitId)) { setSubmitError("شے کا نام اور اکائی درج کریں۔"); return; }
+    if (!isNew && !productId) { setSubmitError("شے منتخب کریں۔"); return; }
 
     setIsPending(true);
     try {
@@ -118,7 +118,7 @@ function StockSetupForm() {
         queryClient.invalidateQueries({ queryKey: ["stock-product-ledger"] }),
       ]);
     } catch (error) {
-      setSubmitError(error instanceof ApiError ? error.message : "Could not save stock.");
+      setSubmitError(error instanceof ApiError ? error.message : "اسٹاک محفوظ نہیں ہو سکا۔");
     } finally {
       setIsPending(false);
     }
@@ -136,12 +136,12 @@ function StockSetupForm() {
 
       {depsFailed && (
         <p className="text-sm text-red-600">
-          {screenText("screen.couldNotLoad")} {products.isError ? "products" : units.isError ? "units" : "active traders"}. Refresh to try again.
+          {screenText("screen.couldNotLoad")} {products.isError ? "products" : units.isError ? "units" : "active traders"}۔ دوبارہ کوشش کریں۔
         </p>
       )}
       {result && (
         <p className="text-sm text-emerald-700">
-          {createdName ? `${createdName} saved and ` : ""}{screenText("screen.receiving")} {result.receiving_no} recorded for {result.received_date}.
+          {createdName ? `${createdName} محفوظ ہو گیا۔ ` : ""}{screenText("screen.receiving")} {result.receiving_no} کی تاریخ {result.received_date}.
         </p>
       )}
       {submitError && <p className="text-sm text-red-600">{submitError}</p>}
@@ -150,7 +150,7 @@ function StockSetupForm() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <FormField label={screenText("product.title")}>
             <select className={input} value={productId} onChange={(e) => { setProductId(e.target.value); }} disabled={products.isPending}>
-              <option value={NEW_PRODUCT}>+ New product</option>
+              <option value={NEW_PRODUCT}>+ نئی شے</option>
               {products.data?.rows.map((product) => (
                 <option key={product.id} value={product.id}>{product.code} - {product.name_en}</option>
               ))}
@@ -266,7 +266,7 @@ export function StockLedgerView() {
             {settingsUpdate.isPending ? screenText("screen.savingStock") : settings.data.allow_negative_stock ? screenText("screen.allowed") : screenText("screen.blocked")}
           </label>
         )}
-        {settingsUpdate.isError && <p className="w-full text-sm text-red-600">{settingsUpdate.error.message || "Could not update setting."}</p>}
+        {settingsUpdate.isError && <p className="w-full text-sm text-red-600">{settingsUpdate.error.message || "ترتیب محفوظ نہیں ہو سکی۔"}</p>}
       </section>
 
       <StockSetupForm />

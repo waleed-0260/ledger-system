@@ -68,6 +68,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
   const [duplicate, setDuplicate] = useState<TraderSummary | null>(null);
 
   const isEdit = Boolean(trader);
+  const [active, setActive] = useState(trader?.is_active ?? true);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["traders"] });
@@ -81,6 +82,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
       const { id, ...rest } = input;
       return updateTrader(id, {
         name: rest.name,
+        ...(active !== trader?.is_active ? { is_active: active } : {}),
         marka: rest.marka || null,
         phone: rest.phone || null,
         city: rest.city || null,
@@ -103,7 +105,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
   async function submit(allowDuplicate = false) {
     setError(null);
     if (!form.name.trim()) {
-      setError("Name is required");
+      setError("نام ضروری ہے");
       return;
     }
 
@@ -123,12 +125,12 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
       if (err instanceof ApiError) {
         if (err.status === 409 && err.body.existing) {
           setDuplicate(err.body.existing);
-          setError("This phone number already belongs to an active trader.");
+          setError("اس فون نمبر سے بیوپاری پہلے ہی درج ہے۔");
         } else {
           setError(err.message);
         }
       } else {
-        setError("Something went wrong");
+        setError("خرابی پیش آئی");
       }
     }
   }
@@ -143,6 +145,9 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
       onClose={onClose}
       footer={
         <>
+          {isEdit && <label className="me-auto flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} /> فعال
+          </label>}
           <button type="button" className={btnSecondary} onClick={onClose}>
             <Bi k="action.cancel" layout="stacked" />
           </button>
@@ -222,7 +227,7 @@ function TraderFormDialog({ onClose, onSaved, trader }: DialogProps) {
             className={input}
             value={form.marka}
             onChange={(e) => setForm({ ...form, marka: e.target.value })}
-            placeholder="Aslam Traders"
+            placeholder="اسلم ٹریڈرز"
           />
         </FormField>
         <div className="grid grid-cols-2 gap-3">

@@ -45,9 +45,9 @@ export function saleError(groups: BuyerGroup[], items: BillItem[]) {
     for (const row of group.rows) {
       const item = items.find(i => i.id === row.bill_item_id && i.product_id === row.product_id && i.payment_type === "cash");
       if (!item) return biText("billpage.selectProduct");
-      if (cents(row) <= 0 || cents(row) >= 1e14) return "Enter a positive quantity and rate for " + item.item_name;
+      if (cents(row) <= 0 || cents(row) >= 1e14) return "مقدار اور نرخ درج کریں۔ " + item.item_name;
       const qty = (used.get(item.id) ?? 0) + Math.round(Number(row.quantity) * 1000);
-      if (qty > Math.round(Number(item.quantity) * 1000)) return "Not enough stock for " + item.item_name;
+      if (qty > Math.round(Number(item.quantity) * 1000)) return "ناکافی اسٹاک۔ " + item.item_name;
       used.set(item.id, qty);
     }
   }
@@ -57,7 +57,7 @@ export function saleError(groups: BuyerGroup[], items: BillItem[]) {
 export function BuyerTotals({ groups }: { groups: BuyerGroup[] }) {
   return groups.map(group => (
     <div className="flex justify-between gap-4 text-sm" key={group.key}>
-      <span>{group.cash ? "Naqad / Cash in" : `${group.buyer?.name} - Debit`}</span>
+      <span>{group.cash ? "نقد وصولی" : `${group.buyer?.name} - بنام`}</span>
       <strong className="tabular-nums">{total(group)}</strong>
     </div>
   ));
@@ -85,21 +85,21 @@ export function VehicleBillSalesSection({ items, groups, onChange }: {
             + <Bi k="billpage.addPurchaserGroup" />
           </button>
           <button type="button" className={btnSecondary} disabled={!products.length} onClick={() => addGroup(true)}>
-            + Naqad sale / نقد فروخت
+            + نقد فروخت
           </button>
         </div>
       </div>
       <p className="text-sm text-text-secondary">
-        {products.length ? "Only Naqad rows count as cash. Unsold units stay in stock. صرف نقد فروخت میں درج مقدار اور نرخ کے مطابق رقم وصولی میں شامل ہوگی۔ باقی مال اسٹاک میں رہے گا۔" : "Add a vehicle product first."}
+        {products.length ? "صرف نقد فروخت میں درج مقدار اور نرخ کے مطابق رقم وصولی میں شامل ہوگی۔ باقی مال اسٹاک میں رہے گا۔" : "پہلے گاڑی کا مال درج کریں۔"}
       </p>
       {groups.map(group => (
         <div key={group.key} className="space-y-3 rounded-xl border bg-surface-muted p-3">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-60 flex-1">
-              {group.cash ? <strong>Naqad sale / نقد فروخت</strong> :
+              {group.cash ? <strong>نقد فروخت</strong> :
                 <PurchaserCombobox value={group.buyer} onChange={buyer => change(group, { buyer })} />}
             </div>
-            <strong className="py-2 tabular-nums">{group.cash ? "Cash in" : "Debit"} {total(group)}</strong>
+            <strong className="py-2 tabular-nums">{group.cash ? "نقد وصولی" : "بنام"} {total(group)}</strong>
             <button type="button" className={btnDanger} onClick={() => onChange(groups.filter(g => g !== group))}>{biText("screen.removeGroup")}</button>
           </div>
           {(group.cash || group.buyer) && group.rows.map(row => {
@@ -132,7 +132,7 @@ export function VehicleBillSalesSection({ items, groups, onChange }: {
             );
           })}
           {(group.cash || group.buyer) && <button type="button" className={btnSecondary}
-            onClick={() => change(group, { rows: [...group.rows, emptyRow((group.rows.at(-1)?.key ?? 0) + 1)] })}>+ Add product</button>}
+            onClick={() => change(group, { rows: [...group.rows, emptyRow((group.rows.at(-1)?.key ?? 0) + 1)] })}>+ شے شامل کریں</button>}
         </div>
       ))}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

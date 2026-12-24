@@ -45,7 +45,7 @@ export function BillsRegisterView({
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Bills"
+        title="بل"
         description={screenText("screen.searchByVehicleNumberToViewEverySeparateBillAndOpenItsI")}
         actions={
           <Link href="/transactions/new" className={btnPrimary}>
@@ -59,7 +59,7 @@ export function BillsRegisterView({
           className="mb-1 block text-sm font-semibold"
           htmlFor="bill-vehicle-search"
         >
-          Vehicle Number / گاڑی نمبر
+          گاڑی نمبر
         </label>
         <input
           id="bill-vehicle-search"
@@ -88,7 +88,7 @@ export function BillsRegisterView({
                 <th className="px-3 py-2">{screenText("billpage.trader")}</th>
                 <th className="px-3 py-2">{screenText("billpage.status")}</th>
                 <th className="px-3 py-2 text-right">{screenText("sales.net")}</th>
-                <th className="px-3 py-2 text-right">Details</th>
+                <th className="px-3 py-2 text-right">تفصیل</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -151,8 +151,8 @@ export function BillsRegisterView({
               {data?.data.length === 0 && (
                 <TableMessage colSpan={7}>
                   {term
-                    ? "No bills found for this vehicle number."
-                    : "No bills found."}
+                    ? "اس گاڑی کا کوئی بل نہیں ملا۔"
+                    : "کوئی بل نہیں ملا۔"}
                 </TableMessage>
               )}
             </tbody>

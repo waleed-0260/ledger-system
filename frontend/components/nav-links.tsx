@@ -49,13 +49,13 @@ export function isNavActive(pathname: string, href: string, activePrefix?: strin
 export function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
-    <div className="space-y-5">
+    <div dir="rtl" className="space-y-3">
       {SECTIONS.map((section) => {
         const items = ITEMS.filter((i) => i.section === section);
         return (
           <div key={section}>
             {!collapsed && <div className="mb-2 px-3 text-xs font-semibold text-sidebar-muted"><Bi k={`screen.${section}`} /></div>}
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {items.map(({ href, label, icon, activePrefix }) => {
                 const active = isNavActive(pathname, href, activePrefix);
                 return (
@@ -65,7 +65,7 @@ export function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNav
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                      "group flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium transition",
                       active
                         ? "bg-white/10 text-white shadow-sm ring-1 ring-white/10"
                         : "text-sidebar-muted hover:bg-white/[0.06] hover:text-white",
@@ -74,7 +74,7 @@ export function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNav
                   >
                     <Icon name={icon} />
                     <span className={collapsed ? "sr-only" : "min-w-0 leading-6"}>{label}</span>
-                    {active && !collapsed && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary-green" />}
+                    {active && !collapsed && <span className="ms-auto h-1.5 w-1.5 rounded-full bg-primary-green" />}
                   </Link>
                 );
               })}
@@ -88,5 +88,5 @@ export function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNav
 
 export function getActiveNavLabel(pathname: string): ReactNode {
   const match = ITEMS.find((i) => isNavActive(pathname, i.href, i.activePrefix));
-  return match?.label ?? "Dashboard";
+  return match?.label ?? "خلاصہ";
 }

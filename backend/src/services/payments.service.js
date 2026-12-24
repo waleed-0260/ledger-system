@@ -41,7 +41,146 @@ async function replay(existing, billId, amount) {
   };
 }
 
+async function recordInTransaction(tx, billId, payload, actorId, expected) {
+  // Lock order is bill -> dues -> payment. Never reverse it.
+  const bill = await billsRepo.findForUpdate(tx, billId);
+  if (!bill) throw notFound("bill not found");
+  if (bill.status !== "confirmed") {
+    throw conflict("Only confirmed bills can accept payments");
+  }
+
+  const today = businessToday();
+  if (payload.payment_date > today) {
+    throw badRequest("payment date cannot be in the future");
+  }
+  if (payload.payment_date < bill.bill_date) {
+    throw badRequest("payment date cannot be before the bill date");
+  }
+
+  const due = await billsRepo.findDueForUpdate(tx, billId);
+  if (!due) throw conflict("This bill has no outstanding due");
+  if (due.status === "void") throw conflict("Bill is void");
+  if (due.status === "settled") throw conflict("Bill is already settled");
+
+  if (expected && (bill.trader_id !== expected.trader_id || due.trader_id !== expected.trader_id ||
+      due.direction !== expected.direction || bill.direction !== expected.direction ||
+      !new Decimal(due.outstanding_amount).eq(expected.outstanding_amount))) {
+    throw conflict("Balances changed. Reopen the payment and review the bills.");
+  }
+
+  const amount = new Decimal(String(payload.amount));
+  const outstanding = new Decimal(String(due.outstanding_amount));
+  if (!amount.gt(0)) throw badRequest("amount must be greater than zero");
+  if (amount.gt(outstanding)) {
+    throw conflict("Payment exceeds the outstanding amount");
+  }
+  const amountText = amount.toFixed(2);
+
+  const paymentId = await repo.insert(tx, {
+    idempotency_key: payload.idempotency_key,
+    bill_id: billId,
+    trader_id: due.trader_id,
+    direction: due.direction,
+    payment_date: payload.payment_date,
+    amount: amountText,
+    method: "cash",
+    reference: textOrNull(payload.reference),
+    note: textOrNull(payload.note),
+    created_by: actorId,
+  });
+
+  // Lock the new row before touching dues/posting (keeps the order).
+  await repo.findForUpdate(tx, paymentId);
+
+  const updatedDue = await repo.addToDues(tx, billId, amountText);
+  const posting = await postPayment(tx, paymentId, actorId);
+  const payment = await repo.findById(tx, paymentId);
+  const purchaserEntry = bill.vehicle_id
+    ? null
+    : await purchaserLedger.postBillPayment(tx, { bill, payment }, actorId);
+
+  return {
+    payment,
+    due: updatedDue,
+    journal_entry: posting.entry,
+    purchaser_entry: purchaserEntry,
+    idempotent_replay: false,
+  };
+}
+
+async function openTraderBills(traderId, db = prisma) {
+  return db.$queryRawUnsafe(
+    `SELECT b.id::text AS bill_id, b.bill_no, b.bill_date::text AS bill_date,
+            d.direction, d.outstanding_amount::text AS outstanding_amount
+       FROM bills b JOIN bill_dues d ON d.bill_id=b.id AND d.trader_id=b.trader_id
+      WHERE b.trader_id=$1::bigint AND b.status='confirmed'
+        AND d.status IN ('open','partial') AND d.outstanding_amount > 0
+      ORDER BY b.bill_date, b.id`, traderId
+  );
+}
+
+function allocateTraderPayment(rows, payload) {
+  let left = new Decimal(payload.amount);
+  const allocations = [];
+  for (const row of rows) {
+    if (row.direction !== payload.direction || row.bill_date > payload.payment_date) continue;
+    const amount = Decimal.min(left, row.outstanding_amount);
+    allocations.push({ ...row, amount: amount.toFixed(2) });
+    left = left.minus(amount);
+    if (left.isZero()) break;
+  }
+  if (!left.isZero()) throw conflict("Amount exceeds eligible bills. Refresh the balances and try again.");
+  return allocations;
+}
+
+async function recordTraderPayment(traderId, payload, actorId) {
+  if (payload.payment_date > businessToday()) throw badRequest("Payment date cannot be in the future");
+  const prefix = "trader:" + payload.idempotency_key + ":";
+  const reference = "TP-" + payload.idempotency_key;
+  return prisma.$transaction(async tx => {
+    // Serialize retries before reading any open balances, even after full settlement.
+    await tx.$queryRawUnsafe(
+      "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended($1::text, 0))", prefix
+    );
+    const previous = await tx.$queryRawUnsafe(
+      `SELECT id::text AS payment_id, payment_no, bill_id::text AS bill_id,
+              trader_id::text AS trader_id, direction, payment_date::text AS payment_date,
+              amount::text AS amount, status, note
+         FROM payments WHERE starts_with(idempotency_key,$1::text) ORDER BY payments.id`, prefix
+    );
+    if (previous.length) {
+      if (previous.length !== payload.allocations.length ||
+          previous.some((p, i) => p.trader_id !== traderId || p.direction !== payload.direction ||
+            p.payment_date !== payload.payment_date || p.status !== "posted" ||
+            p.note !== textOrNull(payload.note) || p.bill_id !== payload.allocations[i].bill_id ||
+            !new Decimal(p.amount).eq(payload.allocations[i].amount))) {
+        throw conflict("Payment reference already used or reversed. Check the ledger.");
+      }
+      return { reference, payments: previous, idempotent_replay: true };
+    }
+
+    const plan = allocateTraderPayment(await openTraderBills(traderId, tx), payload);
+    if (plan.length !== payload.allocations.length || plan.some((row, i) => {
+      const expected = payload.allocations[i];
+      return row.bill_id !== expected.bill_id || !new Decimal(row.amount).eq(expected.amount) ||
+        !new Decimal(row.outstanding_amount).eq(expected.outstanding_amount);
+    })) throw conflict("Balances changed. Reopen the payment and review the bills.");
+
+    const payments = [];
+    for (const row of plan) {
+      const result = await recordInTransaction(tx, row.bill_id, {
+        ...payload, amount: row.amount, reference,
+        idempotency_key: prefix + row.bill_id,
+      }, actorId, { ...row, trader_id: traderId });
+      payments.push({ bill_id: row.bill_id, payment_id: result.payment.id,
+        payment_no: result.payment.payment_no, amount: row.amount });
+    }
+    return { reference, payments, idempotent_replay: false };
+  }, { ...TX_OPTIONS, timeout: 120000 });
+}
+
 async function record(billId, payload, actorId) {
+  if (payload.idempotency_key?.startsWith("trader:")) throw badRequest("Reserved payment key");
   const existing = await repo.findByIdempotencyKey(
     prisma,
     payload.idempotency_key
@@ -50,64 +189,7 @@ async function record(billId, payload, actorId) {
 
   try {
     return await prisma.$transaction(async (tx) => {
-      // Lock order is bill -> dues -> payment. Never reverse it.
-      const bill = await billsRepo.findForUpdate(tx, billId);
-      if (!bill) throw notFound("bill not found");
-      if (bill.status !== "confirmed") {
-        throw conflict("Only confirmed bills can accept payments");
-      }
-
-      const today = businessToday();
-      if (payload.payment_date > today) {
-        throw badRequest("payment date cannot be in the future");
-      }
-      if (payload.payment_date < bill.bill_date) {
-        throw badRequest("payment date cannot be before the bill date");
-      }
-
-      const due = await billsRepo.findDueForUpdate(tx, billId);
-      if (!due) throw conflict("This bill has no outstanding due");
-      if (due.status === "void") throw conflict("Bill is void");
-      if (due.status === "settled") throw conflict("Bill is already settled");
-
-      const amount = new Decimal(String(payload.amount));
-      const outstanding = new Decimal(String(due.outstanding_amount));
-      if (!amount.gt(0)) throw badRequest("amount must be greater than zero");
-      if (amount.gt(outstanding)) {
-        throw conflict("Payment exceeds the outstanding amount");
-      }
-      const amountText = amount.toFixed(2);
-
-      const paymentId = await repo.insert(tx, {
-        idempotency_key: payload.idempotency_key,
-        bill_id: billId,
-        trader_id: due.trader_id,
-        direction: due.direction,
-        payment_date: payload.payment_date,
-        amount: amountText,
-        method: "cash",
-        reference: textOrNull(payload.reference),
-        note: textOrNull(payload.note),
-        created_by: actorId,
-      });
-
-      // Lock the new row before touching dues/posting (keeps the order).
-      await repo.findForUpdate(tx, paymentId);
-
-      const updatedDue = await repo.addToDues(tx, billId, amountText);
-      const posting = await postPayment(tx, paymentId, actorId);
-      const payment = await repo.findById(tx, paymentId);
-      const purchaserEntry = bill.vehicle_id
-        ? null
-        : await purchaserLedger.postBillPayment(tx, { bill, payment }, actorId);
-
-      return {
-        payment,
-        due: updatedDue,
-        journal_entry: posting.entry,
-        purchaser_entry: purchaserEntry,
-        idempotent_replay: false,
-      };
+      return recordInTransaction(tx, billId, payload, actorId);
     }, TX_OPTIONS);
   } catch (err) {
     // A concurrent retry with the same key lost the insert race. Return the
@@ -210,4 +292,4 @@ async function setDueDate(billId, dueDate, actorId) {
   }, TX_OPTIONS);
 }
 
-module.exports = { record, listForBill, get, reverse, setDueDate };
+module.exports = { openTraderBills, allocateTraderPayment, recordTraderPayment, record, listForBill, get, reverse, setDueDate };

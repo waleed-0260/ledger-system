@@ -3,6 +3,7 @@ const { parse } = require("../lib/validate");
 const { getActor } = require("../db");
 const { idSchema } = require("../schemas/common");
 const {
+  traderPaymentSchema,
   recordPaymentSchema,
   reversePaymentSchema,
   dueDateSchema,
@@ -38,4 +39,15 @@ const setDueDate = asyncHandler(async (req, res) => {
   res.json(await service.setDueDate(billId, body.due_date, getActor(req)));
 });
 
-module.exports = { listForBill, record, get, reverse, setDueDate };
+const openTraderBills = asyncHandler(async (req, res) => {
+  res.json(await service.openTraderBills(parse(idSchema, req.params.id)));
+});
+
+const recordTraderPayment = asyncHandler(async (req, res) => {
+  const result = await service.recordTraderPayment(
+    parse(idSchema, req.params.id), parse(traderPaymentSchema, req.body), getActor(req)
+  );
+  res.status(result.idempotent_replay ? 200 : 201).json(result);
+});
+
+module.exports = { openTraderBills, recordTraderPayment, listForBill, record, get, reverse, setDueDate };

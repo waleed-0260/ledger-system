@@ -36,8 +36,13 @@ test.afterEach(() => {
   setMode(originalMode);
 });
 
-test("both mode is the default and renders English / Urdu", () => {
+test("Urdu is the default", () => {
   setMode(undefined);
+  assert.equal(biText("trader.name"), "بیوپاری کا نام");
+});
+
+test("both mode renders English / Urdu", () => {
+  setMode("both");
   assert.equal(biText("trader.name"), "Trader Name / بیوپاری کا نام");
 
   const markup = renderToStaticMarkup(React.createElement(Bi, { k: "trader.name" }));

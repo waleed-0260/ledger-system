@@ -4,7 +4,7 @@ type LabelMode = "both" | "en" | "ur";
 
 function getLabelMode(): LabelMode {
   const value = process.env.NEXT_PUBLIC_LABEL_MODE;
-  return value === "en" || value === "ur" ? value : "both";
+  return value === "en" || value === "both" ? value : "ur";
 }
 
 function getLabelPair(k: LabelKey): readonly [string, string] {

@@ -91,7 +91,7 @@ export function ExpenseLedgerView() {
 
   return (
     <div className="space-y-4" dir="ltr">
-      <PageHeader title="Expense ledger / خرچ کھاتہ" description={screenText("screen.dateWiseExpensesAndBillCharges")} />
+      <PageHeader title="خرچ کھاتہ" description={screenText("screen.dateWiseExpensesAndBillCharges")} />
 
       <section className={`${card} p-4 print:hidden`}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -111,12 +111,12 @@ export function ExpenseLedgerView() {
                 setPage(1);
               }}
             >
-              <option value="all">All categories</option>
-              <option value="commission">Commission / کمیشن</option>
-              <option value="munshiana">Munshiana / منشیانہ</option>
-              <option value="mazdoori">Mazdoori / مزدوری</option>
-              <option value="laaga">Laga / لگا</option>
-              <option value="local_kiraaya">Local Kiraya / لوکل کرایہ</option>
+              <option value="all">تمام مدات</option>
+              <option value="commission">کمیشن</option>
+              <option value="munshiana">منشیانہ</option>
+              <option value="mazdoori">مزدوری</option>
+              <option value="laaga">لگا</option>
+              <option value="local_kiraaya">لوکل کرایہ</option>
             </select>
           </FormField>
           <FormField label={screenText("screen.entryDate")} htmlFor="expense-entry-date">
@@ -124,11 +124,11 @@ export function ExpenseLedgerView() {
           </FormField>
           <FormField label={screenText("screen.newExpenseCategory")} htmlFor="expense-category">
             <select id="expense-category" className={input} value={categoryCode} onChange={(e) => setCategoryCode(e.target.value as ExpenseCategoryCode)}>
-              <option value="commission">Commission / کمیشن</option>
-              <option value="munshiana">Munshiana / منشیانہ</option>
-              <option value="mazdoori">Mazdoori / مزدوری</option>
-              <option value="laaga">Laga / لگا</option>
-              <option value="local_kiraaya">Local Kiraaya / لوکل کرایہ</option>
+              <option value="commission">کمیشن</option>
+              <option value="munshiana">منشیانہ</option>
+              <option value="mazdoori">مزدوری</option>
+              <option value="laaga">لگا</option>
+              <option value="local_kiraaya">لوکل کرایہ</option>
             </select>
           </FormField>
           <FormField label={screenText("common.amount")} htmlFor="expense-amount">
@@ -140,7 +140,7 @@ export function ExpenseLedgerView() {
           <FormField label={screenText("pay.method")} htmlFor="expense-method">
             <select id="expense-method" className={input} value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as "cash" | "bank")}>
               <option value="cash">{screenText("billpage.cash")}</option>
-              <option value="bank">Bank</option>
+              <option value="bank">بینک</option>
             </select>
           </FormField>
           <FormField label={screenText("common.notes")} htmlFor="expense-notes" className="sm:col-span-2">
@@ -156,9 +156,9 @@ export function ExpenseLedgerView() {
             payment_method: paymentMethod,
             notes: notes || null,
           })}>
-            Add manual expense
+            خرچ درج کریں
           </button>
-          <button className={btnSecondary} type="button" onClick={exportCsv}>Export CSV</button>
+          <button className={btnSecondary} type="button" onClick={exportCsv}>فائل حاصل کریں</button>
           <button className={btnSecondary} type="button" onClick={() => window.print()}>{screenText("ledgerpage.print")}</button>
         </div>
       </section>
@@ -171,10 +171,10 @@ export function ExpenseLedgerView() {
                 <th className="px-3 py-2">{screenText("date.title")}</th>
                 <th className="px-3 py-2">{screenText("field.commission")}</th>
                 <th className="px-3 py-2">{screenText("field.munshiana")}</th>
-                <th className="px-3 py-2">Mazdoori</th>
-                <th className="px-3 py-2">Laga</th>
-                <th className="px-3 py-2">Local Kiraya</th>
-                <th className="px-3 py-2">Grand total</th>
+                <th className="px-3 py-2">مزدوری</th>
+                <th className="px-3 py-2">لگا</th>
+                <th className="px-3 py-2">مقامی کرایہ</th>
+                <th className="px-3 py-2">کل رقم</th>
               </tr>
             </thead>
             <tbody>
@@ -197,7 +197,7 @@ export function ExpenseLedgerView() {
                               setFilterCategoryCode("laaga");
                               setPage(1);
                             }}
-                            title="Show Laaga bills for this date"
+                            title="اس دن کے لگا والے بل دیکھیں"
                           >
                             {formatPKR(values[code])}
                           </button>

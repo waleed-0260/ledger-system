@@ -1,5 +1,5 @@
 import { apiRequest, buildQuery } from "./client";
-import type { Paginated, Trader, TraderWithBalance } from "./types";
+import type { BillDirection, Paginated, Trader, TraderWithBalance } from "./types";
 
 export type ListTradersParams = {
   search?: string;
@@ -57,4 +57,30 @@ export function updateTrader(
     method: "PATCH",
     body: input,
   });
+}
+
+type OpenTraderBill = {
+  bill_id: string;
+  bill_no: string;
+  bill_date: string;
+  direction: BillDirection;
+  outstanding_amount: string;
+};
+
+export function listTraderOpenBills(id: string) {
+  return apiRequest<OpenTraderBill[]>("/api/traders/" + id + "/open-bills");
+}
+
+export function payTraderBills(id: string, body: {
+  direction: BillDirection;
+  payment_date: string;
+  amount: string;
+  note: string;
+  idempotency_key: string;
+  allocations: { bill_id: string; amount: string; outstanding_amount: string }[];
+}) {
+  return apiRequest<{
+    reference: string;
+    payments: { bill_id: string; payment_id: string; payment_no: string; amount: string }[];
+  }>("/api/traders/" + id + "/payments", { method: "POST", body });
 }

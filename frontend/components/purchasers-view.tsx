@@ -19,7 +19,7 @@ const emptyForm = (): BuyerInput => ({ name: "", phone: "", address: "", default
 
 export function PurchasersView() {
   const qc = useQueryClient();
-  const t = (k: Parameters<typeof tBuyer>[0]) => tBuyer(k, "en");
+  const t = (k: Parameters<typeof tBuyer>[0]) => tBuyer(k);
   const [search, setSearch] = useState("");
   const [type, setType] = useState<"all" | "cash" | "credit" | "bank">("all");
   const [active, setActive] = useState<"all" | "active" | "inactive">("all");
@@ -59,13 +59,13 @@ export function PurchasersView() {
       qc.invalidateQueries({ queryKey: ["buyers-summary"] });
       if (editing) qc.invalidateQueries({ queryKey: ["purchaser-statement", editing.id] });
     },
-    onError: (e) => setError(e instanceof ApiError ? e.message : "Could not save buyer"),
+    onError: (e) => setError(e instanceof ApiError ? e.message : "خریدار محفوظ نہیں ہو سکا"),
   });
 
   const toggleActive = useMutation({
     mutationFn: (p: Purchaser) => (p.is_active ? deactivatePurchaser(p.id) : reactivatePurchaser(p.id)),
     onSuccess: () => { setConfirming(null); qc.invalidateQueries({ queryKey: ["purchasers"] }); qc.invalidateQueries({ queryKey: ["buyers-summary"] }); },
-    onError: (e) => setError(e instanceof ApiError ? e.message : "Could not update buyer"),
+    onError: (e) => setError(e instanceof ApiError ? e.message : "تبدیلی محفوظ نہیں ہو سکی"),
   });
 
   const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE));

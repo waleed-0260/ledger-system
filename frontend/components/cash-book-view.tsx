@@ -19,8 +19,8 @@ import { btnGhost, btnSecondary, card, cn, input } from "./ui";
 const LINE_PAGE_SIZE = 50;
 
 const DIRECTION_LABEL = {
-  payable_to_trader: "Paid to trader",
-  receivable_from_trader: "Received from trader",
+  payable_to_trader: "بیوپاری کو ادائیگی",
+  receivable_from_trader: "بیوپاری سے وصولی",
 } as const;
 
 function isZero(value: string): boolean {
@@ -99,8 +99,8 @@ export function CashBookView() {
             <div className="inline-flex rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700">
               {(
                 [
-                  { value: "daily", label: "Daily totals" },
-                  { value: "lines", label: "All lines" },
+                  { value: "daily", label: "روزانہ مجموعہ" },
+                  { value: "lines", label: "تمام اندراجات" },
                 ] as const
               ).map((option) => (
                 <button
@@ -172,8 +172,7 @@ export function CashBookView() {
       </section>
 
       <p className="text-xs text-zinc-500">
-        The running balance follows posted journal entries on cash (account
-        1000). Reversals appear as their own lines, so history is never rewritten.
+        نقد کھاتے کا بقایا روزنامچے کے مطابق ہے۔ واپس کیے گئے اندراج الگ دکھائے گئے ہیں۔
       </p>
 
       <JournalEntryModal entryId={entryId} onClose={() => setEntryId(null)} />
@@ -295,7 +294,7 @@ function LinesTable({
             <th className="px-3 py-2 font-medium">{screenText("date.title")}</th>
             <th className="px-3 py-2 font-medium">{screenText("ledgerpage.entry")}</th>
             <th className="px-3 py-2 font-medium">{screenText("billpage.trader")}</th>
-            <th className="px-3 py-2 font-medium">Details</th>
+            <th className="px-3 py-2 font-medium">تفصیل</th>
             <th className="px-3 py-2 text-right font-medium">{screenText("screen.cashIn")}</th>
             <th className="px-3 py-2 text-right font-medium">{screenText("screen.cashOut")}</th>
             <th className="px-3 py-2 text-right font-medium">{screenText("field.balance")}</th>
