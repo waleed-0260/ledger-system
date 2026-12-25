@@ -90,3 +90,15 @@ test("purchaser recovery labels include Urdu references", () => {
   assert.equal(biText("purchaser.recoverPayment"), "Recover Payment / وصولی درج کریں");
   assert.equal(biText("pay.slipNumber"), "Slip Number / سلپ نمبر");
 });
+
+test("money labels omit currency and whole-amount decimals without rounding away cents", () => {
+  const { formatPKR, displayDecimal } = require("../lib/format.ts");
+  assert.equal(formatPKR("1250.00"), "1,250");
+  assert.equal(formatPKR("-2000.50"), "-2,000.50");
+  assert.equal(formatPKR("0.01"), "0.01");
+  assert.equal(formatPKR(null), "0");
+  assert.equal(formatPKR("-0.00"), "0");
+  assert.equal(displayDecimal("1250.00"), "1250");
+  assert.equal(displayDecimal("1250.000"), "1250");
+  assert.equal(displayDecimal("0.001"), "0.001");
+});

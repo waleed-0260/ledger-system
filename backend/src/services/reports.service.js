@@ -1,3 +1,4 @@
+const { sixDays, reconcile } = require("./reports/reconciliation");
 const { prisma } = require("../db");
 const repo = require("../repositories/reports.repo");
 const { badRequest } = require("../lib/errors");
@@ -65,7 +66,17 @@ async function updateSettings({ cycle_start_weekday }, actorId) {
   }, READ_OPTIONS);
 }
 
+async function reconciliation({ to }) {
+  const range = sixDays(to);
+  return prisma.$transaction(async tx => {
+    const cash = await repo.dailyCash(tx, range);
+    const activity = await repo.reconciliationRows(tx, range);
+    return reconcile(range, cash, activity);
+  }, READ_OPTIONS);
+}
+
 module.exports = {
+  reconciliation,
   dailySales,
   vehicleExpenseSaafi,
   dailyCash,

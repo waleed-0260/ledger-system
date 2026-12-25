@@ -7,7 +7,7 @@ import { getDailySalesReport } from "@/lib/api/reports";
 import type { DailySalesReportResponse } from "@/lib/api/types";
 import { businessToday, type ReportRange } from "@/lib/report-dates";
 import { reportLabels } from "@/lib/i18n/reports";
-import { formatDate, formatPKR } from "@/lib/format";
+import { displayDecimal, formatDate, formatPKR } from "@/lib/format";
 
 const labels = process.env.NEXT_PUBLIC_LABEL_MODE === "en" ? reportLabels.en : reportLabels.ur;
 
@@ -16,7 +16,7 @@ function TotalsBar({ data }: { data: DailySalesReportResponse }) {
     { label: labels.totalSales, value: formatPKR(data.totals.total_sales), color: "bg-[#11354a] text-white" },
     { label: labels.cash, value: formatPKR(data.totals.cash_sales), color: "bg-surface text-emerald-800 dark:text-emerald-300" },
     { label: labels.credit, value: formatPKR(data.totals.credit_sales), color: "bg-surface text-amber-800 dark:text-amber-300" },
-    { label: labels.nags, value: data.totals.total_nags, color: "bg-surface text-foreground" },
+    { label: labels.nags, value: displayDecimal(data.totals.total_nags), color: "bg-surface text-foreground" },
   ];
   return (
     <dl className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
@@ -24,7 +24,7 @@ function TotalsBar({ data }: { data: DailySalesReportResponse }) {
         <div key={item.label} className={item.color + " min-w-0 rounded-xl border p-3 shadow-sm sm:p-4"}>
           <dt className={index ? "text-xs font-medium text-text-secondary" : "text-xs font-medium text-emerald-100"}>{item.label}</dt>
           <dd className="mt-1 break-words text-base font-bold tracking-tight tabular-nums sm:text-xl">
-            {index < 3 ? <><span className="block text-xs font-medium sm:inline">PKR </span>{item.value.replace("PKR ", "")}</> : item.value}
+            {item.value}
           </dd>
         </div>
       ))}
@@ -48,7 +48,7 @@ function VehicleBill({ bill }: { bill: Extract<DailySalesReportResponse["rows"][
         </div>
         <div>
           <div className="text-xs text-text-secondary">{labels.nags}</div>
-          <div className="tabular-nums">{bill.total_nags}</div>
+          <div className="tabular-nums">{displayDecimal(bill.total_nags)}</div>
         </div>
         <div>
           <div className="text-xs text-text-secondary">{labels.cash}</div>
@@ -77,7 +77,7 @@ function VehicleBill({ bill }: { bill: Extract<DailySalesReportResponse["rows"][
                 </span>
               </h3>
               <span className="tabular-nums">
-                {group.nags} {labels.nags} · {formatPKR(group.amount)}
+                {displayDecimal(group.nags)} {labels.nags} · {formatPKR(group.amount)}
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -99,7 +99,7 @@ function VehicleBill({ bill }: { bill: Extract<DailySalesReportResponse["rows"][
                     >
                       <td className="px-3 py-2" data-print-verbatim>{line.product_name}</td>
                       <td className="px-3 py-2 text-right tabular-nums">
-                        {line.nags}
+                        {displayDecimal(line.nags)}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {formatPKR(line.rate)}
@@ -137,7 +137,7 @@ function LegacyBill({
       </div>
       <div>
         <div className="text-xs text-text-secondary">{labels.nags}</div>
-        <div className="tabular-nums">{bill.total_nags}</div>
+        <div className="tabular-nums">{displayDecimal(bill.total_nags)}</div>
       </div>
       <div>
         <div className="text-xs text-text-secondary">{labels.amount}</div>
@@ -206,7 +206,7 @@ function SummaryTable({
                       ? labels.unclassified
                       : "-"}
               </td>}
-              <td className="px-3 py-2 text-right tabular-nums">{row.nags}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{displayDecimal(row.nags)}</td>
               <td className="px-3 py-2 text-right tabular-nums">
                 {formatPKR(row.amount)}
               </td>
@@ -272,7 +272,7 @@ function DailySalesContent({ data }: { data: DailySalesReportResponse }) {
               </p>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs font-medium tabular-nums xl:grid-cols-4">
-              <span>{labels.nags}: {day.totals.total_nags}</span>
+              <span>{labels.nags}: {displayDecimal(day.totals.total_nags)}</span>
               <span>{labels.cash}: {formatPKR(day.totals.cash_sales)}</span>
               <span>{labels.credit}: {formatPKR(day.totals.credit_sales)}</span>
               <span>{labels.totalSales}: {formatPKR(day.totals.total_sales)}</span>

@@ -17,7 +17,7 @@ const rowLayout = "items-center gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0
 
 function Money({ value }: { value: string }) {
   return <bdi dir="ltr" className="break-all text-sm font-semibold tabular-nums">
-    {formatPKR(value).replace("PKR ", "")}
+    {formatPKR(value)}
   </bdi>;
 }
 

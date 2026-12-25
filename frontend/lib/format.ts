@@ -2,7 +2,7 @@
 // Values arrive from the API with 2 decimal places; grouping is done textually.
 export function formatPKR(value: string | null | undefined): string {
   const raw = (value ?? "").trim();
-  if (!raw) return "PKR 0.00";
+  if (!raw) return "0";
 
   const negative = raw.startsWith("-");
   const unsigned = negative ? raw.slice(1) : raw;
@@ -12,7 +12,13 @@ export function formatPKR(value: string | null | undefined): string {
   const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const frac = (fracPartRaw + "00").slice(0, 2);
 
-  return `${negative ? "-" : ""}PKR ${grouped}.${frac}`;
+  const sign = negative && (intPart !== "0" || frac !== "00") ? "-" : "";
+  return sign + grouped + (frac === "00" ? "" : "." + frac);
+}
+
+// Keep unit precision and ungrouped input values. Only drop an all-zero fraction.
+export function displayDecimal(value: string | number | null | undefined): string {
+  return String(value ?? "").replace(/^(-?\d+)\.0+$/, "$1");
 }
 
 export function formatDate(value: string | null | undefined): string {

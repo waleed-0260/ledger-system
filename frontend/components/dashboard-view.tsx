@@ -95,6 +95,7 @@ export function DashboardView() {
         actions={
           <>
             <Link href="/transactions/new" className={btnPrimary}>{screenText("navx.newTransaction")}</Link>
+            <Link href="/accounting/reports/reconciliation" className={btnSecondary}>چھ روزہ حساب</Link>
             <Link href="/accounting/reports/daily-sales" className={btnSecondary}>{screenText("screen.dailyReports")}</Link>
           </>
         }

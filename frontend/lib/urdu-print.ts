@@ -13,7 +13,7 @@ for (const key of Object.keys(reportLabels.en) as ReportLabelKey[]) {
   translations.set(reportLabels.en[key], reportLabels.ur[key]);
 }
 const extra = {
-  "PKR": "روپے", "Details": "تفصیل", "Naqad": "نقد", "Laga": "لگا",
+  "Details": "تفصیل", "Naqad": "نقد", "Laga": "لگا",
   "All categories": "تمام مدات", "Bank": "بینک",
   "Grand total": "کل مجموعہ", "Daily totals": "روزانہ مجموعہ",
   "Paid to trader": "بیوپاری کو ادائیگی", "Received from trader": "بیوپاری سے وصولی",
@@ -40,7 +40,7 @@ export function printText(value: string) {
   if (!key) return value;
   const label = translations.get(key);
   if (label) return value.replace(key, label);
-  if (/^-?PKR [\d,.]+$/.test(key)) return value.replace("PKR ", "") + " روپے";
+
   return value.replace(/^Bills \(/, "بل (").replace(/^Bill #/, "بل نمبر ")
     .replace(/^Auto-posted from bill /, "بل سے خودکار اندراج ")
     .replace(/^Opening balance for purchaser /, "خریدار کا ابتدائی بقایا ")
@@ -66,9 +66,8 @@ export function installUrduPrint() {
     copy.classList.add("urdu-print");
     copy.dir = "rtl";
     copy.lang = "ur";
-    copy.querySelectorAll("td button").forEach(button => {
-      const value = button.textContent?.trim() ?? "";
-      if (/^-?PKR [\d,.]+$/.test(value)) button.replaceWith(value);
+    copy.querySelectorAll("button[data-print-amount]").forEach(button => {
+      button.replaceWith(button.textContent ?? "");
     });
     copy.querySelectorAll(".report-print-hide, .print\\:hidden, button, form, nav, svg, .bi-sep").forEach(el => el.remove());
     copy.querySelectorAll(".bi").forEach(el => {

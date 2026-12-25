@@ -3,7 +3,7 @@
 import type { Purchaser } from "@/lib/api/purchasers";
 import type { BillItem } from "@/lib/api/types";
 import type { PurchaserSale } from "@/lib/api/bills";
-import { formatPKR } from "@/lib/format";
+import { displayDecimal, formatPKR } from "@/lib/format";
 import { Bi, biText } from "@/lib/i18n/bi";
 import { PurchaserCombobox } from "./purchaser-combobox";
 import { btnDanger, btnSecondary, card, input, label } from "./ui";
@@ -111,11 +111,11 @@ export function VehicleBillSalesSection({ items, groups, onChange }: {
                 <label><span className={label}><Bi k="billpage.product" /></span>
                   <select className={input} value={row.bill_item_id} onChange={event => {
                     const item = products.find(i => i.id === event.target.value);
-                    edit({ bill_item_id: item?.id ?? "", product_id: item?.product_id ?? "", rate: item?.rate ?? "" });
+                    edit({ bill_item_id: item?.id ?? "", product_id: item?.product_id ?? "", rate: displayDecimal(item?.rate) });
                   }}>
                     <option value="">{biText("billpage.selectProduct")}</option>
                     {products.map((item, index) => (
-                      <option key={item.id} value={item.id}>{index + 1}. {item.item_name} - {item.quantity} {item.unit} @ {item.rate}</option>
+                      <option key={item.id} value={item.id}>{index + 1}. {item.item_name} - {displayDecimal(item.quantity)} {item.unit} @ {displayDecimal(item.rate)}</option>
                     ))}
                   </select>
                 </label>

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listTraderOpenBills, payTraderBills } from "@/lib/api/traders";
 import type { BillDirection, Trader } from "@/lib/api/types";
-import { formatPKR } from "@/lib/format";
+import { displayDecimal, formatPKR } from "@/lib/format";
 import { useLocalDate } from "@/lib/use-local-date";
 import { Modal } from "./modal";
 import { btnPrimary, btnSecondary, input, label } from "./ui";
@@ -97,10 +97,10 @@ export function TraderPaymentModal({ trader, direction, onClose }: Props) {
             <label><span className={label}>تاریخ</span>
               <input type="date" className={input} max={today} value={paymentDate} onChange={e => setDate(e.target.value)} /></label>
             <label><span className={label}>نقد رقم</span>
-              <span className="flex gap-2"><input className={input} inputMode="decimal" placeholder="0.00"
+              <span className="flex gap-2"><input className={input} inputMode="decimal" placeholder="0"
                 value={amount} onChange={e => setAmount(e.target.value.trim())} />
                 <button type="button" className={btnSecondary + " shrink-0"} disabled={!eligible.length}
-                  onClick={() => setAmount(decimal(total))}>مکمل</button></span></label>
+                  onClick={() => setAmount(displayDecimal(decimal(total)))}>مکمل</button></span></label>
             <label className="sm:col-span-2"><span className={label}>نوٹ</span>
               <input className={input} maxLength={500} value={note} onChange={e => setNote(e.target.value)} /></label>
           </fieldset>
@@ -110,8 +110,8 @@ export function TraderPaymentModal({ trader, direction, onClose }: Props) {
               <thead><tr><th className="text-left">بل</th><th>بقایا</th><th>ادائیگی</th><th>باقی</th></tr></thead>
               <tbody>{rows.map(row => <tr key={row.bill_id} className="border-t">
                 <td className="py-2 text-left">{row.bill_no}<div className="text-xs text-text-secondary">{row.bill_date}</div></td>
-                <td className="pl-2">{row.outstanding_amount}</td><td className="pl-2 font-semibold">{row.amount}</td>
-                <td className="pl-2">{row.remaining}</td>
+                <td className="pl-2">{formatPKR(row.outstanding_amount)}</td><td className="pl-2 font-semibold">{formatPKR(row.amount)}</td>
+                <td className="pl-2">{formatPKR(row.remaining)}</td>
               </tr>)}</tbody>
             </table>
           </div>

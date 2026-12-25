@@ -1,5 +1,6 @@
 "use client";
 
+import { displayDecimal } from "@/lib/format";
 import { biText as screenText } from "@/lib/i18n/bi";
 import Link from "next/link";
 import { useLocalDate } from "@/lib/use-local-date";
@@ -326,16 +327,16 @@ export function StockLedgerView() {
                       <p className="text-xs text-zinc-500">{product.code} · {product.unit_name}</p>
                     </td>
                     <td className="px-3 py-2">{product.category || "—"}</td>
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{product.current_stock} {product.unit_code}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{displayDecimal(product.current_stock)} {product.unit_code}</td>
                     <td className="px-3 py-2">
                       <ul className="space-y-0.5 text-xs">
                         {product.trader_breakdown.map((allocation, index) => (
                           <li key={`${allocation.trader_id ?? "unallocated"}-${index}`}>
-                            {allocation.trader_name}: <span className="tabular-nums">{allocation.quantity}</span>
+                            {allocation.trader_name}: <span className="tabular-nums">{displayDecimal(allocation.quantity)}</span>
                           </li>
                         ))}
                         {Number(product.unallocated_stock) !== 0 && (
-                          <li className="text-zinc-500">{screenText("screen.unallocated")} <span className="tabular-nums">{product.unallocated_stock}</span></li>
+                          <li className="text-zinc-500">{screenText("screen.unallocated")} <span className="tabular-nums">{displayDecimal(product.unallocated_stock)}</span></li>
                         )}
                         {product.trader_breakdown.length === 0 && Number(product.unallocated_stock) === 0 && (
                           <li className="text-zinc-500">{screenText("screen.noTraderAllocation")}</li>
@@ -345,7 +346,7 @@ export function StockLedgerView() {
                     <td className="px-3 py-2">
                       {isZero ? <Pill tone="danger">{screenText("screen.zeroNegative")}</Pill> :
                         isLow ? <Pill tone="warning">{screenText("screen.lowStock")}</Pill> : <Pill tone="success">{screenText("screen.inStock")}</Pill>}
-                      {product.low_stock_threshold !== null && <p className="mt-1 text-xs text-zinc-500">{screenText("screen.thresholdLabel")} {product.low_stock_threshold}</p>}
+                      {product.low_stock_threshold !== null && <p className="mt-1 text-xs text-zinc-500">{screenText("screen.thresholdLabel")} {displayDecimal(product.low_stock_threshold)}</p>}
                     </td>
                   </tr>
                 );

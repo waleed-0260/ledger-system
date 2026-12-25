@@ -20,6 +20,7 @@ import { Pill, TableMessage } from "./primitives";
 import { card, cn } from "./ui";
 
 const REPORT_TABS = [
+  { href: "/accounting/reports/reconciliation", label: "چھ روزہ حساب" },
   { href: "/accounting/reports/daily-sales", label: "روزانہ فروخت (خسرہ)" },
   {
     href: "/accounting/reports/vehicle-expense-saafi",
@@ -34,7 +35,7 @@ export function AccountingReportTabs() {
   return (
     <nav
       aria-label={screenText("screen.accountingReports")}
-      className="grid grid-cols-[1fr_1.3fr_.8fr] gap-1 rounded-xl border bg-surface p-1 shadow-sm sm:flex print:hidden"
+      className="grid grid-cols-2 gap-1 rounded-xl border bg-surface p-1 shadow-sm sm:flex sm:flex-wrap print:hidden"
     >
       {REPORT_TABS.map((tab) => (
         <Link

@@ -54,3 +54,24 @@ export function getDailyCashReport(
 }
 
 export type { ReportDateRange };
+
+type Party = { id: string; code: string; name: string };
+type TraderAmounts = Record<"gross" | "deductions" | "payable" | "receivable" | "received" | "paid", string>;
+type BuyerAmounts = Record<"sales" | "recovery" | "linked", string>;
+type CashAmounts = Record<"naqad_receipts" | "cash_sales_lines" | "cash_in" | "cash_out" |
+  "payments" | "expenses" | "closing" | "difference", string>;
+
+export type Reconciliation = {
+  from: string;
+  to: string;
+  matched: boolean;
+  totals: TraderAmounts & BuyerAmounts & CashAmounts & Record<"opening" | "expected" |
+    "advance" | "outstanding" | "buyer_opening" | "buyer_closing" | "adjustments" | "total_sales", string>;
+  days: (TraderAmounts & BuyerAmounts & CashAmounts & { day: string; matched: boolean })[];
+  traders: (TraderAmounts & Party)[];
+  buyers: (BuyerAmounts & Party & { opening: string; closing: string; adjustments: string })[];
+};
+
+export function getReconciliation(to?: string): Promise<Reconciliation> {
+  return apiRequest("/api/reports/reconciliation" + buildQuery({ to }));
+}

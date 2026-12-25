@@ -1,7 +1,7 @@
 import { createLetterhead } from "./letterhead";
 import { jsPDF } from "jspdf";
 import type { BillDetail } from "@/lib/api/types";
-import { formatDate, formatPKR } from "./format";
+import { displayDecimal, formatDate, formatPKR } from "./format";
 import { ledgerNames } from "./i18n/bi";
 
 const units: Record<string, string> = {
@@ -19,7 +19,7 @@ function traderName(bill: BillDetail): string {
 }
 
 function money(value: string) {
-  return "\u2066" + formatPKR(value).replace("PKR ", "") + "\u2069 روپے";
+  return "\u2066" + formatPKR(value) + "\u2069";
 }
 
 // Canvas uses the browser's Urdu shaping and bidi engine. jsPDF's standard
@@ -167,13 +167,13 @@ export async function buildBillPdf(bill: BillDetail) {
   field("فون نمبر", bill.trader.phone || "—");
   if (bill.vehicle_id) field("گاڑی", [bill.vehicle?.vehicle_number, bill.vehicle?.marka].filter(Boolean).join(" / ") || "—");
   field("لین دین", bill.direction === "payable_to_trader" ? "بیوپاری کو واجب الادا رقم" : "بیوپاری سے قابل وصول رقم");
-  table("مال کی تفصیل", ["شے", "مقدار", "اکائی", "نرخ", "رقم"], [width - 372, 69, 57, 116, 130],
-    bill.items.map(i => [i.item_name, i.quantity, units[i.unit?.toLowerCase() ?? ""] ?? i.unit ?? "—",
+  table("مال کی تفصیل", ["جنس", "مقدار", "اکائی", "ریٹ", "رقم"], [width - 372, 69, 57, 116, 130],
+    bill.items.map(i => [i.item_name, displayDecimal(i.quantity), units[i.unit?.toLowerCase() ?? ""] ?? i.unit ?? "—",
       money(i.rate_with_inayat ?? i.rate), money(i.displayed_sales_amount)]));
   if (bill.deductions.length) {
     table("کٹوتیاں", ["مد", "طریقہ", "شرح یا رقم", "نوٹ", "رقم"], [111, 69, 86, width - 396, 130],
       bill.deductions.map(d => [ledgerNames.get(d.type_name) ?? d.type_name,
-        d.calc_method === "percent" ? "فیصد" : "مقررہ", d.value, d.note || "—", money(d.amount)]));
+        d.calc_method === "percent" ? "فیصد" : "مقررہ", displayDecimal(d.value), d.note || "—", money(d.amount)]));
   }
   function total(label: string, value: string, strong = false) {
     if (strong) rect(y, 28, "#dff3eb");
@@ -186,7 +186,7 @@ export async function buildBillPdf(bill: BillDetail) {
   total("کل کٹوتیاں", bill.total_deductions);
   total("صافی رقم", bill.net_amount, true);
   if (bill.due) {
-    total("ادا شدہ رقم", bill.due.paid_amount);
+    total("ادائیگی رقم", bill.due.paid_amount);
     total("بقایا رقم", bill.due.outstanding_amount);
   }
   if (bill.notes) field("نوٹ", bill.notes);

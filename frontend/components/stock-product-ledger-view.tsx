@@ -10,7 +10,7 @@ import {
   getStockProductLedger,
 } from "@/lib/api/stock";
 import { ApiError } from "@/lib/api/client";
-import { formatDate } from "@/lib/format";
+import { displayDecimal, formatDate } from "@/lib/format";
 import { btnPrimary, btnSecondary, card, input } from "./ui";
 import { FormField, PageHeader, Pill, TableMessage } from "./primitives";
 import { Pagination } from "./pagination";
@@ -61,7 +61,7 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
     <div className="space-y-4" dir="ltr">
       <PageHeader
         title={ledger.data?.product.name_en ?? "مال کا کھاتہ"}
-        description={ledger.data ? `${ledger.data.product.code} · ${ledger.data.product.current_stock} ${ledger.data.product.unit_code} دستیاب` : "مال کی آمد و اخراج دیکھیں اور درستگی درج کریں۔"}
+        description={ledger.data ? `${ledger.data.product.code} · ${displayDecimal(ledger.data.product.current_stock)} ${ledger.data.product.unit_code} دستیاب` : "مال کی آمد و اخراج دیکھیں اور درستگی درج کریں۔"}
         actions={<Link className={btnSecondary} href="/ledgers/stock">{screenText("screen.backToStock")}</Link>}
       />
 
@@ -73,19 +73,19 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold">{screenText("screen.currentStock")}</h2>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{ledger.data.product.current_stock} {ledger.data.product.unit_code}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{displayDecimal(ledger.data.product.current_stock)} {ledger.data.product.unit_code}</p>
             </div>
             <div className="text-sm">
               <p className="font-medium">{screenText("screen.traderBreakdown")}</p>
               {ledger.data.product.trader_breakdown.length > 0 ? (
                 <ul className="mt-1 space-y-0.5 text-zinc-600 dark:text-zinc-300">
                   {ledger.data.product.trader_breakdown.map((allocation, index) => (
-                    <li key={`${allocation.trader_id ?? "unallocated"}-${index}`}>{allocation.trader_name}: {allocation.quantity} {ledger.data.product.unit_code}</li>
+                    <li key={`${allocation.trader_id ?? "unallocated"}-${index}`}>{allocation.trader_name}: {displayDecimal(allocation.quantity)} {ledger.data.product.unit_code}</li>
                   ))}
                 </ul>
               ) : <p className="mt-1 text-zinc-500">{screenText("screen.noTraderAllocation")}</p>}
               {Number(ledger.data.product.unallocated_stock) !== 0 && (
-                <p className="mt-1 text-zinc-500">{screenText("screen.unallocated")} {ledger.data.product.unallocated_stock} {ledger.data.product.unit_code}</p>
+                <p className="mt-1 text-zinc-500">{screenText("screen.unallocated")} {displayDecimal(ledger.data.product.unallocated_stock)} {ledger.data.product.unit_code}</p>
               )}
             </div>
           </div>
@@ -158,11 +158,11 @@ export function StockProductLedgerView({ productId }: { productId: string }) {
                     {row.receiving_no && <div className="text-xs text-zinc-500">{row.receiving_no}</div>}
                   </td>
                   <td className="px-3 py-2">{row.vehicle_no || "—"}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{row.stock_in}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{row.stock_out}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{row.returned}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{row.opening_stock}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{row.closing_stock} {row.unit_code}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{displayDecimal(row.stock_in)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{displayDecimal(row.stock_out)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{displayDecimal(row.returned)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{displayDecimal(row.opening_stock)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{displayDecimal(row.closing_stock)} {row.unit_code}</td>
                   <td className="px-3 py-2">
                     {row.bill_no ? <div>{row.bill_no}</div> : null}
                     {row.notes && <div className="max-w-56 whitespace-normal text-xs text-zinc-500">{row.notes}</div>}

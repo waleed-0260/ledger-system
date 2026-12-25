@@ -145,7 +145,7 @@ export function RecordPaymentModal({
               id="payment-amount"
               className={`${input} text-right tabular-nums`}
               inputMode="decimal"
-              placeholder="0.00"
+              placeholder="0"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               disabled={record.isPending}

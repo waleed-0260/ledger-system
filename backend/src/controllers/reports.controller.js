@@ -1,3 +1,4 @@
+const { dateSchema } = require("../schemas/common");
 const { asyncHandler } = require("../lib/async");
 const { parse } = require("../lib/validate");
 const { getActor } = require("../db");
@@ -32,7 +33,12 @@ const dailyCash = asyncHandler(async (req, res) => {
   res.json(await service.dailyCash(query));
 });
 
+const reconciliation = asyncHandler(async (req, res) => {
+  res.json(await service.reconciliation({ to: parse(dateSchema.optional(), req.query.to) }));
+});
+
 module.exports = {
+  reconciliation,
   getSettings,
   updateSettings,
   dailySales,

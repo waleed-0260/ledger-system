@@ -1,5 +1,6 @@
 "use client";
 
+import { displayDecimal } from "@/lib/format";
 import { ledgerName } from "@/lib/i18n/bi";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -96,7 +97,7 @@ export function DeductionTypesView() {
       name: type.name,
       direction: type.direction,
       accountId: type.account_id,
-      value: type.default_value ?? "",
+      value: displayDecimal(type.default_value),
     });
     setError(null);
     setModalOpen(true);
@@ -150,7 +151,7 @@ export function DeductionTypesView() {
                     {ledgerName(type.account_name)}
                   </td>
                   <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">
-                    {type.default_value ?? "fixed"}
+                    {displayDecimal(type.default_value) || "مقررہ"}
                   </td>
                   <td className="px-3 py-2">
                     <Pill tone={type.is_active ? "success" : "muted"}>

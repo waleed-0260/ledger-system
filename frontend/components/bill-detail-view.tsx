@@ -45,7 +45,7 @@ import type {
   PostingPreviewLine,
   InayatMethod,
 } from "@/lib/api/types";
-import { formatDate, formatPKR } from "@/lib/format";
+import { displayDecimal, formatDate, formatPKR } from "@/lib/format";
 import { Bi, biText } from "@/lib/i18n/bi";
 import type { LabelKey } from "@/lib/i18n/labels";
 import { StatusBadge } from "./status-badge";
@@ -339,9 +339,9 @@ function ItemRow({
   onChanged: (result: BillWriteResult, removedId?: string) => void;
 }) {
   const [name, setName] = useState(item.item_name);
-  const [quantity, setQuantity] = useState(item.quantity);
+  const [quantity, setQuantity] = useState(displayDecimal(item.quantity));
   const [unit, setUnit] = useState(item.unit ?? "");
-  const [rate, setRate] = useState(item.rate);
+  const [rate, setRate] = useState(displayDecimal(item.rate));
   const [error, setError] = useState<string | null>(null);
 
   const update = useMutation({
@@ -618,7 +618,7 @@ function NewItemRow({
           <input
             className={`${input} text-right tabular-nums`}
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder="0"
             value={rate}
             onChange={(e) => setRate(e.target.value)}
             onKeyDown={(e) => {
@@ -661,7 +661,7 @@ function LaagaSection({
 }) {
   const queryClient = useQueryClient();
   const [enabled, setEnabled] = useState(bill.laaga_enabled);
-  const [rate, setRate] = useState(bill.laaga_rate);
+  const [rate, setRate] = useState(displayDecimal(bill.laaga_rate));
   const [unit, setUnit] = useState(bill.laaga_unit);
   const [error, setError] = useState<string | null>(null);
 
@@ -714,7 +714,7 @@ function LaagaSection({
           </label>
           <div className="text-sm text-zinc-600 dark:text-zinc-300">
             {enabled
-              ? `${trimDecimal(totalQuantity.toFixed(3))} ${biText(unitOption.quantityLabelKey)} × Rs. ${trimDecimal(rate)} = ${formatPKR(previewAmount)}`
+              ? `${trimDecimal(totalQuantity.toFixed(3))} ${biText(unitOption.quantityLabelKey)} × ${trimDecimal(rate)} = ${formatPKR(previewAmount)}`
               : `${biText("billpage.excluded")} · ${formatPKR("0.00")}`}
           </div>
           {error && <p className="text-xs text-red-600">{error}</p>}
@@ -888,7 +888,7 @@ function DeductionAmountCell({
             className={`${input} text-right tabular-nums`}
             inputMode="decimal"
             aria-label={`${ledgerName(type.name)} ${biText("billpage.fixed")}`}
-            placeholder={type.default_value ?? "0.00"}
+            placeholder={displayDecimal(type.default_value ?? "0")}
             value={value}
             disabled={saving}
             onChange={(e) => setValue(e.target.value)}
@@ -1438,7 +1438,7 @@ function InayatRow({
   const [method, setMethod] = useState<InayatMethod>(
     item.inayat_sale_method ?? "per_unit"
   );
-  const [value, setValue] = useState(item.inayat_sale_value ?? "0");
+  const [value, setValue] = useState(displayDecimal(item.inayat_sale_value ?? "0"));
   const [error, setError] = useState<string | null>(null);
 
   const save = useMutation({
@@ -1464,13 +1464,13 @@ function InayatRow({
 
   useEffect(() => {
     setMethod(item.inayat_sale_method ?? "per_unit");
-    setValue(item.inayat_sale_value ?? "0");
+    setValue(displayDecimal(item.inayat_sale_value ?? "0"));
   }, [item.inayat_sale_method, item.inayat_sale_value]);
 
   return (
     <tr>
       <td className="px-2 py-2 font-medium">{item.item_name}</td>
-      <td className="px-2 py-2 text-right tabular-nums">{item.quantity}</td>
+      <td className="px-2 py-2 text-right tabular-nums">{displayDecimal(item.quantity)}</td>
       <td className="px-2 py-2 text-right tabular-nums">
         {formatPKR(item.actual_sales_rate)}
       </td>

@@ -137,3 +137,43 @@ test("missing report settings are restored once using database defaults", async 
   assert.equal(await stock.getStockSetting(db), true);
   assert.equal(inserts, 1);
 });
+
+const { sixDays, reconcile } = require("../src/services/reports/reconciliation");
+
+test("rolling reconciliation includes six dates across year and leap day boundaries", () => {
+  assert.equal(sixDays("2025-01-03").from, "2024-12-29");
+  assert.equal(sixDays("2024-03-01").from, "2024-02-25");
+  assert.throws(() => sixDays("2025-02-30"), /valid date/);
+});
+
+test("reconciliation counts only direct receipts in addition to trader bill cash", () => {
+  const range = sixDays("2025-01-06");
+  const day = range.from;
+  const cash = { opening_balance: "50.10", closing_balance: "175.35", rows: [
+    { entry_date: day, naqad_receipts: "100", cash_sales_lines: "100", cash_in: "140.25",
+      cash_out: "15", payments: "10", expenses: "5" },
+  ] };
+  const activity = {
+    traders: [{ day, id: "1", gross: "120", deductions: "20", payable: "100",
+      receivable: "0", received: "25", paid: "10" }],
+    buyers: [
+      { day: null, id: "1", movement: "20" },
+      { day, id: "1", sales: "70", recovery: "15.25", linked: "25", movement: "27.75" },
+      { day: null, id: "2", movement: "-10" },
+    ],
+  };
+  const report = reconcile(range, cash, activity);
+  assert.equal(report.matched, true);
+  assert.equal(report.totals.total_sales, "170.00");
+  assert.equal(report.totals.expected, "175.35");
+  assert.equal(report.totals.outstanding, "47.75");
+  assert.equal(report.totals.advance, "10.00");
+  assert.equal(report.totals.adjustments, "-2.00");
+  assert.equal(report.days.length, 6);
+  assert.equal(report.days[5].closing, "175.35");
+  assert.equal(report.days[5].cash_in, "0.00");
+  cash.rows[0].cash_sales_lines = "90";
+  const mismatch = reconcile(range, cash, activity);
+  assert.equal(mismatch.matched, false);
+  assert.equal(mismatch.days[0].difference, "10.00");
+});

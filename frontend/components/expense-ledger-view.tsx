@@ -132,7 +132,7 @@ export function ExpenseLedgerView() {
             </select>
           </FormField>
           <FormField label={screenText("common.amount")} htmlFor="expense-amount">
-            <input id="expense-amount" className={input} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
+            <input id="expense-amount" className={input} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
           </FormField>
           <FormField label={screenText("screen.paidTo")} htmlFor="expense-paid-to">
             <input id="expense-paid-to" className={input} value={paidTo} onChange={(e) => setPaidTo(e.target.value)} />
@@ -188,7 +188,7 @@ export function ExpenseLedgerView() {
                     {codes.map((code) => (
                       <td key={code} className="px-3 py-2">
                         {code === "laaga" && Number(values[code] ?? 0) !== 0 ? (
-                          <button
+                          <button data-print-amount
                             type="button"
                             className="text-emerald-700 underline dark:text-emerald-400"
                             onClick={() => {

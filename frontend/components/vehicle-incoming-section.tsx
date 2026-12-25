@@ -22,7 +22,7 @@ import type {
   VehicleIncomingItem,
 } from "@/lib/api/types";
 import { ApiError } from "@/lib/api/client";
-import { formatDate, formatPKR } from "@/lib/format";
+import { displayDecimal, formatDate, formatPKR } from "@/lib/format";
 import { Bi, biText } from "@/lib/i18n/bi";
 import { btnDanger, btnPrimary, btnSecondary, card, input, label } from "./ui";
 
@@ -79,12 +79,12 @@ function IncomingRow({
   editable: boolean;
   onChanged: (result: BillIncomingWriteResult) => void;
 }) {
-  const [quantity, setQuantity] = useState(item.quantity);
-  const [rate, setRate] = useState(item.rate ?? "");
+  const [quantity, setQuantity] = useState(displayDecimal(item.quantity));
+  const [rate, setRate] = useState(displayDecimal(item.rate ?? ""));
   const [method, setMethod] = useState<InayatMethod | "">(
     item.inayat_sale_method ?? ""
   );
-  const [inayatValue, setInayatValue] = useState(item.inayat_sale_value ?? "0");
+  const [inayatValue, setInayatValue] = useState(displayDecimal(item.inayat_sale_value ?? "0"));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 

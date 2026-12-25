@@ -321,7 +321,62 @@ async function updateCycleStartWeekday(db, weekday) {
   return rows[0];
 }
 
+async function reconciliationRows(db, { from, to }) {
+  // Group bills and payments separately: multiple payments must not multiply a bill.
+  const traders = await db.$queryRawUnsafe(
+    `WITH activity AS (
+       SELECT b.bill_date AS day, b.trader_id,
+              CASE WHEN b.direction='payable_to_trader' THEN b.gross_amount ELSE 0 END AS gross,
+              CASE WHEN b.direction='payable_to_trader' THEN b.total_deductions ELSE 0 END AS deductions,
+              CASE WHEN b.direction='payable_to_trader' THEN b.net_amount ELSE 0 END AS payable,
+              CASE WHEN b.direction='receivable_from_trader' THEN b.net_amount ELSE 0 END AS receivable,
+              0::numeric AS received, 0::numeric AS paid
+         FROM bills b WHERE b.status='confirmed' AND b.bill_date BETWEEN $1::date AND $2::date
+       UNION ALL
+       SELECT p.payment_date, p.trader_id, 0, 0, 0, 0,
+              CASE WHEN p.direction='receivable_from_trader' THEN p.amount ELSE 0 END,
+              CASE WHEN p.direction='payable_to_trader' THEN p.amount ELSE 0 END
+         FROM payments p
+        WHERE p.status='posted' AND p.payment_date BETWEEN $1::date AND $2::date
+     )
+     SELECT day::text AS day, t.id::text AS id, t.name, t.trader_code AS code,
+            sum(gross)::text AS gross, sum(deductions)::text AS deductions,
+            sum(payable)::text AS payable, sum(receivable)::text AS receivable,
+            sum(received)::text AS received, sum(paid)::text AS paid
+       FROM activity JOIN traders t ON t.id=activity.trader_id
+      GROUP BY t.id, day ORDER BY t.name, t.id, day`, from, to
+  );
+
+  // Carry all prior activity as one opening row per buyer. Linked bill payments
+  // reduce the buyer balance too, but cash is already counted under traders.
+  const buyers = await db.$queryRawUnsafe(
+    `WITH activity AS (
+       SELECT l.purchaser_id,
+              CASE WHEN l.entry_date >= $1::date THEN l.entry_date END AS day,
+              l.debit - l.credit AS movement,
+              CASE WHEN l.entry_type='sale' AND NOT l.is_reversal AND b.status='confirmed'
+                   THEN l.debit ELSE 0 END AS sales,
+              CASE WHEN l.source_type='receipt' AND NOT l.is_reversal THEN l.credit ELSE 0 END AS recovery,
+              CASE WHEN l.source_type='bill_payment' AND NOT l.is_reversal AND p.status='posted'
+                   THEN l.credit ELSE 0 END AS linked
+         FROM purchaser_ledger_entries l
+         LEFT JOIN bills b ON b.id=l.bill_id
+         LEFT JOIN payments p ON l.source_type='bill_payment' AND p.id=l.source_id
+        WHERE l.entry_date <= $2::date
+     )
+     SELECT day::text AS day, buyer.id::text AS id, buyer.name, buyer.code,
+            sum(movement)::text AS movement, sum(sales)::text AS sales,
+            sum(recovery)::text AS recovery, sum(linked)::text AS linked
+       FROM activity JOIN purchasers buyer ON buyer.id=activity.purchaser_id
+      GROUP BY buyer.id, day
+     HAVING day IS NOT NULL OR sum(movement) <> 0
+      ORDER BY buyer.name, buyer.id, day NULLS FIRST`, from, to
+  );
+  return { traders, buyers };
+}
+
 module.exports = {
+  reconciliationRows,
   dailySales,
   vehicleExpenseSaafi,
   dailyCash,

@@ -25,7 +25,7 @@ function parseDate(date: string): Date {
   return parsed;
 }
 
-function addDays(date: string, days: number): string {
+export function addDays(date: string, days: number): string {
   return new Date(parseDate(date).getTime() + days * DAY_MS)
     .toISOString()
     .slice(0, 10);
